@@ -63,3 +63,21 @@ describe("emittedAnchorDots", () => {
     expect(emittedAnchorDots(txt, ctx).x).toBe(-118);
   });
 });
+
+describe("emittedAnchorDots — a fractional model coord", () => {
+  it("reports the whole dot the generator emits for a barcode", () => {
+    const bc = leaf(
+      "code128",
+      60.5,
+      80.5,
+      { content: "X", height: 100, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
+      { positionType: "FT" },
+    );
+    expect(emittedAnchorDots(bc, ctx)).toEqual({ x: 61, y: 81 });
+  });
+
+  it("reports the whole dot the generator emits for a box", () => {
+    const box = leaf("box", 10.5, 20.5, { width: 100, height: 50, thickness: 2, filled: false, color: "B", rounding: 0 });
+    expect(emittedAnchorDots(box, ctx)).toEqual({ x: 11, y: 21 });
+  });
+});

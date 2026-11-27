@@ -105,15 +105,10 @@ export const line: ObjectTypeCore<LineProps> = {
 
     // Pure horizontal: angle 180 means the line extends LEFT from (obj.x, obj.y),
     // so the ^GB box must start at (obj.x - l) to overlap the same pixels.
-    // ^FT lowers by the ^GB box height, band t horizontal and length l vertical,
-    // and a right-justified field shifts by its width, see graphicAnchorCoords.
-    const right = obj.fieldJustify === 'R';
+    // The anchor is that of an l x t box, see graphicAnchorCoords.
     if (a === 0 || a === 180) {
       const bx = a === 180 ? obj.x - l : obj.x;
-      const anchor =
-        obj.positionType === 'FT'
-          ? right ? `^FT${bx + l},${obj.y + t},1` : `^FT${bx},${obj.y + t}`
-          : `^FO${bx},${obj.y}`;
+      const anchor = graphicAnchor(bx, obj.y, l, t, obj.positionType, obj.fieldJustify);
       return wrapReverse(
         p.reverse,
         `${anchor}^GB${l},${t},${t},${p.color},0^FS`,
@@ -123,10 +118,7 @@ export const line: ObjectTypeCore<LineProps> = {
     // so the ^GB box must start at (obj.x, obj.y - l).
     if (a === 90 || a === 270) {
       const by = a === 270 ? obj.y - l : obj.y;
-      const anchor =
-        obj.positionType === 'FT'
-          ? right ? `^FT${obj.x + t},${by + l},1` : `^FT${obj.x},${by + l}`
-          : `^FO${obj.x},${by}`;
+      const anchor = graphicAnchor(obj.x, by, t, l, obj.positionType, obj.fieldJustify);
       return wrapReverse(
         p.reverse,
         `${anchor}^GB${t},${l},${t},${p.color},0^FS`,

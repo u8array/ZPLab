@@ -4,7 +4,7 @@ import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
 import { getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
-import { fdField, fnDeclaration, stripZplCommandChars, GRAPHIC_ANCHOR_TYPES } from '../registry/zplHelpers';
+import { fdField, fnDeclaration, stripZplCommandChars, GRAPHIC_ANCHOR_TYPES, wholeDot } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
 import { isRecallableFormatPath, storageKey, storageRefMatchesPath } from './storagePath';
@@ -1004,6 +1004,8 @@ function shiftObjectsByHome(
 ): LabelObject[] {
   if (homeX === 0 && homeY === 0 && top === 0) return objects;
   const ctx: ObjectBoundsCtx = { label };
+  // Tested as emitted: an origin of -0.3 prints at 0.
+  const off = (v: number) => wholeDot(v) < 0;
   const shiftOrDrop = (obj: LabelObject): LabelObject[] => {
     if (isGroup(obj)) {
       return [{ ...obj, children: obj.children.flatMap(shiftOrDrop) }];
@@ -1026,13 +1028,13 @@ function shiftObjectsByHome(
       }
       const anchorX = (obj.fieldJustify === 'R' ? b.x + w : b.x) - homeX;
       const anchorY = b.y + h - homeY - top;
-      return anchorX < 0 || anchorY < 0 ? [] : [{ ...obj, x, y }];
+      return off(anchorX) || off(anchorY) ? [] : [{ ...obj, x, y }];
     }
     // Gated 1D-R emits its right anchor (x+w); drop-test that, like graphics.
     const ax = printerAnchoredX(obj, label, variables);
-    if (ax !== null) return ax - homeX < 0 || y < 0 ? [] : [{ ...obj, x, y }];
+    if (ax !== null) return off(ax - homeX) || off(y) ? [] : [{ ...obj, x, y }];
     // ^FT text emits at a baseline, so for it this top-left check is approximate.
-    return x < 0 || y < 0 ? [] : [{ ...obj, x, y }];
+    return off(x) || off(y) ? [] : [{ ...obj, x, y }];
   };
   return objects.flatMap(shiftOrDrop);
 }
