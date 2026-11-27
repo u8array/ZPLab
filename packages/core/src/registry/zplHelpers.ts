@@ -13,12 +13,18 @@ import { objectRotation } from "./rotation";
 import { resolveTextMode, type TextMode } from "./textMode";
 import { stripZplParamChars } from "../lib/zplParams";
 
+/** ^FO/^FT take whole dots and the firmware drops a fraction, so every
+ *  emitted origin rounds by this one rule (a drag can leave half a dot). */
+export function wholeDot(v: number): number {
+  return Math.round(v);
+}
+
 /** Emit `^FT` or `^FO` depending on how the object was originally positioned.
  *  1D emitters use this z-less form: their x is import-normalised top-left,
  *  and z-emit for 1D is the S3 stage. */
 export function fieldPos(obj: LabelObjectBase): string {
   const cmd = obj.positionType === "FT" ? "FT" : "FO";
-  return `^${cmd}${obj.x},${obj.y}`;
+  return `^${cmd}${wholeDot(obj.x)},${wholeDot(obj.y)}`;
 }
 
 /** The firmware-verified justify combo (R + rotation N, ^FO or ^FT); shared
@@ -67,12 +73,12 @@ export function graphicAnchorCoords(
   positionType: LabelObjectBase["positionType"],
   justify: LabelObjectBase["fieldJustify"],
 ): { x: number; y: number } {
-  if (positionType !== "FT") return { x, y };
-  return justify === "R" ? { x: x + w, y: y + h } : { x, y: y + h };
+  if (positionType !== "FT") return { x: wholeDot(x), y: wholeDot(y) };
+  return { x: wholeDot(justify === "R" ? x + w : x), y: wholeDot(y + h) };
 }
 
 /** Anchor command for a graphic of footprint w x h at top-left (x, y). Shared by
- *  every graphic emitter (box/ellipse/image, and the diagonal-line bounding box). */
+ *  every graphic emitter (box/ellipse/image, and the ^GB or ^GD box of a line). */
 export function graphicAnchor(
   x: number,
   y: number,
@@ -203,8 +209,7 @@ export function textZplAnchorCoords(
     blockExtentDots,
     blockReadingWidthDots,
   );
-  // ^FO/^FT take integers; firmware would truncate fractional residue anyway.
-  return { cmd, x: Math.round(a.x), y: Math.round(a.y) };
+  return { cmd, x: wholeDot(a.x), y: wholeDot(a.y) };
 }
 
 /** Converts EM top-left model coord to ZPL anchor (cap-top/baseline). */

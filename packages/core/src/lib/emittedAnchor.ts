@@ -1,5 +1,5 @@
 import type { LeafObject } from "../registry";
-import { GRAPHIC_ANCHOR_TYPES, graphicAnchorCoords, textZplAnchorCoords } from "../registry/zplHelpers";
+import { GRAPHIC_ANCHOR_TYPES, graphicAnchorCoords, textZplAnchorCoords, wholeDot } from "../registry/zplHelpers";
 import { objectBoundsDots, type BoundingBoxDots, type ObjectBoundsCtx } from "./objectBounds";
 import { printerAnchoredX } from "./printerAnchor";
 
@@ -11,7 +11,8 @@ import { printerAnchoredX } from "./printerAnchor";
  *  gated R 1D at the measured right edge. Pass `box` when the caller already
  *  has the bbox to skip a recompute. Known minor gap: an ^FT right-justified diagonal line or image uses
  *  the visual bbox width, a few dots off the emitted ^GD/^GF width, which only
- *  shifts the near-left edge for a field whose right corner sits at ~x=0. */
+ *  shifts the near-left edge for a field whose right corner sits at ~x=0.
+ *  Every origin is rounded by {@link wholeDot}, as the generator emits it. */
 export function emittedAnchorDots(
   obj: LeafObject,
   ctx: ObjectBoundsCtx,
@@ -28,5 +29,5 @@ export function emittedAnchorDots(
     return graphicAnchorCoords(b.x, b.y, b.width, b.height, obj.positionType, obj.fieldJustify);
   }
   const ax = printerAnchoredX(obj, ctx.label, ctx.variables ?? []);
-  return { x: ax ?? obj.x, y: obj.y };
+  return { x: wholeDot(ax ?? obj.x), y: wholeDot(obj.y) };
 }
