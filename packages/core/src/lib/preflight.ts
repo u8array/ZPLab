@@ -1,10 +1,14 @@
 import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
+  barBoxDots,
   inkRunsLeftOfAnchor,
   objectBoundsDots,
   offLabelPlacement,
+  ownLabelRectDots,
   type ObjectBoundsCtx,
 } from "./objectBounds";
+import { QUIET_ZONE_MODULES, quietZoneFindings } from "./barcodeScannability";
+import { objectRotation } from "../registry/rotation";
 import { emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
@@ -387,7 +391,16 @@ export function computePreflight(
       );
       const kind =
         placement === "outside" ? "offLabelOutside" : placement === "clipped" ? "offLabelClipped" : null;
-      if (kind) findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
+      if (kind) {
+        findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
+      } else if (QUIET_ZONE_MODULES[leaf.type] !== undefined) {
+        // Measured from the bars, not the HRI. Past an edge the off-label
+        // finding already says more, so only a code on its label is checked.
+        const moduleDots = (leaf.props as { moduleWidth?: number }).moduleWidth ?? 0;
+        const bars = barBoxDots(leaf, ctx);
+        const qz = quietZoneFindings(leaf.type, moduleDots, objectRotation(leaf.props), bars, ownLabelRectDots(ctx.label, bars));
+        for (const r of qz) findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
+      }
     }
 
     const produce = getEntry(leaf.type)?.preflight;

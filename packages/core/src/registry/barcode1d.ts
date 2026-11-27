@@ -6,7 +6,7 @@ import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { serialFieldData, serialSeed, type SerialMode } from './serialField';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from './transformHelpers';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
-import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
+import { barTooShortFindings, moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { classifyField } from '../lib/variableField';
 import { isLoneMarker } from '../types/Variable';
 import { code128Mode, planCode128Fd } from '../lib/code128Plan';
@@ -178,7 +178,10 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     controlChars: config.controlChars,
     ctrlNeedsOwnEscape: config.ctrlFdEncode !== undefined,
 
-    preflight: moduleTooSmallPreflight<P>('moduleWidth'),
+    preflight: (obj, ctx) => [
+      ...moduleTooSmallPreflight<P>('moduleWidth')(obj, ctx),
+      ...barTooShortFindings(obj.props.height, ctx),
+    ],
     valuePreflight: config.valuePreflight,
 
     // heightLocked symbologies disable the transformer entirely; others scale

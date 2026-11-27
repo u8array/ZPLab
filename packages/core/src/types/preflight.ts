@@ -23,6 +23,10 @@ export const PREFLIGHT_SEVERITY = {
   barcodeTooSmall: 'warning',
   // The printer recomputes the check digit, so the symbol scans as a different number than the one typed.
   checkDigitMismatch: 'warning',
+  // Prints, but a verifier grades a quiet zone under its minimum as a fail.
+  barcodeQuietZone: 'warning',
+  // Only against a minimum the design sets, so the default stays silent.
+  barcodeTooShort: 'warning',
   textOverset: 'warning',
   // Warning, not error like blockTooNarrow, although both print blank: image
   // bytes may still be hydrating from storage, so the state can self-resolve.
