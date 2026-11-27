@@ -42,6 +42,38 @@ import { TemplateSection } from "./TemplateSection";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
 import type { LabelObjectBase } from "@zplab/core/types/LabelObject";
 
+/** An optional length stored in mm and shown in the display unit; empty or 0 unsets it. */
+function OptionalMmField({ label, hint, valueMm, unit, onChange }: {
+  label: string;
+  hint: string;
+  valueMm: number | undefined;
+  unit: Unit;
+  onChange: (mm: number | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className={labelCls}>
+        {label}
+        <Tooltip content={hint}>
+          <InformationCircleIcon className="w-3.5 h-3.5 ml-1 inline-block align-text-bottom text-muted cursor-help" />
+        </Tooltip>
+      </label>
+      <input
+        type="number"
+        className={inputCls}
+        value={valueMm === undefined ? "" : mmToUnit(valueMm, unit)}
+        min={0}
+        step={unitStep(unit)}
+        onChange={(e) => {
+          const raw = e.target.value.trim();
+          const mm = raw === "" ? undefined : unitToMm(Number(raw), unit);
+          onChange(mm !== undefined && mm > 0 ? mm : undefined);
+        }}
+      />
+    </div>
+  );
+}
+
 /** Tooltip-icon flagging that the canvas render is approximate for
  *  the given object type. Two severities collapse into one icon
  *  with a per-severity hint string. Returns null when the type's
@@ -671,30 +703,23 @@ function LabelConfigPanel({
           <DensityRescaleModal pending={{ kind: 'jm', toJm: pendingJm.to }} onClose={() => setPendingJm(null)} />
         )}
 
-        <div className="flex flex-col gap-1">
-          <label className={labelCls}>
-            {t.label.safeArea}
-            <Tooltip content={t.label.safeAreaHint}>
-              <InformationCircleIcon className="w-3.5 h-3.5 ml-1 inline-block align-text-bottom text-muted cursor-help" />
-            </Tooltip>
-          </label>
-          <input
-            type="number"
-            className={inputCls}
-            value={
-              label.safeAreaMm === undefined ? "" : mmToUnit(label.safeAreaMm, unit)
-            }
-            min={0}
-            step={unitStep(unit)}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              const mm = raw === "" ? undefined : unitToMm(Number(raw), unit);
-              onUpdate({ safeAreaMm: mm !== undefined && mm > 0 ? mm : undefined });
-            }}
-          />
-        </div>
+        <OptionalMmField
+          label={t.label.safeArea}
+          hint={t.label.safeAreaHint}
+          valueMm={label.safeAreaMm}
+          unit={unit}
+          onChange={(safeAreaMm) => onUpdate({ safeAreaMm })}
+        />
 
         <AcrossFields label={label} onUpdate={onUpdate} unit={unit} />
+
+        <OptionalMmField
+          label={t.label.minBarHeight}
+          hint={t.label.minBarHeightHint}
+          valueMm={label.minBarHeightMm}
+          unit={unit}
+          onChange={(minBarHeightMm) => onUpdate({ minBarHeightMm })}
+        />
 
         <label className="flex items-start gap-2 cursor-pointer">
           <input
