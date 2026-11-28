@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Assigna un número a un camp variable en formats emmagatzemats i recuperats.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "número del camp",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "text opcional de la sol·licitud KDU",
-          "values": "fins a 255 caràcters alfanumèrics"
+          "values": "fins a 255 caràcters, d’A a Z, d’a a z, d’1 a 9 i espai"
         }
       ]
     }

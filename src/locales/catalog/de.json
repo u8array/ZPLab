@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Weist einem variablen Feld in gespeicherten und wieder aufgerufenen Formaten eine Nummer zu.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "Feldnummer",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "optionaler KDU-Hinweistext",
-          "values": "bis zu 255 alphanumerische Zeichen"
+          "values": "bis zu 255 Zeichen, A bis Z, a bis z, 1 bis 9 und Leerzeichen"
         }
       ]
     }

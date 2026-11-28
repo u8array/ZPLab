@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Dodeli številko spremenljivemu polju v shranjenih in ponovno priklicanih formatih.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "številka polja",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "izbirno pozivno besedilo KDU",
-          "values": "do 255 alfanumeričnih znakov"
+          "values": "do 255 znakov, A do Z, a do z, 1 do 9 in presledek"
         }
       ]
     }

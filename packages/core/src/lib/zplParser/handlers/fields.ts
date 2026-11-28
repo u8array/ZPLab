@@ -1,4 +1,4 @@
-import { FN_NUMBER_MAX, FN_NUMBER_MIN } from "../../../types/Variable";
+import { FN_NUMBER_MAX, FN_NUMBER_MIN, isValidVariablePrompt } from "../../../types/Variable";
 import { applySerialToLeaf } from "../../../registry/serialField";
 import { getEntry, isGs1Active } from "../../../registry";
 import { classifyField } from "../../variableField";
@@ -389,8 +389,8 @@ export function createFieldHandlers(
       if (!enc.supported) notePartial(s.result, `^CI${int(p[0])}`);
     },
 
-    // ^FN{n}: template slot for the next field's ^FD default. Out-of-range ignored.
-    FN(p) {
+    // ^FN{n}"prompt": declares the slot and its prompt for the next field's ^FD default.
+    FN(p, rest) {
       const n = int(p[0]);
       if (n < FN_NUMBER_MIN || n > FN_NUMBER_MAX) {
         notePartial(s.result, "^FN");
@@ -402,6 +402,17 @@ export function createFieldHandlers(
       s.comment.fnNumber = n;
       s.comment.fnComment = s.comment.pending;
       s.field.fnArmedSinceOpener = true;
+      const quote = rest.indexOf('"');
+      if (quote === -1) return;
+      const prompt = /^"(.*)"$/s.exec(rest.slice(quote).trimEnd())?.[1];
+      if (prompt?.trim() === "") return;
+      if (prompt === undefined || !isValidVariablePrompt(prompt)) {
+        notePartial(s.result, `^FN${n}`, "fnPrompt");
+        return;
+      }
+      const first = s.fnPrompts.get(n);
+      if (first === undefined) s.fnPrompts.set(n, prompt);
+      else if (first !== prompt) notePartial(s.result, `^FN${n}`, "fnPromptDiffers");
     },
     FC(p) {
       // ^FC<a>,<b>,<c>: redefine clock chars. Missing/empty slots

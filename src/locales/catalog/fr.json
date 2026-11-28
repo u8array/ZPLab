@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Attribue un numéro à un champ variable dans les formats stockés et rappelés.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "numéro de champ",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "texte d'invite KDU en option",
-          "values": "jusqu'à 255 caractères alphanumériques"
+          "values": "jusqu'à 255 caractères, A à Z, a à z, 1 à 9 et espace"
         }
       ]
     }

@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Antaa numeron muuttuvalle kentälle tallennetuissa ja palautetuissa muodoissa.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "kentän numero",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "KDU:n valinnainen kehoteteksti",
-          "values": "enintään 255 aakkosnumeerista merkkiä"
+          "values": "enintään 255 merkkiä, A...Z, a...z, 1–9 ja välilyönti"
         }
       ]
     }

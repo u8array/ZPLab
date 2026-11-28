@@ -56,6 +56,7 @@ describe("hostCommandAsks", () => {
     expect(dataOf("^XA^FH_^FN1^FD_45H^FS^HV1,20,H,E^XZ^XA^FN1^FDx^XZ^XA^HV1,20,H,E^XZ")).toEqual([["EH"], []]);
     expect(dataOf("^XA^FN1^FDa^FS^FDb^FS^FN1^SNx^FS^HV1,20,H,E^XZ")).toEqual([["a"]]);
     expect(dataOf("^XA^FN1^FDaH^FS^FN1^FV^FS^HV1,20,H,E^XZ")).toEqual([["aH"]]);
+    expect(dataOf(`^XA^FN1"Lot number"^FDone^FS^HV1,20,H,E^XZ`)).toEqual([["one"]]);
     expect(dataOf("^XA^FN1^FDa\r\nb^FS^HV1,20,H,E^XZ")).toEqual([["ab"]]);
     expect(dataOf("^XA^DFR:A.ZPL^FS^FN1^FDstored^FS^HV1,20,H,E^XZ^XA^XFR:A.ZPL^FS^FN1^FDfilled^FS^XZ^XA^XFR:A.ZPL^FS^XZ")).toEqual([["stored", "filled"], ["stored"]]);
   });

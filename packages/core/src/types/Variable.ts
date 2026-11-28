@@ -12,6 +12,7 @@ export const variableSchema = z.object({
   fnNumber: z.number().int().min(FN_NUMBER_MIN).max(FN_NUMBER_MAX),
   defaultValue: z.string(),
   comment: z.string().optional(),
+  prompt: z.string().optional(),
 });
 
 export type Variable = z.infer<typeof variableSchema>;
@@ -24,6 +25,34 @@ export interface VariableInput {
   /** Explicit slot. When omitted, the store assigns the next free number. */
   fnNumber?: number;
   comment?: string;
+  prompt?: string;
+}
+
+/** Length of the quoted ^FN parameter, spec p.200. */
+export const PROMPT_MAX_LENGTH = 255;
+
+/** A blank text counts as no prompt. */
+const asksNothing = (prompt: string): boolean => prompt.trim() === "";
+
+/** The quoted ^FN parameter takes ASCII letters, the digits 1 to 9 and spaces, and needs a non-space character. */
+export function isValidVariablePrompt(prompt: string): boolean {
+  return prompt.length <= PROMPT_MAX_LENGTH && /^[A-Za-z1-9 ]+$/.test(prompt) && !asksNothing(prompt);
+}
+
+/** Whether a caller's prompt has to be refused. */
+export function isRefusedPrompt(prompt: string | undefined): boolean {
+  return prompt !== undefined && !asksNothing(prompt) && !isValidVariablePrompt(prompt);
+}
+
+/** The variable with this prompt, or without the prompt field for a blank text. */
+export function withPrompt(variable: Variable, prompt: string): Variable {
+  const { prompt: _previous, ...rest } = variable;
+  return asksNothing(prompt) ? rest : { ...rest, prompt };
+}
+
+/** Whether two states of a variable generate the same ZPL. */
+export function emitsSameBytes(before: Variable, after: Variable): boolean {
+  return before.fnNumber === after.fnNumber && before.defaultValue === after.defaultValue && before.prompt === after.prompt;
 }
 
 /** Lowest unused fnNumber in [1, 99], or null when all 99 taken. */

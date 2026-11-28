@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Tilldelar ett nummer till ett variabelt fält i lagrade och återkallade format.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "fältnummer",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "valfri prompttext för KDU",
-          "values": "upp till 255 alfanumeriska tecken"
+          "values": "upp till 255 tecken, A till Z, a till z, 1 till 9 och mellanslag"
         }
       ]
     }

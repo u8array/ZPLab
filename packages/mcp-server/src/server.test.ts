@@ -70,7 +70,7 @@ describe("an argument at the wrong level", () => {
     expect(op.text).toContain('unknown key "content". An update op takes');
     const variable = await call(client, "create_draft", { widthMm: 50, heightMm: 30, dpmm: 8, objects: [], variables: [{ name: "P", value: "x" }] });
     expect(variable.refused).toBe(true);
-    expect(variable.text).toContain('unknown key "value". A variable takes name, defaultValue, fnNumber, comment.');
+    expect(variable.text).toContain('unknown key "value". A variable takes name, defaultValue, fnNumber, comment, prompt.');
   });
 
   it("is what every tool's published schema says too, down to the object entry", async () => {

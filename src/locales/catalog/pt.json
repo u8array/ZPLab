@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Atribui um número a um campo variável em formatos armazenados e recuperados.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "número do campo",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "texto de pedido opcional do KDU",
-          "values": "até 255 caracteres alfanuméricos"
+          "values": "até 255 caracteres, A a Z, a a z, 1 a 9 e espaço"
         }
       ]
     }

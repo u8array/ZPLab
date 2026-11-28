@@ -1,7 +1,6 @@
 import { exportableLeaves, type LabelObject } from "../types/Group";
 import { classifyField } from "./variableField";
-import { qrPrintsAsGraphic } from "./objectBounds";
-import { resolveContentPreview } from "./markerResolve";
+import { rotatedQrGraphic } from "./qrGraphic";
 import { planCode128Fd } from "./code128Plan";
 import { ctrlParityFor, getEntry, isGs1Active, loneBindFdTransform, usesPlainCode128Escape } from "../registry";
 import { resolveControlMarkers } from "../types/controlKey";
@@ -54,9 +53,8 @@ export function slotEncodingConflicts(
     const props = (leaf as { props?: { serial?: object } }).props;
     // ^SN serial replaces the whole ^FD (no ^FN); GS1-mode serial keeps fdFieldFor.
     if (props?.serial && !isGs1Active(entry, props)) continue;
-    // A rotated QR ships as ^GFA (no ^FN) only when its content resolves
-    // non-empty; empty falls back to a real ^BQ+^FN emit (registry/qrcode).
-    if (qrPrintsAsGraphic(leaf) && resolveContentPreview(c, variables)) continue;
+    // A rotated QR that emits as a graphic has no ^FN, see rotatedQrGraphic.
+    if (rotatedQrGraphic(leaf, variables)) continue;
     const cls = classifyField(c, variables);
     if (cls.kind === "single") {
       // fdFieldFor encodes the single-bind value; a plain-^BC lone bind on a

@@ -89,6 +89,40 @@ describe("applyDesignOps", () => {
     expect(same.ok && same.doc.pages.every((p) => p.overlay !== undefined)).toBe(true);
   });
 
+  it("sets and clears a variable's prompt and drops the captures", () => {
+    const set = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "Lot number" }], noProbe);
+    expect(set.ok).toBe(true);
+    if (!set.ok) return;
+    expect(set.doc.variables[0]).toMatchObject({ name: "lot", prompt: "Lot number" });
+    expect(set.doc.pages.every((p) => p.overlay === undefined)).toBe(true);
+    const asked = { ...doc(), variables: set.doc.variables };
+    const cleared = applyDesignOps(asked, [{ op: "updateVariable", name: "lot", prompt: "" }], noProbe);
+    expect(cleared.ok && cleared.doc.variables[0]).toStrictEqual(variable("lot", 1, "L1"));
+    expect(cleared.ok && cleared.doc.pages.every((p) => p.overlay === undefined)).toBe(true);
+  });
+
+  it("re-asserting a prompt costs no capture", () => {
+    const set = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "Lot number" }], noProbe);
+    const asked = { ...doc(), variables: set.ok ? set.doc.variables : [] };
+    const same = applyDesignOps(asked, [{ op: "updateVariable", name: "lot", prompt: "Lot number" }], noProbe);
+    expect(same.ok && same.doc.pages.every((p) => p.overlay !== undefined)).toBe(true);
+    const none = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "" }], noProbe);
+    expect(none.ok && none.doc.pages.every((p) => p.overlay !== undefined)).toBe(true);
+  });
+
+  it("adds a variable with its prompt", () => {
+    const result = applyDesignOps(doc(), [{ op: "addVariable", variable: { name: "qty", prompt: "Quantity" } }], noProbe);
+    expect(result.ok && result.doc.variables[1]).toMatchObject({ name: "qty", prompt: "Quantity" });
+    const none = applyDesignOps(doc(), [{ op: "addVariable", variable: { name: "qty", prompt: "" } }], noProbe);
+    expect(none.ok).toBe(true);
+    if (none.ok) expect(none.doc.variables[1]).not.toHaveProperty("prompt");
+  });
+
+  it("refuses a prompt the ^FN parameter cannot carry", () => {
+    expect(applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "Lot, number" }], noProbe)).toMatchObject({ ok: false, errors: ['Invalid variable prompt: "Lot, number"'] });
+    expect(applyDesignOps(doc(), [{ op: "addVariable", variable: { name: "qty", prompt: "Größe" } }], noProbe)).toMatchObject({ ok: false, errors: ['Invalid variable prompt: "Größe"'] });
+  });
+
   it("removes a variable the way the editor does: literal default, binding gone, pages regenerate", () => {
     const result = applyDesignOps(doc(), [{ op: "removeVariable", name: "lot" }], noProbe);
     expect(result.ok).toBe(true);
