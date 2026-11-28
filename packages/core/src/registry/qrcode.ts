@@ -4,8 +4,8 @@ import type { LabelObjectBase } from '../types/LabelObject';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
-import { formatQrSidecarComment, qrRotatedGfaCached } from '../lib/qrGraphic';
-import { clockCtxFromLabel, resolveContentPreview } from '../lib/markerResolve';
+import { formatQrSidecarComment, rotatedQrGraphic } from '../lib/qrGraphic';
+import { clockCtxFromLabel } from '../lib/markerResolve';
 import { type ZplRotation, ROTATION_SPEC } from './rotation';
 import { qrByHeight } from '../lib/qrBy';
 import { isQrEcLevel, qrFdWire, QR_EC_DEFAULT, QR_EC_LEVELS, type QrEcLevel } from '../lib/qrFd';
@@ -107,12 +107,7 @@ export const qrcode: ObjectTypeCore<QrCodeProps> = {
     // the raw content for reimport; fieldPos keeps the barcode anchor. Empty or
     // unencodable content falls through to plain ^BQ (payload stays empty there).
     if (p.rotation !== 'N') {
-      const resolved = resolveContentPreview(
-        p.content,
-        ctx?.variables ?? [],
-        ctx ? clockCtxFromLabel(ctx.label) : undefined,
-      );
-      const g = resolved ? qrRotatedGfaCached(p, { ...p, content: resolved }) : null;
+      const g = rotatedQrGraphic(obj, ctx?.variables ?? [], ctx ? clockCtxFromLabel(ctx.label) : undefined);
       if (g) {
         return [formatQrSidecarComment(p), fieldPosZ(obj), g.gfa, '^FS'].join('');
       }

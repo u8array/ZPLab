@@ -444,6 +444,11 @@ export function parseZPL(
     const pagePartial = [...s.result.partials.values()];
     const pageObjects = objects.slice(pg.obj);
     const pageVariables = variables.slice(pg.vari);
+    // A recall's slot declarations are not in the list and come back to a page that is not folded.
+    for (const v of [...pageVariables, ...(s.result.recall?.declarations ?? [])]) {
+      const prompt = s.fnPrompts.get(v.fnNumber);
+      if (prompt !== undefined) v.prompt = prompt;
+    }
     const shapes = fnConsumerShapes(pageObjects, pageVariables);
     adoptFnDefaultCandidates(pageVariables, s.fnDefaultCandidates, shapes.templateFns);
     normalizeModeDDefaults(pageObjects, pageVariables, shapes.loneFns);
@@ -844,6 +849,8 @@ export function parseZPL(
     const { tokenSpan, tokenEnd, tokenCommand, prevTokenEnd, lastSpanByCmd } = s.result;
     s.result.lastSpanByCmd = new Map(lastSpanByCmd);
     s.recall = values;
+    const asked = s.fnPrompts;
+    s.fnPrompts = new Map();
     // The stored text starts with its own head, whose ^JM the template's lookahead already applied.
     s.format.inFormatHead = true;
     for (const token of template.tokens) dispatch(token);
@@ -871,6 +878,14 @@ export function parseZPL(
       carried.add(key);
     }
     Object.assign(s.result, { tokenSpan, tokenEnd, tokenCommand, prevTokenEnd, lastSpanByCmd });
+    // A block that asks a slot's prompt differently from the stored format keeps its own page and bytes.
+    for (const [fn, prompt] of asked) {
+      const stored = s.fnPrompts.get(fn);
+      if (stored === prompt) continue;
+      pg.recallOnly = false;
+      if (stored === undefined) s.fnPrompts.set(fn, prompt);
+      else notePartial(s.result, `^FN${fn}`, "fnPromptDiffers");
+    }
     // A slot the template reaches only through an embed keeps the block's bytes.
     const replayed = variables.slice(replayFrom.variables);
     for (const v of replayed) if (v.defaultValue === "") v.defaultValue = values.get(v.fnNumber) ?? "";

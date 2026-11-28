@@ -4,7 +4,7 @@ import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
 import { getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
-import { fdField, stripZplCommandChars, GRAPHIC_ANCHOR_TYPES } from '../registry/zplHelpers';
+import { fdField, fnDeclaration, stripZplCommandChars, GRAPHIC_ANCHOR_TYPES } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
 import { isRecallableFormatPath, storageKey, storageRefMatchesPath } from './storagePath';
@@ -21,7 +21,8 @@ import { escapeGs1FdValue } from './gs1';
 import { fnConsumerBuckets } from './gs1ModeDFns';
 import { planCode128Fd } from './code128Plan';
 import { resolveControlMarkers } from '../types/controlKey';
-import { resolveContentPreview } from './markerResolve';
+import { clockCtxFromLabel } from './markerResolve';
+import { rotatedQrGraphic } from './qrGraphic';
 import { formatLabelMetaComment, labelMetaOf } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
@@ -31,7 +32,7 @@ import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type Leaf
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
-import { objectBoundsDots, qrPrintsAsGraphic, type ObjectBoundsCtx } from './objectBounds';
+import { objectBoundsDots, type ObjectBoundsCtx } from './objectBounds';
 import { formatFontDownloadFromPath } from './customFonts';
 import { graphicUploadLine, imageEmitDims, storedGraphicShips, uploadKey, type ImageProps } from '../registry/image';
 
@@ -133,7 +134,7 @@ export function planTemplateHeader(
       if (singleBindFns.has(fn)) continue;
       // A recall-supplied slot still needs a field to land in; a ^FD here would seal it against the recall (ZD230).
       if (emitCtx.bareFnSlots?.has(fn)) {
-        headerLines.push(`${origin}^FN${fn}^FS`);
+        headerLines.push(`${origin}${fnDeclaration(v)}^FS`);
         continue;
       }
       // Mode-D-exclusive slot: > needs its >0 invocation (parser reverses).
@@ -144,7 +145,7 @@ export function planTemplateHeader(
         : plain128Fns.has(fn)
           ? planCode128Fd(v.defaultValue, 'templateValue').fd
           : v.defaultValue;
-      headerLines.push(`${origin}^FN${fn}${fdField(def)}`);
+      headerLines.push(`${origin}${fnDeclaration(v)}${fdField(def)}`);
     }
     emitCtx.embedChar = pickedEmbedChar;
   }
@@ -849,6 +850,17 @@ interface RecallEntry {
 const NO_ROWS = { headers: [] as readonly string[], rows: [] as readonly (readonly string[])[] };
 const NO_BINDINGS = { bindings: {} as Record<string, string> };
 
+const shiftedByLabelHome = (label: PageLabel, objects: LabelObject[], variables: readonly Variable[]): LabelObject[] =>
+  shiftObjectsByHome(objects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, variables);
+
+const slotLeaves = (label: PageLabel, shifted: LabelObject[], variables: readonly Variable[]): LeafObject[] =>
+  exportableLeaves(shifted).filter((o) => !rotatedQrGraphic(o, variables, clockCtxFromLabel(label)));
+
+/** The leaves of a page that take a slot in its stored format, the ones a recall can fill. */
+export function storedFormatSlotLeaves(label: PageLabel, objects: LabelObject[], variables: readonly Variable[]): LeafObject[] {
+  return slotLeaves(label, shiftedByLabelHome(label, objects, variables), variables);
+}
+
 /** The stored template and the slots a recall supplies: the mapped ones while the job stores the format itself,
  *  every slot once the printer holds it, since a stored ^FD seals its slot against the recall (ZD230). */
 function planRecalls(
@@ -863,12 +875,8 @@ function planRecalls(
   // Only leaves that emit an ^FN in the stored template may donate their
   // transform: an excluded or home-dropped leaf or a rotated QR shipped as
   // ^GFA would stamp a foreign encoding onto the surviving co-consumer.
-  const shifted = shiftObjectsByHome(
-    objects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, variables,
-  );
-  const leaves = exportableLeaves(shifted).filter(
-    (o) => !(qrPrintsAsGraphic(o) && resolveContentPreview(getObjectStringContent(o) ?? '', variables)),
-  );
+  const shifted = shiftedByLabelHome(label, objects, variables);
+  const leaves = slotLeaves(label, shifted, variables);
   // Same shifted tree the template's own header pass classifies; the donor
   // filter above is the narrower "emits an ^FN" question.
   const batchBuckets = fnConsumerBuckets(shifted, variables);

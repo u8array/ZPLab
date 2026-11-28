@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Dodjeljuje broj varijabilnom polju u spremljenim i kasnije pozvanim formatima.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "broj polja",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "neobavezni tekst upita KDU-a",
-          "values": "do 255 alfanumeričkih znakova"
+          "values": "do 255 znakova, A do Z, a do z, 1 do 9 i razmak"
         }
       ]
     }

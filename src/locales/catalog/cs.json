@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Přiřazuje číslo proměnnému poli v uložených a znovu volaných formátech.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "číslo pole",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "volitelný text výzvy KDU",
-          "values": "až 255 alfanumerických znaků"
+          "values": "až 255 znaků, A až Z, a až z, 1 až 9 a mezera"
         }
       ]
     }

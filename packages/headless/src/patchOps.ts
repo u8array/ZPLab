@@ -46,6 +46,7 @@ export const patchOpSchema: z.ZodType<DesignOp> = z.discriminatedUnion("op", [
     newName: z.string().min(1).optional(),
     defaultValue: z.string().optional(),
     comment: z.string().optional(),
+    prompt: z.string().optional(),
   }, "An updateVariable op"),
   strictEntry({ op: z.literal("removeVariable"), name: z.string().min(1) }, "A removeVariable op"),
 ]);

@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { documentHasContent, importZplText, routeSetupCommands } from '@zplab/core/lib/zplImportService';
 import { mergeSetupEntries } from '@zplab/core/lib/setupEntries';
 import { generateSetupScript } from './zplSetupScript';
-import { generateMultiPageZPL, generateZPL } from '@zplab/core/lib/zplGenerator';
+import { generateBatchZpl, generateMultiPageZPL, generateZPL } from '@zplab/core/lib/zplGenerator';
 import { parseZPL } from '@zplab/core/lib/zplParser';
+import { pageLabelConfig } from '@zplab/core/types/Group';
 import { documentReplies } from '@zplab/core/lib/documentReplies';
 import { hasFontBytes, loadFontBytesSync } from '@zplab/core/lib/fontCache';
 import { describeFinding, formatReportAsText } from './importReport';
@@ -134,6 +135,143 @@ describe('importZplText - partial-loss wording', () => {
     const { detail } = describeFinding(finding!, fallbackTranslations.importReport);
     expect(detail).toBe(fallbackTranslations.importReport.lossFnPartialInsert);
     expect(detail).not.toBe(fallbackTranslations.importReport.partialFallback);
+  });
+
+  it('gives the refused ^FN prompt its own wording', () => {
+    const r = importZplText('^XA^FO10,10^A0N,30,30^FN1"Lot, number"^FDABC^FS^XZ', 8);
+    const finding = r.report.findings.find((f) => f.kind === 'partial' && f.command === '^FN1');
+    expect(finding).toBeDefined();
+    const { detail } = describeFinding(finding!, fallbackTranslations.importReport);
+    expect(detail).toBe(fallbackTranslations.importReport.lossFnPrompt);
+    expect(detail).not.toBe(fallbackTranslations.importReport.partialFallback);
+  });
+
+  it('gives the second prompt of a slot its own wording', () => {
+    const r = importZplText('^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^FO10,60^A0N,30,30^FN1"Batch"^FDa^FS^XZ', 8);
+    const finding = r.report.findings.find((f) => f.loss === 'fnPromptDiffers');
+    expect(finding).toBeDefined();
+    const { detail } = describeFinding(finding!, fallbackTranslations.importReport);
+    expect(detail).toBe(fallbackTranslations.importReport.lossFnPromptDiffers);
+  });
+});
+
+describe('importZplText - the ^FN prompt', () => {
+  const field = (fn: string) => `^XA^PW800^LL1200^FO50,50^A0N,30,30${fn}^FDABC^FS^XZ`;
+  const refused = (zpl: string) => importZplText(zpl, 8).report.findings.filter((f) => f.loss === 'fnPrompt');
+
+  it('keeps the prompt on the variable', () => {
+    const zpl = field('^FN1"Lot number"');
+    expect(importZplText(zpl, 8).variables).toMatchObject([{ fnNumber: 1, defaultValue: 'ABC', prompt: 'Lot number' }]);
+    expect(refused(zpl)).toEqual([]);
+  });
+
+  it('reads a prompt whose line wraps behind the closing quote', () => {
+    const zpl = `^XA^FO50,50^A0N,30,30^FN1"Lot number"
+      ^FDABC^FS^XZ`;
+    expect(importZplText(zpl, 8).variables).toMatchObject([{ fnNumber: 1, prompt: 'Lot number' }]);
+  });
+
+  it('leaves the variable without the field where ^FN asks nothing', () => {
+    for (const fn of ['^FN1', '^FN1""', '^FN1"  "']) {
+      const zpl = field(fn);
+      expect(importZplText(zpl, 8).variables[0], fn).not.toHaveProperty('prompt');
+      expect(refused(zpl), fn).toEqual([]);
+    }
+  });
+
+  it('reports a prompt the parameter cannot carry and keeps none', () => {
+    for (const fn of ['^FN1"Lot, number"', '^FN1"Größe"', '^FN1"Weight 0 kg"', '^FN1"Lot']) {
+      const zpl = field(fn);
+      expect(importZplText(zpl, 8).variables[0], fn).toMatchObject({ fnNumber: 1, defaultValue: 'ABC' });
+      expect(importZplText(zpl, 8).variables[0], fn).not.toHaveProperty('prompt');
+      expect(refused(zpl), fn).toMatchObject([{ kind: 'partial', command: '^FN1', pageIndex: 0 }]);
+    }
+  });
+
+  it('takes the prompt from a bare declaration the field only embeds', () => {
+    const r = importZplText('^XA^FN2"Batch"^FS^FE#^FO10,10^A0N,30,0^FD#2#^FS^XZ', 8);
+    expect(r.variables).toMatchObject([{ fnNumber: 2, prompt: 'Batch' }]);
+  });
+
+  it('takes the prompt from a declaration behind the embed that names the slot', () => {
+    const r = importZplText('^XA^FE#^FO10,10^A0N,30,0^FD#2#^FS^FN2"Batch"^FS^XZ', 8);
+    expect(r.variables).toMatchObject([{ fnNumber: 2, prompt: 'Batch' }]);
+  });
+
+  const twice = (second: string) => `^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^FO10,60^A0N,30,30^FN1${second}^FDa^FS^XZ`;
+  const differing = (zpl: string) => importZplText(zpl, 8).report.findings.filter((f) => f.loss === 'fnPromptDiffers');
+
+  it('keeps the first prompt where one format asks a slot twice, and reports the other', () => {
+    const zpl = twice('"Batch"');
+    expect(importZplText(zpl, 8).variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot']]);
+    expect(differing(zpl)).toMatchObject([{ kind: 'partial', command: '^FN1', pageIndex: 0 }]);
+  });
+
+  it('reports nothing where the second field repeats the prompt or asks nothing', () => {
+    for (const second of ['"Lot"', '', '""']) expect(differing(twice(second)), second).toEqual([]);
+  });
+
+  it('takes the prompt of a slot from its own ^FN where the stored format names none', () => {
+    const r = importZplText('^XA^DFR:T.ZPL^FS^FO10,10^FN1^FDa^FS^XZ^XA^XFR:T.ZPL^FS^FN5"Qty"^FD3^FS^XZ', 8);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, undefined], [5, 'Qty']]);
+  });
+
+  const stored = (prompt: string) => `^XA^DFR:A.ZPL^FS^FO10,10^A0N,30,30^FN1${prompt}^FS^XZ`;
+  const recall = (prompt: string) => `^XA^XFR:A.ZPL^FS^FN1${prompt}^FDv^FS^XZ`;
+
+  it("keeps the stored format's prompt where its recall asks the slot differently", () => {
+    const zpl = stored('"Name"') + recall('"Other"');
+    const r = importZplText(zpl, 8);
+    expect(r.pages).toHaveLength(2);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Name']]);
+    expect(r.report.findings.filter((f) => f.kind === 'fnRenumbered')).toEqual([]);
+    expect(differing(zpl)).toMatchObject([{ kind: 'partial', command: '^FN1', pageIndex: 1 }]);
+  });
+
+  it('keeps a recall as its own page where only the recall asks the slot', () => {
+    const r = importZplText(stored('') + recall('"Row"'), 8);
+    expect(r.pages).toHaveLength(2);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Row']]);
+  });
+
+  it('folds a recall that repeats the stored prompt', () => {
+    const zpl = stored('"Name"') + recall('"Name"');
+    const r = importZplText(zpl, 8);
+    expect(r.pages).toHaveLength(1);
+    expect(r.variables.map((v) => v.prompt)).toEqual(['Name']);
+    expect(differing(zpl)).toEqual([]);
+  });
+
+  it('splits a slot that two pages ask differently', () => {
+    const r = importZplText('^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^XZ^XA^FO10,10^A0N,30,30^FN1"Batch"^FDa^FS^XZ', 8);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot'], [2, 'Batch']]);
+    expect(r.report.findings.some((f) => f.kind === 'fnRenumbered')).toBe(true);
+  });
+
+  it('shares a slot that only one page asks, and keeps that prompt', () => {
+    const r = importZplText('^XA^FO10,10^A0N,30,30^FN1^FDa^FS^XZ^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^XZ', 8);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot']]);
+  });
+
+  it('replays a stored format whose slot carries a prompt, and keeps the prompt', () => {
+    const r = importZplText('^XA^DFR:T.ZPL^FS^FO10,10^A0N,30,30^FN1"Lot"^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDa^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDb^FS^XZ', 8);
+    expect(r.batch?.dataset.rows).toEqual([['a'], ['b']]);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot']]);
+  });
+
+  it('reads rows and prompt from a batch export', () => {
+    const first = importZplText('^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^XZ', 8);
+    const page = first.pages[0]!;
+    const zpl = generateBatchZpl(pageLabelConfig({ widthMm: 50, heightMm: 30, dpmm: 8 }, page), page.objects, first.variables,
+      { headers: ['lot'], rows: [['x'], ['y']] }, { bindings: { [first.variables[0]!.id]: 'lot' } });
+    const r = importZplText(zpl, 8);
+    expect(r.batch?.dataset.rows).toEqual([['x'], ['y']]);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot']]);
+  });
+
+  it('does not carry a prompt into the next format', () => {
+    const r = importZplText('^XA^FO10,10^A0N,30,30^FN1"Lot"^FDa^FS^XZ^XA^FO10,10^A0N,30,30^FN1^FDb^FS^XZ', 8);
+    expect(r.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, 'Lot'], [2, undefined]]);
   });
 });
 

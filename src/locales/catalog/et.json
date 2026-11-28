@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Omistab muutuja väljale numbri salvestatud ja taaskutsutud vormingutes.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "välja number",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "valikuline KDU vihjetekst",
-          "values": "kuni 255 tähtnumbrilist märki"
+          "values": "kuni 255 märki, A kuni Z, a kuni z, 1 kuni 9 ja tühik"
         }
       ]
     }

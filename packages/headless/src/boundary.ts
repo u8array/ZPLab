@@ -76,6 +76,7 @@ export const variableInputSchema: z.ZodType<VariableInput> = strictEntry({
   defaultValue: z.string().optional(),
   fnNumber: z.number().int().optional(),
   comment: z.string().optional(),
+  prompt: z.string().optional(),
 }, "A variable");
 export type VariableInputJson = Omit<VariableInput, "id">;
 
@@ -194,6 +195,7 @@ function withCompleteVariables(designFile: unknown): { ok: true; value: unknown 
     fnNumber: typed<number>(v.fnNumber, "number"),
     defaultValue: typed<string>(v.defaultValue, "string"),
     comment: typed<string>(v.comment, "string"),
+    prompt: typed<string>(v.prompt, "string"),
   }));
   const built = completeVariables(inputs, variables.filter(isComplete));
   if ("error" in built) return { ok: false, errors: [built.error] };

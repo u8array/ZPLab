@@ -367,6 +367,8 @@ export interface ParserState {
   /** ^FN slots declared without a field, positioned or not: marker-less by design,
    *  so the serial orphan sweep must not remove them, and their raw bytes make regen lossy. */
   declaredFns: Set<number>;
+  /** The prompt each ^FN slot of this format keeps, applied at page close since a later embed may create the variable. */
+  fnPrompts: Map<number, string>;
   /** ^FN slots whose single-bind marker a post-^FS ^SN stripped. Orphan
    *  cleanup runs at page close, not here: the slot is shared, so a later
    *  field or embed may still reference the variable (spec p.200). */
@@ -627,6 +629,7 @@ export function resetFormatScopedState(s: ParserState): void {
   s.varScopeStart = s.result.variables.length;
   s.serialStrippedFns.clear();
   s.declaredFns.clear();
+  s.fnPrompts.clear();
   s.declaredHexControl.clear();
   s.comment.pending = undefined;
   s.comment.run = null;
@@ -715,6 +718,7 @@ export function createParserState(): ParserState {
     reverseBg: null,
     reverseBgCommits: 0,
     declaredFns: new Set<number>(),
+    fnPrompts: new Map(),
     serialStrippedFns: new Set<number>(),
     varScopeStart: 0,
     sawXa: false,

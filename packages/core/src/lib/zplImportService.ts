@@ -119,11 +119,7 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
   const pages: Page[] = [];
   const pageSources: PageSource[] = [];
   const findings: ImportFinding[] = [];
-  // Variables are document-level; pages merge by source fnNumber only when
-  // the ^FD defaults agree (^FN is scoped per ^XA format, so a shared slot
-  // with a different default is a distinct field). A divergent default
-  // becomes a separate Variable on a free fnNumber, keeping fn
-  // document-unique for mapping/batch/header.
+  // Variables are document-level. Pages merge by source fnNumber only when the ^FD defaults agree and the prompts do not conflict. ^FN is scoped per ^XA format.
   const variables: Variable[] = [];
   let zNormalized = false;
   const variablesBySourceFn = new Map<number, Variable[]>();
@@ -177,10 +173,14 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
       // An empty default is a bare slot declaration, not a divergent value, as the parser's in-page backfill reads it.
       // A template's slots are batch columns, so they never share a variable with another page.
       const mate = i === fold?.templateIndex ? undefined : slotMates.find(
-        (m) => !templateVariableIds.has(m.id) && (m.defaultValue === v.defaultValue || m.defaultValue === "" || v.defaultValue === ""),
+        (m) =>
+          !templateVariableIds.has(m.id) &&
+          (m.defaultValue === v.defaultValue || m.defaultValue === "" || v.defaultValue === "") &&
+          (m.prompt === v.prompt || m.prompt === undefined || v.prompt === undefined),
       );
       if (mate) {
         if (mate.defaultValue === "" && v.defaultValue !== "") mate.defaultValue = v.defaultValue;
+        if (mate.prompt === undefined && v.prompt !== undefined) mate.prompt = v.prompt;
         if (v.name !== mate.name) nameRemap.set(v.name, mate.name);
         keptHere.push({ sourceFn: v.fnNumber, kept: mate });
         continue;

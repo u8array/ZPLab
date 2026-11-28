@@ -152,6 +152,24 @@ describe('parseDesignFile', () => {
     expect(kept.ok && kept.value.pages[0]?.overlay).toBeTruthy();
   });
 
+  it('keeps a prompt the ^FN parameter can carry and removes any other', () => {
+    const asked = (prompt: unknown) => ({ ...variable('sku', 1), prompt });
+    const kept = parseDesignFile(JSON.stringify(slotFile([asked('Lot number')], overlay)));
+    expect(kept.ok && kept.value.variables).toEqual([asked('Lot number')]);
+    for (const prompt of ['Lot, number', 'Größe', '']) {
+      const r = parseDesignFile(JSON.stringify(slotFile([asked(prompt)], overlay)));
+      expect(r.ok && r.value.variables, prompt).toEqual([variable('sku', 1)]);
+      expect(r.ok && r.value.pages[0]?.overlay, prompt).toBeTruthy();
+    }
+  });
+
+  it('writes the prompt back out with the variable', () => {
+    const asked = { ...variable('sku', 1), prompt: 'Lot number' };
+    const json = serializeDesign({ widthMm: 70, heightMm: 40, dpmm: 8 }, [{ objects: [] }], [asked]);
+    const r = parseDesignFile(json);
+    expect(r.ok && r.value.variables).toEqual([asked]);
+  });
+
   it('refuses a file whose duplicate slot has nowhere to go', () => {
     const full = Array.from({ length: FN_NUMBER_MAX }, (_, i) => variable(`v${i}`, i + 1));
     const r = parseDesignFile(JSON.stringify(slotFile([...full, variable('x', 5)], overlay)));

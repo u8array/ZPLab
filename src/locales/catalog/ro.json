@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Atribuie un număr unui câmp variabil în formatele stocate și recuperate.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "numărul câmpului",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "text opțional de prompt KDU",
-          "values": "până la 255 de caractere alfanumerice"
+          "values": "până la 255 de caractere, A până la Z, a până la z, 1 până la 9 și spațiu"
         }
       ]
     }

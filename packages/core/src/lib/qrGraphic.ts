@@ -4,6 +4,8 @@ import { formatSidecarComment, sidecarBody } from "./zplLabelMeta";
 import { isZplRotation, type ZplRotation } from "../registry/rotation";
 import { isQrByHeight } from "./qrBy";
 import { isQrEcLevel, type QrEcLevel } from "./qrFd";
+import { resolveContentPreview, type ClockResolveCtx } from "./markerResolve";
+import type { Variable } from "../types/Variable";
 
 // ^BQ cannot rotate (firmware no-op, ZD230-verified), so a rotated QR emits as a
 // ^GFA of the exact module matrix plus a ZPLab sidecar for lossless reimport.
@@ -108,6 +110,19 @@ export function qrRotatedGfaCached(
   const value = qrRotatedGfa(input);
   gfaCache.set(propsRef, { key, value });
   return value;
+}
+
+/** The graphic a rotated QR code emits as, or null when the content is empty or does not encode. */
+export function rotatedQrGraphic(
+  obj: { type: string; props: object },
+  variables: readonly Variable[],
+  clock?: ClockResolveCtx,
+): { gfa: string; sizeDots: number } | null {
+  if (obj.type !== "qrcode") return null;
+  const p = obj.props as QrGraphicInput;
+  if (p.rotation === "N") return null;
+  const resolved = resolveContentPreview(p.content, variables, clock);
+  return resolved ? qrRotatedGfaCached(p, { ...p, content: resolved }) : null;
 }
 
 /** ^/~ as \u escapes so the payload stays a valid ^FX comment. */

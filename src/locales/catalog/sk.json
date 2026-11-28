@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Priraďuje číslo premennému poľu v uložených a znovu vyvolaných formátoch.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "číslo poľa",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "voliteľný text výzvy KDU",
-          "values": "do 255 alfanumerických znakov"
+          "values": "do 255 znakov, A až Z, a až z, 1 až 9 a medzera"
         }
       ]
     }
