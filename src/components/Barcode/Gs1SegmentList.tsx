@@ -8,7 +8,7 @@ import { aiName, fieldErrMsg, type Gs1BuilderStrings } from "./gs1Text";
 import type { usePreviewBinding } from "../../store/usePreviewBinding";
 import type { Gs1SegmentDraft } from "./useGs1SegmentDraft";
 
-type Variables = ReturnType<typeof usePreviewBinding>["variables"];
+type Variables = ReturnType<typeof usePreviewBinding>["designVariables"];
 
 /** Compact GS1 format token for a field, GS1 notation and not localized. */
 function formatHint(spec: Gs1AiSpec): string {

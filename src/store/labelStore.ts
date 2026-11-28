@@ -86,6 +86,7 @@ export {
   selectShadowDraft,
   selectRenderPages,
   selectRenderVariables,
+  selectRenderPrintVariables,
   selectRenderColumnMapping,
   selectRenderDesignLabel,
   selectRenderPageIndex,

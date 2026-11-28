@@ -15,7 +15,7 @@ const rowHint: RowHint = (seg, resolved, err) =>
 /** The AI editor of a Digital Link, kept in sync with the form's `ais` element string. */
 export function DigitalLinkAis({ ais, onChange, feedback }: { ais: string; onChange: (ais: string) => void; feedback: ReactNode }) {
   const t = useT();
-  const { variables, resolveDefaults } = usePreviewBinding();
+  const { designVariables: variables, resolveDefaults } = usePreviewBinding();
   const draft = useGs1SegmentDraft(linkAisSegments(ais), false, resolveDefaults, linkSegmentIssue);
   const addBlock: AddBlock = (ai, present) => {
     const issue = digitalLinkAddIssue(ai, present);
