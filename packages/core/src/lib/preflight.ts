@@ -56,11 +56,14 @@ interface MarkerValueDeps {
 }
 
 // Per-leaf cache: the row-walk over a large CSV must not rerun every render.
-// Deps are compared by identity (store state is immutable).
+// The key holds only the variables the leaf reads, so a typed value does not invalidate it.
 const markerValueCache = new WeakMap<
   LeafObject,
-  MarkerValueDeps & { findings: PreflightFinding[] }
+  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; findings: PreflightFinding[] }
 >();
+
+const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
+  a === b || (!!a && !!b && (Object.keys({ ...a, ...b }) as (keyof Variable)[]).every((key) => a[key] === b[key]));
 
 /** Export-side warning for typed-content, GS1 and block-mode marker values:
  *  the builder's Apply gate only covers authoring time, so a later CSV
@@ -77,6 +80,7 @@ export function markerValueFindings(
     severity: PREFLIGHT_SEVERITY[kind],
     detail,
   });
+  const byName = new Map(deps.variables.map((v) => [v.name, v]));
   for (const leaf of leaves) {
     const content = getObjectStringContent(leaf);
     if (content === undefined || !hasTemplateMarkers(content)) continue;
@@ -89,12 +93,16 @@ export function markerValueFindings(
         : null;
     const blockHazard = blockMode === "tb" ? "<" : blockMode === "fb" ? "\\" : null;
     if (!gs1Data && !typed && !blockHazard) continue;
+    // A typed payload decodes its fields, so the refs must include the names inside them.
+    const parsed = typed ? parseContent(content) : null;
+    const refs = [content, ...Object.values(parsed?.fields ?? {})].flatMap(extractTemplateRefs).map((name) => byName.get(name));
     const hit = markerValueCache.get(leaf);
     if (
       hit &&
-      hit.variables === deps.variables &&
       hit.dataset === deps.dataset &&
-      hit.columnMapping === deps.columnMapping
+      hit.columnMapping === deps.columnMapping &&
+      hit.refs.length === refs.length &&
+      hit.refs.every((v, i) => sameVariable(v, refs[i]))
     ) {
       out.push(...hit.findings);
       continue;
@@ -163,8 +171,7 @@ export function markerValueFindings(
           }
         }
       }
-    } else if (typed) {
-      const parsed = parseContent(content);
+    } else if (parsed) {
       const errors = typedContentMarkerFindings(
         parsed.type, parsed.fields, deps.variables, deps.dataset, deps.columnMapping,
       );
@@ -183,7 +190,6 @@ export function markerValueFindings(
       // single-bind values via encodeDefault/fdTransform, but a TEMPLATE slot
       // value is inserted raw at print, where a block-control char corrupts
       // the block. Shared ^FN slots make per-use escaping impossible, so warn.
-      const byName = new Map(deps.variables.map((v) => [v.name, v]));
       const dirty: string[] = [];
       for (const name of new Set(extractTemplateRefs(content))) {
         const v = byName.get(name);
@@ -200,13 +206,12 @@ export function markerValueFindings(
         ));
       }
     }
-    markerValueCache.set(leaf, { ...deps, findings });
+    markerValueCache.set(leaf, { refs, dataset: deps.dataset, columnMapping: deps.columnMapping, findings });
     out.push(...findings);
   }
   // ^FN slot-value checks (cross-leaf state, so outside the per-leaf cache):
   // shared slots emit raw; exclusive plain-^BC slots still leak `>` before an
   // invocation char, which the escape leaves verbatim by design.
-  const byName = new Map(deps.variables.map((v) => [v.name, v]));
   // One CSV row-walk per variable per run, not per warning channel. The dirty
   // predicates get chip-RESOLVED values (their plans see bytes); the encoding
   // comparison gets RAW values (the emit transforms unresolved defaults).
