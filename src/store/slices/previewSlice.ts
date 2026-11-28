@@ -10,7 +10,7 @@ import { buildActiveRow } from '@zplab/core/lib/variableBinding';
 import { printerFailureMessage } from '../../lib/printerQuery';
 import { queryTargetKey, resolveQueryTarget, type QueryTarget } from '../../lib/printTarget';
 import { buildPreviewZpl } from '../../lib/printPreview';
-import { currentObjects, currentPageLabel, selectEffectivePreviewProvider, selectLabelaryEndpoint, selectSourceEditing } from '../labelStore.selectors';
+import { currentObjects, currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint, selectSourceEditing } from '../labelStore.selectors';
 import type { LabelState } from '../labelStore';
 import { isDesktopShell } from '../../lib/platform';
 
@@ -91,7 +91,7 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
     const objs = currentObjects(state);
     const active = buildActiveRow(state.dataset, state.columnMapping);
     const pageLabel = currentPageLabel(state);
-    const zpl = buildPreviewZpl(pageLabel, objs, state.variables, active, { blankSamples: true });
+    const zpl = buildPreviewZpl(pageLabel, objs, printDocumentOf(state).variables, active, { blankSamples: true });
     // The printer target resolves before the cache lookup so the key can fold
     // the device in; an unconfigured target fails here, before 'loading'.
     let printerTarget: QueryTarget | null = null;

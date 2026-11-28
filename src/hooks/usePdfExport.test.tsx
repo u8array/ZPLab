@@ -6,6 +6,7 @@ import type * as FileDialogs from "../lib/fileDialogs";
 import type * as Writer from "@zplab/core/lib/pdfWriter";
 import { useLabelStore } from "../store/labelStore";
 import type { LabelObject, Page } from "@zplab/core/types/Group";
+import type { Variable } from "@zplab/core/types/Variable";
 
 const { renderLabelMono, saveFile, writePdf } = vi.hoisted(() => ({
   renderLabelMono: vi.fn(),
@@ -18,8 +19,11 @@ vi.mock("@zplab/core/lib/pdfWriter", async (importOriginal) => ({ ...(await impo
 
 import { usePdfExport } from "./usePdfExport";
 
-const text = (id: string): LabelObject => ({ id, type: "text", x: 10, y: 10, rotation: 0, props: { content: id, fontHeight: 30, fontWidth: 0, rotation: "N" } }) as never;
+const text = (id: string, content = id): LabelObject => ({ id, type: "text", x: 10, y: 10, rotation: 0, props: { content, fontHeight: 30, fontWidth: 0, rotation: "N" } }) as never;
 const raster = { width: 32, height: 8, mono: new Uint8Array(32) };
+const lot: Variable = { id: "v1", name: "LOT", fnNumber: 1, defaultValue: "L42", prompt: "Lot number" };
+const sku: Variable = { id: "v2", name: "SKU", fnNumber: 2, defaultValue: "S1" };
+const typedLot = { variables: [{ ...lot, defaultValue: "X9" }, sku] };
 // Labelary rows are paced by a short pause, so a settle must outlast it.
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 300)); });
 
@@ -34,6 +38,7 @@ beforeEach(() => {
     variables: [],
     dataset: null,
     columnMapping: null,
+    typedValues: {},
     previewProvider: "labelary",
     thirdParty: { labelary: true },
     labelaryApiKeyLoaded: true,
@@ -95,5 +100,34 @@ describe("usePdfExport", () => {
     await flush();
     expect(saveFile).not.toHaveBeenCalled();
     expect(result.current.progress).toBeNull();
+  });
+
+  it("renders a typed value in place of the default, on every page and in every row", async () => {
+    useLabelStore.setState({
+      pages: [{ objects: [text("a", "«LOT»")] }, { objects: [text("b", "«LOT» «SKU»")] }],
+      variables: [lot, sku],
+      typedValues: { v1: { value: "X9", over: "L42" } },
+      dataset: {
+        headers: ["sku"],
+        rows: [["A1"], ["B2"]],
+        source: { kind: "csv", filename: "t.csv", importedAt: "", encoding: "utf-8", delimiter: ",", rowCount: 2 },
+        activeRowIndex: 0,
+      },
+      columnMapping: { bindings: { v2: "sku" }, headerSnapshot: ["sku"] },
+    });
+    renderLabelMono.mockResolvedValue(raster);
+    const { result } = renderHook(() => usePdfExport({ current: null }));
+    await act(async () => {
+      result.current.exportPdf();
+    });
+    await flush();
+    expect(renderLabelMono.mock.calls.map((call) => call[1])).toEqual([expect.objectContaining(typedLot), expect.objectContaining(typedLot)]);
+
+    renderLabelMono.mockClear();
+    await act(async () => {
+      result.current.exportBatchPdf();
+    });
+    await flush();
+    expect(renderLabelMono.mock.calls.map((call) => call[1])).toEqual([expect.objectContaining(typedLot), expect.objectContaining(typedLot)]);
   });
 });

@@ -12,7 +12,7 @@ import { printErrorMessage, printLabel, printReplaced } from "../lib/printSheet"
 import { saveTextFile, saveErrorMessage, ZPL_SAVE_FILTERS } from "../lib/fileDialogs";
 import { saveLabelImage } from "../lib/saveLabelImage";
 import { labelaryErrorMessage } from "../lib/labelary";
-import { currentPageLabel, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
+import { currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { renderLabelImageUrl } from "../lib/labelImage";
 import { errorMessage } from "../lib/errorMessage";
@@ -67,7 +67,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
         await useLabelStore.getState().hydrateLabelaryApiKey();
       }
       const s = useLabelStore.getState();
-      const job = { label: currentPageLabel(s), objects: currentObjects(s), variables: s.variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+      const job = { label: currentPageLabel(s), objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
       image = await renderLabelImageUrl(renderer, job, {
         labelary: selectLabelaryEndpoint(s),
         printTarget: s.printTarget,

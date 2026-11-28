@@ -228,6 +228,25 @@ export function applyBindingToObject<T extends LabelObject>(
   } as unknown as T;
 }
 
+/** A record keyed by variable id, moved to the variables that hold the same ^FN slots. `lost` counts the entries whose variable or slot is gone. */
+export function remapRecordByFn<T>(
+  prevVariables: readonly Variable[],
+  record: Readonly<Record<string, T>>,
+  nextVariables: readonly Variable[],
+): { record: Record<string, T>; lost: number } {
+  const prevById = new Map(prevVariables.map((v) => [v.id, v]));
+  const nextByFn = new Map(nextVariables.map((v) => [v.fnNumber, v]));
+  const next: Record<string, T> = {};
+  let lost = 0;
+  for (const [varId, entry] of Object.entries(record)) {
+    const fn = prevById.get(varId)?.fnNumber;
+    const nextVar = fn === undefined ? undefined : nextByFn.get(fn);
+    if (nextVar) next[nextVar.id] = entry;
+    else lost++;
+  }
+  return { record: next, lost };
+}
+
 /** Bindings survive a source apply by the same ^FN-slot key as
  *  `variablesRenamed` in editorStateDiff; a renumbered slot loses its
  *  binding, and the diff says so. */
@@ -235,22 +254,8 @@ export function remapBindingsByFn(
   prevVariables: readonly Variable[],
   mapping: ColumnMapping | null,
   nextVariables: readonly Variable[],
-): { mapping: ColumnMapping | null; remapped: number; lost: number } {
-  if (!mapping) return { mapping: null, remapped: 0, lost: 0 };
-  const prevById = new Map(prevVariables.map((v) => [v.id, v]));
-  const nextByFn = new Map(nextVariables.map((v) => [v.fnNumber, v]));
-  const bindings: Record<string, string> = {};
-  let remapped = 0;
-  let lost = 0;
-  for (const [varId, header] of Object.entries(mapping.bindings)) {
-    const fn = prevById.get(varId)?.fnNumber;
-    const nextVar = fn === undefined ? undefined : nextByFn.get(fn);
-    if (nextVar) {
-      bindings[nextVar.id] = header;
-      remapped++;
-    } else {
-      lost++;
-    }
-  }
-  return { mapping: { ...mapping, bindings }, remapped, lost };
+): { mapping: ColumnMapping | null; lost: number } {
+  if (!mapping) return { mapping: null, lost: 0 };
+  const { record: bindings, lost } = remapRecordByFn(prevVariables, mapping.bindings, nextVariables);
+  return { mapping: { ...mapping, bindings }, lost };
 }

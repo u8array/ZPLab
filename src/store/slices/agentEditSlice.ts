@@ -35,12 +35,15 @@ export const createAgentEditSlice: StateCreator<LabelState, [], [], AgentEditSli
     const page = first === undefined ? undefined : result.doc.pages.find((p) => nodesById(p.objects).has(first));
     const onPage = page === undefined ? undefined : nodesById(page.objects);
     const pageIndex = page === undefined ? -1 : result.doc.pages.indexOf(page);
+    const added = new Set(result.addedVariableIds);
     // Raw setState like applyZplSource: the reducer's dirty flags are authoritative. The dirty-tracking
     // diff would also stamp fields a rename rewrote, and export would then drop a capture the receipt calls intact.
     api.setState({
       pages: result.doc.pages,
       variables: result.doc.variables,
       columnMapping: result.doc.columnMapping,
+      // The added ids may reuse a removed variable's id.
+      typedValues: Object.fromEntries(Object.entries(state.typedValues).filter(([id]) => !added.has(id))),
       ...(onPage
         ? { currentPageIndex: pageIndex, selectedIds: touched.filter((id) => onPage.has(id)) }
         : {}),

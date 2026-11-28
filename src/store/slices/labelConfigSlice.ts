@@ -112,6 +112,7 @@ export const createLabelConfigSlice: StateCreator<LabelState, [], [], LabelConfi
       variables: variables ?? [],
       columnMapping: columnMapping ?? null,
       dataset: null,
+      typedValues: {},
       dataSourceRef: dataSource ?? null,
       // Replacing the document supersedes any in-flight dataset fetch.
       datasetFetchToken: get().datasetFetchToken + 1,

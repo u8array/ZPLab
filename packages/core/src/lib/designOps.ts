@@ -74,6 +74,8 @@ export type DesignOpsResult =
       edited: ReadonlySet<number>;
       /** Generated add-op ids by op index. */
       assignedIds: ReadonlyMap<number, string>;
+      /** Ids of the variables the ops added. One may be the id a removed variable held. */
+      addedVariableIds: readonly string[];
     }
   | { ok: false; errors: string[]; opIndex: number };
 
@@ -102,6 +104,7 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
     return undefined;
   };
   const assignedIds = new Map<number, string>();
+  const addedVariableIds: string[] = [];
   const fail = (errors: string | string[], opIndex: number): DesignOpsResult => ({ ok: false, errors: [errors].flat(), opIndex });
 
   for (const [opIndex, op] of ops.entries()) {
@@ -111,6 +114,8 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
       // Marker rewrites rebuild page.objects, so every memoised node is stale.
       nodeIndex.clear();
       variables = applied.variables;
+      const added = op.op === "addVariable" ? variables.at(-1) : undefined;
+      if (added) addedVariableIds.push(added.id);
       columnMapping = applied.columnMapping;
       for (const [i, page] of applied.pages.entries()) pages[i] = page;
       if (applied.changesCapture) for (let i = 0; i < pages.length; i++) touched.add(i);
@@ -169,7 +174,7 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
 
   // Only structural edits invalidate the capture: an added object is not in it and a removed one still is.
   const nextPages = pages.map((p, i) => (touched.has(i) ? { ...p, overlay: undefined } : p));
-  return { ok: true, doc: { label, pages: nextPages, variables, columnMapping }, touched, edited, assignedIds };
+  return { ok: true, doc: { label, pages: nextPages, variables, columnMapping }, touched, edited, assignedIds, addedVariableIds };
 }
 
 /** Pages whose capture the ops dropped, and pages whose capture export can no longer replay around an edit. */

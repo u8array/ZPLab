@@ -1875,6 +1875,20 @@ describe('generateZPL — variable bindings', () => {
   });
 });
 
+describe('a rotated QR code whose content does not encode', () => {
+  const label: LabelConfig = { widthMm: 100, heightMm: 60, dpmm: 8 };
+  // 8000 characters do not encode, so no graphic exists and the field emits as ^BQ.
+  const code = { id: 'v1', name: 'CODE', fnNumber: 1, defaultValue: 'A'.repeat(8000) };
+  const qr = { id: 'q', type: 'qrcode', x: 10, y: 80, rotation: 90, props: { content: '«CODE»', magnification: 4, errorCorrection: 'M', model: 2, rotation: 'R' } } as unknown as LabelObject;
+  const held = [{ objects: [qr], storedFormatPath: 'E:JOB.ZPL', storedFormatDelivery: 'setup' as const }];
+
+  it('recalls the slot with the QR prefix from the stored format', () => {
+    const job = generateMultiPageZPL(label, held, [{ ...code, defaultValue: 'OK' }], [code]);
+    expect(job).toContain('^FN1');
+    expect(job).toContain('MA,OK');
+  });
+});
+
 describe('generateBatchZpl', () => {
   const baseLabel = { widthMm: 50, heightMm: 30, dpmm: 8 } as PageLabel;
   // Path-anchored: a bare '^XF' prefix match could truncate the template
