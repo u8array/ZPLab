@@ -130,6 +130,8 @@ When the parser cannot match source fields to objects, export regenerates the pa
 
 The **Variables** tab adds a variable with a name, an `^FN` slot and a default value. Bind it from a field's **Edit content** dialog in the **Properties** tab, opened by the `{x}` button beside the content field. A field holding one variable exports as `^FN`, a variable inside other content as `^FE`.
 
+Fill **Prompt at print** in the **Variables** tab, and the variable asks for its value at print. The prompt allows the letters A to Z, the digits 1 to 9 and spaces. **File → Output** then shows a field for each such variable that the label prints, labelled with the prompt. A variable that a data column fills is not asked. The typed value replaces the default on the canvas, in the preview and in what **File → Output** and **File → Export batch ZPL** produce. It applies until you load another design or reload the app. The **ZPL** panel and **File → Export ZPL** keep the default. It stops applying once the variable's default is edited. It is never saved with the design. A value that would not print correctly gets a warning under its field, for example an empty barcode or one that cannot encode. Enter moves to the next field and starts the output from the last one. At a warning the first Enter stops, and a second Enter continues.
+
 ### Fonts
 
 The **Fonts** tab uploads TrueType fonts and assigns their `^CW` alias. On the desktop the tab also offers the fonts installed on this computer.

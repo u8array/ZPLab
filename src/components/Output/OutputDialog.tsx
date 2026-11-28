@@ -1,5 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/16/solid";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "../../hooks/useT";
 import { DialogShell } from "../ui/DialogShell";
 import { RadioOption } from "../ui/RadioOption";
@@ -31,6 +31,8 @@ import { ActiveRowNotice, DatasetNotice } from "./DatasetNotice";
 import { SystemPrintBody } from "./SystemPrintBody";
 import { RendererSelect } from "./RendererSelect";
 import { ZebraWayPanel } from "./ZebraWayPanel";
+import { PrintForm } from "./PrintForm";
+import { focusPrintForm, submitsPrintForm } from "./printFormSubmit";
 
 interface Props {
   /** Read at the click, because a mapped dataset regenerates the code for every data row. */
@@ -88,6 +90,8 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
   const ways = usePrintWays(source, facts);
   const route: OutputRoute = kind === "print" ? { kind, way: ways.way } : { kind, format: choice.fileFormat, scope };
   const currentPageOnly = useLabelStore((s) => writesCurrentPageOnly(s, route));
+  // The focus trap takes the first control, the close button, so focusPrintForm runs after it.
+  useEffect(focusPrintForm, []);
   const { sample, query } = useDocumentQuery(source, zpl);
   const waySegments: Segment<PrintWay>[] = ways.offered.map((key) => ({
     key,
@@ -151,6 +155,8 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
           </div>
         )}
 
+        {source === "label" && <PrintForm key={JSON.stringify(route)} route={route} />}
+
         {kind === "print" && (
           <div className="flex flex-col flex-1 min-h-0">
             {/* The ways strip stays out of the scroll, so only the body of the chosen way moves. */}
@@ -174,7 +180,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
               {ways.way === "system" ? (
                 <SystemPrintBody onPrint={printImage} rendering={rendering} locked={checking && needsRawChannel(ways.way, renderer)} query={query} />
               ) : (
-                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} />
+                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onStarted={focusPrintForm} />
               )}
             </div>
           </div>
@@ -216,14 +222,14 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                   </fieldset>
                 )}
                 <div className="flex justify-end">
-                  <button onClick={exportPdf} className={primaryButtonCls}>
+                  <button {...submitsPrintForm} onClick={exportPdf} className={primaryButtonCls}>
                     {scope === "design" && facts.multiPage && currentPageOnly ? t.app.exportPdfCurrentPage : t.app.exportPdf}
                   </button>
                 </div>
               </>
             ) : (
               <div className="flex justify-end">
-                <button onClick={exportPng} className={primaryButtonCls}>
+                <button {...submitsPrintForm} onClick={exportPng} className={primaryButtonCls}>
                   {t.app.exportPng}
                 </button>
               </div>
