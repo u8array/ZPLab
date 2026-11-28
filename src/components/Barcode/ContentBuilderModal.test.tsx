@@ -23,6 +23,7 @@ beforeEach(() => {
     currentPageIndex: 0,
     variables: [{ id: "v1", name: "pw", fnNumber: 1, defaultValue: "s3cret" }],
     contentBuilderObjectId: "q",
+    typedValues: {},
   } as never);
 });
 
@@ -226,5 +227,12 @@ describe("ContentBuilderModal WiFi password", () => {
     const field = screen.getByRole("textbox", { name: "Password" });
     expect(field.getAttribute("contenteditable")).toBe("true");
     expect(field.querySelector('[data-m="«pw»"]')).not.toBeNull();
+  });
+
+  it("validates the default while a value is typed at print", () => {
+    useLabelStore.setState({ variables: [{ id: "v1", name: "pw", fnNumber: 1, defaultValue: "s3cret", prompt: "Password" }] });
+    act(() => useLabelStore.getState().setTypedValue("v1", "s3;cret"));
+    render(<ContentBuilderModal />);
+    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

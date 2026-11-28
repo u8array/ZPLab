@@ -146,4 +146,12 @@ describe("Gs1ContentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(objectContent()).toBe("free text");
   });
+
+  it("slices a fixed field by the default while a value is typed at print", () => {
+    seedContent("01«ITEM»");
+    useLabelStore.setState({ variables: [{ id: "v1", name: "ITEM", fnNumber: 1, defaultValue: GTIN, prompt: "Item" }] });
+    act(() => useLabelStore.getState().setTypedValue("v1", "12AB"));
+    render(<Gs1ContentModal />);
+    expect(screen.getByRole("textbox", { name: "GTIN" })).toBeTruthy();
+  });
 });

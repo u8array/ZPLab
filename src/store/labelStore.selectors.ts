@@ -1,7 +1,7 @@
 import type { ImportFinding } from '@zplab/core/lib/importReport';
 import { type LabelObject, type Page, pageEmits, pageLabelConfig, pageHostCommands } from '@zplab/core/types/Group';
 import { boundColumnIndex } from '@zplab/core/lib/variableBinding';
-import { printDocument } from '@zplab/core/lib/printValues';
+import { printDocument, printVariables } from '@zplab/core/lib/printValues';
 import { isDefaultHost, resolveHost, resolveApiKey } from '../lib/labelary';
 import { printReach } from '../lib/printReach';
 import { queryKeyFor, readsPrinter, type PrintTransport } from '../lib/printTarget';
@@ -9,7 +9,7 @@ import type { PrinterState } from './slices/printerStateSlice';
 import type { PrinterObjectsState } from './slices/printerObjectsSlice';
 import type { Dataset } from './slices/dataSlice';
 import type { PreviewProvider } from './slices/uiSlice';
-import type { ColumnMapping } from '@zplab/core/types/Variable';
+import type { ColumnMapping, Variable } from '@zplab/core/types/Variable';
 import type { LabelState } from './labelStore';
 import { serializeDesign } from '@zplab/core/lib/designFile';
 import type { PageState } from './labelStore.internals';
@@ -78,6 +78,25 @@ export const selectRenderColumnMapping = (s: LabelState) =>
 /** The rows the preview binds: the shadow's own when the buffer carries recall rows, else the live dataset. */
 export const selectRenderDataset = (s: LabelState): Dataset | null =>
   s.sourceShadow?.doc?.dataset ?? s.dataset;
+
+type PrintedInputs = Readonly<Parameters<typeof printVariables>>;
+let printedRender: { inputs: PrintedInputs; variables: readonly Variable[] } | null = null;
+
+/** The render variables as they print, with the typed values applied.
+ *  A shadow's parsed variables carry fresh ids, so an edited source draft shows defaults. */
+export const selectRenderPrintVariables = (s: LabelState): readonly Variable[] => {
+  const inputs: PrintedInputs = [selectRenderVariables(s), selectRenderPages(s), s.typedValues, selectRenderDataset(s), selectRenderColumnMapping(s)];
+  const last = printedRender;
+  // A typed value yields a fresh array per call, so the selector hands back the same reference for the same state.
+  if (last && last.inputs.every((input, i) => input === inputs[i])) return last.variables;
+  const printed = printVariables(...inputs);
+  // Object edits reach this path, and the readers memoise on this reference.
+  const unchanged =
+    last && printed !== inputs[0] && last.inputs[0] === inputs[0] &&
+    printed.every((v, i) => v.defaultValue === last.variables[i]?.defaultValue);
+  printedRender = { inputs, variables: unchanged ? last.variables : printed };
+  return printedRender.variables;
+};
 
 /** One answer for the pane and the export to what the ZPL carries. */
 export const selectKeepExportMetadata = (s: LabelState): boolean => s.keepExportMetadata;
