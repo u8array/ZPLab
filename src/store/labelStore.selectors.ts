@@ -1,6 +1,7 @@
 import type { ImportFinding } from '@zplab/core/lib/importReport';
 import { type LabelObject, type Page, pageEmits, pageLabelConfig, pageHostCommands } from '@zplab/core/types/Group';
 import { boundColumnIndex } from '@zplab/core/lib/variableBinding';
+import { printDocument } from '@zplab/core/lib/printValues';
 import { isDefaultHost, resolveHost, resolveApiKey } from '../lib/labelary';
 import { printReach } from '../lib/printReach';
 import { queryKeyFor, readsPrinter, type PrintTransport } from '../lib/printTarget';
@@ -177,6 +178,10 @@ export const selectSourceEditDirty = (s: LabelState): boolean =>
 /** The open document as a design file, the shape every save, push and restore exchanges. */
 export const selectDesignText = (s: LabelState): string =>
   serializeDesign(s.label, s.pages, s.variables, s.columnMapping, s.dataSourceRef);
+
+/** The document as it prints, with any typed value applied. Each call returns a fresh object while a typed value applies. */
+export const printDocumentOf = (s: LabelState) =>
+  printDocument({ variables: s.variables, pages: s.pages }, s.typedValues, s.dataset, s.columnMapping);
 
 /** True while the object model is frozen against editor mutations: the
  *  preview overlay holds input, or the source buffer is Master. Every

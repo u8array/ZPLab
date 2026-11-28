@@ -204,13 +204,15 @@ function headlessAction(
 /** Each page becomes its own ^XA..^XZ block (separate labels to the printer).
  *  A page imported with a source-patch overlay replays its original bytes
  *  verbatim except for edited/added/removed objects; everything else
- *  regenerates from the model. Any inconsistency falls back to regeneration. */
+ *  regenerates from the model. Any inconsistency falls back to regeneration.
+ *  For a format the printer holds, the slots come from `design` and their values from `variables`. */
 export function generateMultiPageZPL(
   label: LabelConfig,
   pages: Page[],
   variables: readonly Variable[] = [],
+  design: readonly Variable[] = variables,
 ): string {
-  return generateMultiPageZplWithMap(label, pages, variables).text;
+  return generateMultiPageZplWithMap(label, pages, variables, design).text;
 }
 
 /** Document-absolute [start, end) of one leaf's emitted bytes: `text.slice(start, end)`
@@ -229,6 +231,7 @@ export function generateMultiPageZplWithMap(
   label: LabelConfig,
   pages: Page[],
   variables: readonly Variable[] = [],
+  design: readonly Variable[] = variables,
 ): { text: string; spans: EmitSpan[]; blocks: SourceSpan[] } {
   let out = '';
   const spans: EmitSpan[] = [];
@@ -253,7 +256,7 @@ export function generateMultiPageZplWithMap(
       ledger.settle(carried, regen.uploads ?? []);
       if (out.length > 0 && !out.endsWith('\n')) out += '\n';
       const base = out.length;
-      const { recalls } = planRecalls(pageLabel, p.objects, variables, NO_ROWS, NO_BINDINGS);
+      const recalls = heldRecalls(pageLabel, p.objects, variables, design, NO_ROWS, NO_BINDINGS);
       out += `${regen.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), recallHostCommands(pageLabel, 'first'))}`;
       blocks.push({ start: base, end: out.length });
       wireUnknown = true;
@@ -935,6 +938,18 @@ export function storedFormatSlots(label: PageLabel, objects: LabelObject[], vari
   return declaredSlots(planRecalls(label, objects, variables, NO_ROWS, NO_BINDINGS).template.block);
 }
 
+function heldRecalls(
+  label: PageLabel,
+  objects: LabelObject[],
+  variables: readonly Variable[],
+  design: readonly Variable[],
+  dataset: Parameters<typeof planRecalls>[3],
+  columnMapping: Parameters<typeof planRecalls>[4],
+): RecallEntry[] {
+  const printed = new Map(variables.map((v) => [v.fnNumber, v.defaultValue]));
+  return planRecalls(label, objects, design, dataset, columnMapping).recalls.map((e) => ({ ...e, defaultValue: printed.get(e.fn) ?? e.defaultValue }));
+}
+
 /** A slot takes its row value, or its default when no row or no column supplies one. */
 function recallFields(recalls: readonly RecallEntry[], row?: readonly string[]): string[] {
   // fdField applies ^FH hex-escape for ^/~ so fields don't terminate early.
@@ -960,8 +975,10 @@ export function generateBatchZpl(
     rows: readonly (readonly string[])[];
   },
   columnMapping: { bindings: Record<string, string> },
+  design: readonly Variable[] = variables,
 ): string {
-  const { template, path, recalls } = planRecalls(label, objects, variables, dataset, columnMapping);
+  const { template, path, recalls: planned } = planRecalls(label, objects, variables, dataset, columnMapping);
+  const recalls = recallOnlyPath(label) === undefined ? planned : heldRecalls(label, objects, variables, design, dataset, columnMapping);
   // The job asks once, in its first block.
   const recallBlocks = dataset.rows.map((row, i) => recallBlock(path, recallFields(recalls, row), recallHostCommands(label, i === 0 ? 'first' : 'repeat')));
   const lead = recallOnlyPath(label) === undefined ? template.block : (template.preamble ?? '').trimEnd();

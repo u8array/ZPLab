@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import { releaseStaged, stageImages, type CachedImage } from '@zplab/core/lib/imageCache';
 import { commitUsedImages } from '@zplab/core/lib/imageUsage';
+import { remapRecordByFn } from '@zplab/core/lib/variableBinding';
 
 import type { SourceApplyOk, SourceRefusalInfo } from '@zplab/core/lib/zplSourceEdit';
 import type { ImportFinding } from '@zplab/core/lib/importReport';
@@ -159,6 +160,7 @@ export const createSourceEditSlice: StateCreator<LabelState, [], [], SourceEditS
     const current = get().sourceEdit;
     if (current.status !== 'editing' || current.session !== session) return;
     commitUsedImages(plan.next.pages, plan.images);
+    const { variables, typedValues } = get();
     // Raw setState: the freshly parsed dirty flags and overlays are
     // authoritative, so the dirty-tracking diff must not restamp them.
     api.setState({
@@ -167,6 +169,8 @@ export const createSourceEditSlice: StateCreator<LabelState, [], [], SourceEditS
       variables: plan.next.variables,
       printerProfile: plan.next.printerProfile,
       columnMapping: plan.next.columnMapping,
+      // The old keys stay for the undo of the apply.
+      typedValues: { ...typedValues, ...remapRecordByFn(variables, typedValues, plan.next.variables).record },
       // The implicit blur-apply must not yank a multi-page edit to page 1.
       currentPageIndex: clampPageIndex(get().currentPageIndex, plan.next.pages.length),
       selectedIds: [],

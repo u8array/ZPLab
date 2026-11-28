@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { diffEditorState, editorLossAxes, hasEditorLoss } from "./editorStateDiff";
-import { remapBindingsByFn } from "./variableBinding";
+import { remapBindingsByFn, remapRecordByFn } from "./variableBinding";
 import type { LabelObject, Page } from "../types/Group";
 import type { ColumnMapping, Variable } from "../types/Variable";
 
@@ -96,7 +96,6 @@ describe("bindings survive an apply by ^FN slot", () => {
       [vari("n1", "field_1", 1), vari("n2", "field_2", 2)],
     );
     expect(r.mapping?.bindings).toEqual({ n1: "colA", n2: "colB" });
-    expect(r.remapped).toBe(2);
     expect(r.lost).toBe(0);
   });
 
@@ -105,7 +104,6 @@ describe("bindings survive an apply by ^FN slot", () => {
       vari("n1", "LOT", 1),
     ]);
     expect(r.mapping?.bindings).toEqual({ n1: "colA" });
-    expect(r.remapped).toBe(1);
     expect(r.lost).toBe(1);
     const d = diffEditorState(
       snapshot([page([])], [vari("v1", "LOT", 1), vari("v2", "SKU", 2)]),
@@ -116,6 +114,18 @@ describe("bindings survive an apply by ^FN slot", () => {
   });
 
   it("passes a null mapping through", () => {
-    expect(remapBindingsByFn([], null, [])).toEqual({ mapping: null, remapped: 0, lost: 0 });
+    expect(remapBindingsByFn([], null, [])).toEqual({ mapping: null, lost: 0 });
+  });
+});
+
+describe("a record keyed by variable id follows the ^FN slot", () => {
+  const prev = [vari("v1", "LOT", 1), vari("v2", "SKU", 2)];
+
+  it("moves each entry to the variable that holds its slot", () => {
+    expect(remapRecordByFn(prev, { v1: "a", v2: "b" }, [vari("n1", "LOT", 1), vari("n2", "SKU", 2)])).toEqual({ record: { n1: "a", n2: "b" }, lost: 0 });
+  });
+
+  it("counts an entry whose slot is gone, and one whose variable is", () => {
+    expect(remapRecordByFn(prev, { v1: "a", v2: "b", stale: "c" }, [vari("n2", "SKU", 2)])).toEqual({ record: { n2: "b" }, lost: 2 });
   });
 });
