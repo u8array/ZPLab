@@ -21,6 +21,7 @@ import { isDesktopShell } from '../../lib/platform';
 import {
   FN_NUMBER_MIN,
   FN_NUMBER_MAX,
+  PROMPT_MAX_LENGTH,
   nextFreeFnNumber,
   nextDefaultVariableName,
   isValidVariableName,
@@ -38,6 +39,7 @@ import {
   type VariableSource,
 } from '@zplab/core/lib/variableBinding';
 import { countBindings } from '@zplab/core/lib/variableField';
+import { askedVariables } from '@zplab/core/lib/printValues';
 import { VariableSourceBadge } from './VariableSourceBadge';
 
 export function VariablesPanel() {
@@ -116,6 +118,7 @@ export function VariablesPanel() {
   }
 
   const bindingCounts = countBindings(pages, variables);
+  const asked = new Set(askedVariables(variables, pages, dataset, columnMapping));
   const allSlotsTaken =
     nextFreeFnNumber(variables.map((v) => v.fnNumber)) === null;
 
@@ -378,6 +381,7 @@ export function VariablesPanel() {
                 key={entry.id}
                 variable={entry}
                 bindings={bindingCounts.get(entry.id) ?? 0}
+                asked={asked.has(entry)}
                 source={source}
                 boundHeader={boundHeader}
                 boundCellValue={activeCellValue(entry, activeRow)}
@@ -398,6 +402,7 @@ export function VariablesPanel() {
                 onChangeDefault={(defaultValue) =>
                   tryUpdate(entry.id, { defaultValue }, '')
                 }
+                onChangePrompt={(prompt) => tryUpdate(entry.id, { prompt }, tv.promptInvalid)}
                 onRequestDelete={() => setPendingDelete(entry)}
                 onDirtyChange={() =>
                   setRowError((prev) => {
@@ -479,6 +484,7 @@ export function VariablesPanel() {
 interface RowProps {
   variable: Variable;
   bindings: number;
+  asked: boolean;
   source: VariableSource;
   boundHeader: string | undefined;
   /** Active-row cell for a bound variable; shown as the default field's
@@ -494,6 +500,7 @@ interface RowProps {
   onChangeName: (next: string) => void;
   onChangeFnNumber: (next: number) => void;
   onChangeDefault: (next: string) => void;
+  onChangePrompt: (next: string) => void;
   onRequestDelete: () => void;
   /** Called when any input value diverges from the committed value so
    *  the panel can clear a stale rowError. Without this a duplicate-
@@ -504,6 +511,7 @@ interface RowProps {
 function VariableRow({
   variable,
   bindings,
+  asked,
   source,
   boundHeader,
   boundCellValue,
@@ -513,6 +521,7 @@ function VariableRow({
   onChangeName,
   onChangeFnNumber,
   onChangeDefault,
+  onChangePrompt,
   onRequestDelete,
   onDirtyChange,
   disabled,
@@ -523,6 +532,7 @@ function VariableRow({
   const [name, setName] = useState(variable.name);
   const [fn, setFn] = useState(String(variable.fnNumber));
   const [def, setDef] = useState(variable.defaultValue);
+  const [prompt, setPrompt] = useState(variable.prompt ?? '');
   // Render-time adjust (the React derived-state pattern): an external store
   // update to this id (undo, file load, MCP push) must flow back into the
   // mirror, or a later blur would write the stale values over it.
@@ -532,6 +542,7 @@ function VariableRow({
     setName(variable.name);
     setFn(String(variable.fnNumber));
     setDef(variable.defaultValue);
+    setPrompt(variable.prompt ?? '');
   }
 
   const commitName = () => {
@@ -555,6 +566,11 @@ function VariableRow({
   const commitDef = () => {
     if (def === variable.defaultValue) return;
     onChangeDefault(def);
+  };
+
+  const commitPrompt = () => {
+    if (prompt === (variable.prompt ?? '')) return;
+    onChangePrompt(prompt);
   };
 
   return (
@@ -615,15 +631,28 @@ function VariableRow({
         onChange={(e: ChangeEvent<HTMLInputElement>) => setDef(e.target.value)}
         onBlur={commitDef}
       />
-      <div className="flex justify-between items-center font-mono text-[9px] uppercase tracking-wider text-muted gap-2">
-        <span className={bindings === 0 ? 'opacity-60' : undefined}>
+      <input
+        className={inputCls}
+        aria-label={tv.promptLabel}
+        disabled={disabled}
+        placeholder={tv.promptLabel}
+        maxLength={PROMPT_MAX_LENGTH}
+        value={prompt}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          setPrompt(e.target.value);
+          onDirtyChange();
+        }}
+        onBlur={commitPrompt}
+      />
+      <div className="flex justify-between items-start font-mono text-[9px] uppercase tracking-wider text-muted gap-2">
+        <span className={`whitespace-nowrap ${bindings === 0 ? 'opacity-60' : ''}`}>
           {bindings === 0
             ? tv.noBindings
             : bindings === 1
               ? tv.bindingsSingular
               : tv.bindingsPluralFmt.replace('{n}', String(bindings))}
         </span>
-        <span className="flex items-center gap-2 shrink-0">
+        <span className="flex flex-wrap justify-end items-center gap-x-2 text-right">
           {/* Length a «marker» of this variable reserves in builders/char
               counts (inherited from the default; live while typing). */}
           <Tooltip content={tv.inheritsLengthHint}>
@@ -631,6 +660,7 @@ function VariableRow({
               {tv.inheritsLengthFmt.replace('{n}', String(def.length))}
             </span>
           </Tooltip>
+          {asked && <span className="text-indigo">{tv.askedAtPrint}</span>}
           {/* getVariableSource returns 'default' when there is no dataset, so
               this hides the redundant default badge when nothing is loaded. */}
           {error ? (
