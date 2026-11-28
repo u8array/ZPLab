@@ -10,7 +10,7 @@ const FACTS: OutputFacts = {
   sourceEditing: false,
   canBatchExport: false,
   canBatchPdf: true,
-  pdfCurrentPageOnly: false,
+  multiPage: false,
   batchRowCount: 0,
 };
 

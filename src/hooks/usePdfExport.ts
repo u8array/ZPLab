@@ -3,6 +3,7 @@ import { writePdf, type PdfPage } from "@zplab/core/lib/pdfWriter";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { currentObjects, selectBatchInputs, useLabelStore } from "../store/labelStore";
+import { writesCurrentPageOnly } from "../lib/outputPages";
 import { currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { renderLabelMono, type RenderDeps, type RenderJob } from "../lib/labelImage";
 import { isTransientLabelaryError } from "../lib/labelary";
@@ -113,7 +114,7 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
     const s = useLabelStore.getState();
     const active = buildActiveRow(s.dataset, s.columnMapping);
     const { variables } = printDocumentOf(s);
-    const pages = selectEffectivePreviewProvider(s) === "none" ? [s.pages[s.currentPageIndex]] : s.pages;
+    const pages = writesCurrentPageOnly(s, { kind: "file", format: "pdf", scope: "design" }) ? [s.pages[s.currentPageIndex]] : s.pages;
     start(
       pages.flatMap((p) => (p ? [{ label: pageLabelConfig(s.label, p), objects: p.objects, variables, active }] : [])),
       "label.pdf",

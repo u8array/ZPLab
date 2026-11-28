@@ -8,6 +8,7 @@ import { primaryButtonCls, sectionHeadingCls } from "../ui/formStyles";
 import { useLabelStore, selectPrinterReading, selectEffectivePreviewProvider } from "../../store/labelStore";
 import { formatTemplate } from "../../lib/formatTemplate";
 import { isDesktopShell } from "../../lib/platform";
+import { writesCurrentPageOnly } from "../../lib/outputPages";
 import { needsRawChannel, type PrintWay } from "../../lib/printTarget";
 import { wayHint, wayLabel } from "../../lib/printWayText";
 import {
@@ -18,6 +19,7 @@ import {
   type FileFormat,
   type OutputFacts,
   type OutputKind,
+  type OutputRoute,
   type OutputSource,
   type PdfScope,
 } from "../../lib/outputChoice";
@@ -41,8 +43,8 @@ interface Props {
   onExportPng: () => void;
 }
 
-function ImpactNotices({ zpl }: { zpl: string }) {
-  const notices = useSendNotices(zpl);
+function ImpactNotices({ zpl, route }: { zpl: string; route: OutputRoute }) {
+  const notices = useSendNotices(zpl, route);
   if (notices.length === 0) return null;
   return (
     <div role="status">
@@ -84,6 +86,8 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
   };
 
   const ways = usePrintWays(source, facts);
+  const route: OutputRoute = kind === "print" ? { kind, way: ways.way } : { kind, format: choice.fileFormat, scope };
+  const currentPageOnly = useLabelStore((s) => writesCurrentPageOnly(s, route));
   const { sample, query } = useDocumentQuery(source, zpl);
   const waySegments: Segment<PrintWay>[] = ways.offered.map((key) => ({
     key,
@@ -155,7 +159,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                 <>
                   {ways.way === "system" ? <ActiveRowNotice /> : <DatasetNotice />}
                   {/* The first row's bytes carry every command a send carries, which the dialog may never have shown. */}
-                  {ways.way !== "system" && <ImpactNotices zpl={sample} />}
+                  {ways.way !== "system" && <ImpactNotices zpl={sample} route={route} />}
                 </>
               )}
               <div className="flex flex-col gap-1 px-3 py-2.5 border-b border-border">
@@ -213,7 +217,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                 )}
                 <div className="flex justify-end">
                   <button onClick={exportPdf} className={primaryButtonCls}>
-                    {scope === "design" && facts.pdfCurrentPageOnly ? t.app.exportPdfCurrentPage : t.app.exportPdf}
+                    {scope === "design" && facts.multiPage && currentPageOnly ? t.app.exportPdfCurrentPage : t.app.exportPdf}
                   </button>
                 </div>
               </>

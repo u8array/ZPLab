@@ -13,13 +13,12 @@ import { boxCornerRadii } from "@zplab/core/lib/shapeGeometry";
 import {
   computePreflight,
   gs1NormalizationFindings,
-  markerValueFindings,
   templateFieldFindings,
   PREFLIGHT_KINDS,
   PREFLIGHT_SEVERITIES,
   type PreflightFinding,
 } from "@zplab/core/lib/preflight";
-import { barcodeEncodeFindingsCore } from "@zplab/core/lib/barcodeEncodePreflight";
+import { valueFindings } from "@zplab/core/lib/valueFindings";
 import { clockCtxFromLabel } from "@zplab/core/lib/variableBinding";
 import { objectBoundsDots, type BoundingBoxDots, type MeasuredFootprint, type ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import type { DesignFile } from "@zplab/core/lib/designFile";
@@ -95,16 +94,10 @@ function preflightOf(
   const warn = toWarning(pageIndex);
   return [
     ...computePreflight(leaves, { label, measured, variables }, "mm").map(warn),
-    // The app's twin check (LabelCanvas): a failed ^FE arming would otherwise
-    // print wrong under a clean report. No rows headless, so values are judged
-    // at the variables' defaults.
-    ...markerValueFindings(leaves, { variables, dataset: null, columnMapping: null }).map(warn),
-    // Same decision tree as the editor (barcodeEncodeFindingsCore). Not keyed
-    // on the probe: a bad EAN measures fine geometrically yet fails to encode.
-    // The core resolves the clone once and hands it back; reuse it.
-    ...barcodeEncodeFindingsCore(
+    // Not keyed on the probe, since a bad EAN measures fine and still fails to encode.
+    ...valueFindings(
       leaves,
-      { variables, active: null, clock: clockCtxFromLabel(label) },
+      { variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null },
       (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
     ).map(warn),
     ...gs1NormalizationFindings(leaves).map(warn),
