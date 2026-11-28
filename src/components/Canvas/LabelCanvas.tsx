@@ -28,8 +28,9 @@ import { computeAlignDeltas, computeDistribute, computeTidy } from "../../lib/al
 import type { AlignOp, DistributeAxis, AlignRef } from "../../lib/align";
 import { buildAlignSelection } from "../../lib/alignSelection";
 import { barBoxDots, objectBoundsDots, selectionUnionDots, isBarcode, type BoxOf } from "@zplab/core/lib/objectBounds";
-import { computePreflight, markerValueFindings, suppressPristineEmpty } from "@zplab/core/lib/preflight";
-import { barcodeEncodeFindings } from "./barcodePreflight";
+import { computePreflight, suppressPristineEmpty } from "@zplab/core/lib/preflight";
+import { valueFindings } from "@zplab/core/lib/valueFindings";
+import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { rotateSelectionChanges } from "../../lib/groupRotation";
@@ -758,12 +759,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     : suppressPristineEmpty(
         [
           ...computePreflight(preflightLeaves, frameCtx, unit),
-          ...barcodeEncodeFindings(preflightLeaves, scale, effDpmm, previewBinding),
-          ...markerValueFindings(preflightLeaves, {
-            variables: previewBinding.variables,
-            dataset,
-            columnMapping,
-          }),
+          ...valueFindings(preflightLeaves, { ...previewBinding, dataset, columnMapping }, canvasEncoder(scale, effDpmm)),
         ],
         pristineEmptyIds,
       );

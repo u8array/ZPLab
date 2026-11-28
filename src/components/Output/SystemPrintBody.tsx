@@ -6,6 +6,7 @@ import { primaryButtonCls } from "../ui/formStyles";
 import { Tooltip } from "../ui/Tooltip";
 import { QueryHints } from "./QueryHints";
 import { RendererSelect } from "./RendererSelect";
+import { submitsPrintForm } from "./printFormSubmit";
 
 interface Props {
   onPrint: () => void;
@@ -27,7 +28,7 @@ export function SystemPrintBody({ onPrint, rendering, locked, query }: Props) {
       <QueryHints hints={queryOffer(loc, query, "system", printReach).hints} />
       <div className="flex justify-end">
         <Tooltip content={locked ? t.printerSettings.printerStatus.failBusy : undefined}>
-          <button onClick={onPrint} disabled={rendering || locked} className={primaryButtonCls}>
+          <button {...submitsPrintForm} onClick={onPrint} disabled={rendering || locked} className={primaryButtonCls}>
             {loc.kindPrint}
           </button>
         </Tooltip>

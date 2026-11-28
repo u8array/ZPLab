@@ -4,6 +4,7 @@ import { SINGLE_MARKER_RE, type Variable } from "../types/Variable";
 import { getObjectStringContent } from "./variableBinding";
 import { extractTemplateRefs } from "./fnTemplate";
 import { extractClockTokens } from "./fcTemplate";
+import type { PreflightFinding } from "../types/preflight";
 
 /** Any bindable leaf: a base object with a string `content` prop. The registry
  *  panels' narrowed obj types satisfy this structurally; `asLabelObject` is the
@@ -151,4 +152,21 @@ export function fieldTokenSummary(
   const fn = extractTemplateRefs(content).filter((n) => names.has(n)).length;
   const fc = extractClockTokens(content).length;
   return { fn, fc };
+}
+
+/** The findings of the fields each variable fills, by variable id. */
+export function findingsByVariable(
+  findings: readonly PreflightFinding[],
+  leaves: readonly LabelObject[],
+  variables: readonly Variable[],
+): Map<string, PreflightFinding[]> {
+  const byObject = new Map(leaves.map((leaf) => [leaf.id, leaf]));
+  const out = new Map<string, PreflightFinding[]>();
+  for (const finding of findings) {
+    const leaf = byObject.get(finding.objectId);
+    for (const v of leaf ? fieldVariableRefs(leaf, variables) : []) {
+      out.set(v.id, [...(out.get(v.id) ?? []), finding]);
+    }
+  }
+  return out;
 }
