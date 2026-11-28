@@ -421,14 +421,14 @@ describe("buildBwipOptions micropdf417 ^BF mode", () => {
     // mode 0 "1234": the drawn bitmap is a taller auto version squeezed into
     // the 11-row footprint (the raw-level gap is pinned above); the verdict
     // is injected because jsdom cannot host bwip's canvas render.
-    const { barcodeEncodeFindings } = await import("./barcodePreflight");
+    const { barcodeEncodeFindingsCore } = await import("@zplab/core/lib/barcodeEncodePreflight");
     const gap = { ...mp(0), props: { ...mp(0).props, content: "1234" } } as LeafObject;
-    const out = barcodeEncodeFindings([gap], 1, 8, { variables: [], active: null },
+    const out = barcodeEncodeFindingsCore([gap], { variables: [], active: null },
       () => ({ error: null, approximated: true }));
     expect(out).toEqual([
       { objectId: "1", kind: "previewApproximate", severity: "warning" },
     ]);
-    expect(barcodeEncodeFindings([mp(23)], 1, 8, { variables: [], active: null },
+    expect(barcodeEncodeFindingsCore([mp(23)], { variables: [], active: null },
       () => ({ error: null, approximated: false }))).toEqual([]);
   });
 
