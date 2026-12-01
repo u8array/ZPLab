@@ -14,13 +14,14 @@ vi.mock("../../lib/clipboard", () => ({
 // CodeMirror needs layout APIs jsdom lacks; the props plus the focus handle
 // are the whole contract (real-CM invariants live in ZplCodeMirror.test.tsx).
 vi.mock("./ZplCodeMirror", () => {
-  function MockCodeMirror({ value, onChange, ariaLabel, placeholderText, readOnly, highlightLines, diagnostics, ref }: {
+  function MockCodeMirror({ value, onChange, ariaLabel, placeholderText, readOnly, highlightLines, pageLines, diagnostics, ref }: {
     value: string;
     onChange: (v: string) => void;
     ariaLabel: string;
     placeholderText: string;
     readOnly?: boolean;
     highlightLines?: ReadonlySet<number>;
+    pageLines?: { first: number; last: number } | null;
     diagnostics?: readonly { from: number; to: number; message: string }[] | null;
     ref?: React.Ref<{ focus(): void; insertCommand(text: string): void }>;
   }) {
@@ -35,6 +36,7 @@ vi.mock("./ZplCodeMirror", () => {
         value={value}
         readOnly={readOnly}
         data-highlights={[...(highlightLines ?? [])].sort((a, b) => a - b).join(",")}
+        data-page-lines={pageLines ? `${pageLines.first}-${pageLines.last}` : ""}
         // `null` (keep the previous set) and an empty build are opposites in
         // the real component, so the mock must not collapse them.
         data-diagnostics={
@@ -154,6 +156,33 @@ describe("the implicit session", () => {
       expect(s.baseline).toBe(shown);
       expect(s.draft).toBe(shown + "\n^FX added");
     }
+  });
+});
+
+describe("the mark on the current page's block", () => {
+  const twoPages: Page[] = [{ objects: [textObject("t1")] }, { objects: [textObject("t2")] }];
+  const marked = () => {
+    const [first, last] = (editor().dataset.pageLines ?? "").split("-").map(Number);
+    return editor().value.split("\n").slice(first, (last ?? -1) + 1);
+  };
+
+  it("covers the block of the page on the canvas and moves with it", () => {
+    useLabelStore.setState({ pages: twoPages, currentPageIndex: 1 });
+    render(<ZPLOutput onResizeMouseDown={vi.fn()} />);
+    const second = marked();
+    expect([second[0], second.at(-1)]).toEqual(["^XA", "^XZ"]);
+    expect(editor().dataset.pageLines).not.toMatch(/^0-/);
+    act(() => useLabelStore.getState().setCurrentPage(0));
+    expect(editor().dataset.pageLines).toMatch(/^0-/);
+  });
+
+  it("is off for a single page and during a session", () => {
+    render(<ZPLOutput onResizeMouseDown={vi.fn()} />);
+    expect(editor().dataset.pageLines).toBe("");
+    act(() => useLabelStore.setState({ pages: twoPages }));
+    expect(editor().dataset.pageLines).not.toBe("");
+    act(() => useLabelStore.getState().enterSourceEdit(editor().value));
+    expect(editor().dataset.pageLines).toBe("");
   });
 });
 

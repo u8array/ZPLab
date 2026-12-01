@@ -1,4 +1,24 @@
 import type { EmitSpan } from "@zplab/core/lib/zplGenerator";
+import type { SourceSpan } from "@zplab/core/lib/zplParser/types";
+
+export interface LineRange {
+  first: number;
+  last: number;
+}
+
+/** Zero-based first and last line of `text` the span touches. */
+export function spanLineRange(text: string, span: SourceSpan): LineRange {
+  let end = span.end;
+  // A replayed block carries the separator to the next one, and that is no line of the page.
+  while (end > span.start && (text[end - 1] === "\n" || text[end - 1] === "\r")) end--;
+  let first = 0;
+  let last = 0;
+  for (let at = text.indexOf("\n"); at >= 0 && at < end; at = text.indexOf("\n", at + 1)) {
+    if (at < span.start) first++;
+    last++;
+  }
+  return { first, last };
+}
 
 /** Zero-based line indices of `text` that the given objects' spans touch. */
 export function spanCoveredLines(
