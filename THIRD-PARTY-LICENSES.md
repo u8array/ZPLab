@@ -273,7 +273,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @codemirror/commands 6.11.1
+### @codemirror/commands 6.11.2
 
 - License: MIT
 - Author: Marijn Haverbeke
@@ -418,7 +418,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/view 6.43.15
+### @codemirror/view 6.44.2
 
 - License: MIT
 - Author: Marijn Haverbeke
@@ -1649,7 +1649,7 @@ SOFTWARE.
    limitations under the License.
 ```
 
-### @lezer/common 1.5.6
+### @lezer/common 1.5.7
 
 - License: MIT
 - Author: Marijn Haverbeke
@@ -2693,7 +2693,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @tauri-apps/api 2.12.5
+### @tauri-apps/api 2.13.0
 
 - License: Apache-2.0 OR MIT
 - Homepage: https://github.com/tauri-apps/tauri#readme
@@ -3018,7 +3018,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-### @types/react 19.3.0
+### @types/react 19.3.3
 
 - License: MIT
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
@@ -3584,7 +3584,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### csstype 3.2.3
+### csstype 3.2.4
 
 - License: MIT
 - Author: Fredrik Nicol
@@ -4408,7 +4408,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### hono 4.13.16, 4.13.19
+### hono 4.13.16, 4.13.23
 
 - License: MIT
 - Author: Yusuke Wada
@@ -4786,7 +4786,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### konva 10.10.0
+### konva 10.11.0
 
 - License: MIT
 - Author: Anton Lavrenov
@@ -6363,7 +6363,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### style-mod 4.1.4
+### style-mod 4.1.4, 4.1.5
 
 - License: MIT
 - Author: Marijn Haverbeke
