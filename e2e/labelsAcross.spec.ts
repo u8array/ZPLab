@@ -187,7 +187,10 @@ test('a copy is drawn right behind its object and below an object added later', 
     }
     const stage = (window as unknown as { Konva?: { stages: { find: (s: string) => Node[] }[] } }).Konva?.stages[0];
     const siblings = stage?.find('.repeat-copy')[0]?.getParent().getChildren() ?? [];
-    return siblings.flatMap((n) => (n.name() === 'repeat-copy' ? ['copy'] : n.id() !== '' ? ['object'] : []));
+    return siblings.flatMap((n) => {
+      if (n.name() === 'repeat-copy') return ['copy'];
+      return n.id() !== '' ? ['object'] : [];
+    });
   });
   expect(drawOrder).toEqual(['object', 'copy', 'copy', 'object']);
   expect(pageErrors).toEqual([]);

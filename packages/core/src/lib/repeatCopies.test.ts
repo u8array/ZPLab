@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { allRepeatCopies, canDecoupleRepeats, decoupledRepeats, freedMember, ungrouped, repeatCopies, repeatCopyId, repeatCopySource, groupRepeats, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
-import { repeatCopyPlacementFindings } from "./preflight";
+import { allRepeatCopies, canDecoupleRepeats, decoupledRepeats, freedMember, reparented, ungrouped, repeatCopies, repeatCopyId, repeatCopySource, groupRepeats, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
+import { repeatCopyPlacementFindings, copyFindingsBySource } from "./preflight";
 import { objectBoundsDots } from "./objectBounds";
 import { markerOf } from "../types/Variable";
 import { generateBatchZpl, generateMultiPageZPL, generateMultiPageZplWithMap, generateZPL } from "./zplGenerator";
@@ -334,6 +334,18 @@ describe("a child that leaves a repeating group", () => {
   });
 });
 
+describe("reparented", () => {
+  it("keeps the edit state of a leaf that stays where it was", () => {
+    // Two labels of 240 dots. The far box pulls the group it joins over to the second label.
+    const pair: RepeatCtx = { label: designAsPageLabel({ widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2 } }), variables: [] };
+    const [near, mid, far] = imported("^XA\n^FO0,10^GB20,20,2^FS\n^FO300,10^GB10,20,2^FS\n^FO700,10^GB100,20,2^FS\n^XZ").objects;
+    if (!near || !mid || !far) throw new Error("fixture");
+    const before = [group([near], { id: "g" }), group([mid, { ...far, dirty: true }], { id: "h" })];
+    const [joined] = reparented(before, [far.id], { parentId: "g", index: 1 }, pair);
+    expect(getAllLeaves([joined!]).find((l) => l.id === far.id)).toMatchObject({ x: far.x, dirty: true });
+  });
+});
+
 describe("decoupledRepeats", () => {
   const fresh = (copy: LabelObject): LabelObject => ({ ...copy, id: `new:${copy.id}` });
 
@@ -466,6 +478,15 @@ describe("repeatCopyPlacementFindings", () => {
     const found = repeatCopyPlacementFindings(copyLeaves(wide), { label: row, variables: [] }, "mm");
     expect(found.map((f) => f.kind)).toEqual(["offLabelClipped", "offLabelClipped"]);
     expect(found.every((f) => repeatCopySource(f.objectId) !== null)).toBe(true);
+  });
+
+  it("lists the copies of one object once, skipping the kind the object has itself", () => {
+    // 300 dots wide on labels of 240 dots.
+    const wide = [group(imported("^XA^FO10,30^GB300,50,2^FS^XZ").objects)];
+    const sourceId = wide[0]!.children[0]!.id;
+    const found = repeatCopyPlacementFindings(copyLeaves(wide), { label: row, variables: [] }, "mm");
+    expect(copyFindingsBySource(found, []).map((f) => [f.kind, f.objectId])).toEqual([["offLabelClipped", sourceId]]);
+    expect(copyFindingsBySource(found, [{ ...found[0]!, objectId: sourceId }])).toEqual([]);
   });
 
   it("measures a copy by the footprint of its source", () => {

@@ -318,7 +318,7 @@ export const isRepeating = (obj: LabelObject): boolean => obj.repeat === true;
 export const withRepeatMark = <T extends LabelObject>(obj: T): T => ({ ...obj, repeat: true });
 
 /** A child that leaves the repeating group `from` for the top level. */
-export type FreedMember = (member: LabelObject, from: GroupObject) => LabelObject;
+type FreedMember = (member: LabelObject, from: GroupObject) => LabelObject;
 
 /** A moved node as its new place holds it. In a group nothing repeats. */
 function arriving(objects: LabelObject[], node: LabelObject, parentId: string | null, freed: FreedMember): LabelObject {

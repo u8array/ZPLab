@@ -28,7 +28,7 @@ import { computeAlignDeltas, computeDistribute, computeTidy } from "../../lib/al
 import type { AlignOp, DistributeAxis, AlignRef } from "../../lib/align";
 import { buildAlignSelection } from "../../lib/alignSelection";
 import { barBoxDots, objectBoundsDots, selectionUnionDots, isBarcode, type BoxOf } from "@zplab/core/lib/objectBounds";
-import { computePreflight, repeatCopyPlacementFindings, suppressPristineEmpty } from "@zplab/core/lib/preflight";
+import { computePreflight, repeatCopyPlacementFindings, copyFindingsBySource, suppressPristineEmpty } from "@zplab/core/lib/preflight";
 import { valueFindings } from "@zplab/core/lib/valueFindings";
 import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
@@ -768,16 +768,18 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const drawnLeaves = visibleLeaves(drawnObjects);
   const repeatCopyObjects = drawnObjects.filter(isRepeatCopy);
   const copyLeaves = preflightSuppressed ? [] : exportableLeaves(repeatCopyObjects);
-  const preflightFindings = preflightSuppressed
+  const ownFindings = preflightSuppressed
     ? []
     : suppressPristineEmpty(
         [
           ...computePreflight(preflightLeaves, frameCtx, unit),
-          ...repeatCopyPlacementFindings(copyLeaves, frameCtx, unit),
           ...valueFindings(preflightLeaves, { ...previewBinding, dataset, columnMapping }, canvasEncoder(scale, effDpmm)),
         ],
         pristineEmptyIds,
       );
+  const copyFindings = repeatCopyPlacementFindings(copyLeaves, frameCtx, unit);
+  // The list names an object once per kind.
+  const preflightFindings = [...ownFindings, ...copyFindingsBySource(copyFindings, ownFindings)];
   // Off-label marks pair each off-label finding with its on-screen bbox: a
   // clipped object gets a solid amber outline, a fully-outside one a dashed red
   // outline with a faint fill. Keyed on the off-label kind (not severity) so a
@@ -785,7 +787,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // exported object has no on-canvas node (absent from visibleLeafById), so it
   // gets a badge entry but no outline.
   const visibleCopyById = new Map(drawnLeaves.filter(isRepeatCopy).map((l) => [l.id, l]));
-  const outOfBoundsMarks = preflightFindings.flatMap((f) => {
+  const outOfBoundsMarks = [...ownFindings, ...copyFindings].flatMap((f) => {
     if (f.kind !== "offLabelOutside" && f.kind !== "offLabelClipped") return [];
     const leaf = visibleLeafById.get(f.objectId) ?? visibleCopyById.get(f.objectId);
     if (!leaf) return [];
@@ -1488,8 +1490,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
         <PreflightOverlay
           key={preflightFindings.length > 0 ? "active" : "empty"}
           findings={preflightFindings}
-          objects={[...preflightLeaves, ...copyLeaves]}
-          onSelect={(id) => selectObject(selectionTargetId(objects, designIdOf(id)))}
+          objects={preflightLeaves}
+          onSelect={(id) => selectObject(selectionTargetId(objects, id))}
         />
       </div>
 

@@ -29,7 +29,7 @@ import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel 
 import type { ZplEmitContext } from '../types/ZplEmit';
 import type { Variable } from '../types/Variable';
 import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type LeafObject, type Page } from '../types/Group';
-import { withRepeatCopies } from './repeatCopies';
+import { pageWithRepeatCopies, withRepeatCopies } from './repeatCopies';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
@@ -235,10 +235,7 @@ export function generateMultiPageZplWithMap(
   design: readonly Variable[] = variables,
 ): { text: string; spans: EmitSpan[]; blocks: SourceSpan[] } {
   // Before any walk, so replay, upload ledger and regeneration share one object list.
-  const pages = designPages.map((p) => {
-    const objects = withRepeatCopies(p.objects, { label: pageLabelConfig(label, p), variables });
-    return objects === p.objects ? p : { ...p, objects };
-  });
+  const pages = designPages.map((p) => pageWithRepeatCopies(p, label, variables));
   let out = '';
   const spans: EmitSpan[] = [];
   const blocks: SourceSpan[] = [];

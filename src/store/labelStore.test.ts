@@ -1445,14 +1445,18 @@ describe('repeat', () => {
     expect(objs()[1]).toMatchObject({ id });
   });
 
+  /** One box per rect on a row of three labels. */
+  const boxesOnRow = (...rects: { x: number; y: number; width: number; height: number }[]): string[] => {
+    state().setLabelConfig({ widthMm: 94, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } });
+    rects.forEach(() => state().addObject('box'));
+    const ids = objs().map((o) => o.id);
+    rects.forEach(({ x, y, ...props }, i) => state().updateObject(defined(ids[i]), { x, y, props }));
+    return ids;
+  };
+
   // Two boxes in a repeating group: the wide one lies over the gap, its centre on the second label.
   const straddlingGroup = (): { wide: string; printed: string[] } => {
-    state().setLabelConfig({ widthMm: 94, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } });
-    state().addObject('box');
-    state().addObject('box');
-    const [narrow, wide] = objs().map((o) => o.id);
-    state().updateObject(defined(narrow), { x: 20, y: 30, props: { width: 50, height: 50 } });
-    state().updateObject(defined(wide), { x: 200, y: 80, props: { width: 120, height: 50 } });
+    const [narrow, wide] = boxesOnRow({ x: 20, y: 30, width: 50, height: 50 }, { x: 200, y: 80, width: 120, height: 50 });
     state().selectObjects([defined(narrow), defined(wide)]);
     state().groupSelection();
     state().toggleRepeat(state().selectedIds);
@@ -1492,6 +1496,45 @@ describe('repeat', () => {
     const alone = fieldsOf([defined(objs()[1])]);
     state().reparentObject(joining, { parentId: group, index: 0 });
     expect(printedFields()).toEqual(expect.arrayContaining([...printed, ...alone]));
+  });
+
+  it('a repeating object dragged into a repeating group on another label prints where it did', () => {
+    const [first, second] = boxesOnRow({ x: 20, y: 30, width: 50, height: 50 }, { x: 300, y: 80, width: 50, height: 50 });
+    state().toggleRepeat([defined(first), defined(second)]);
+    state().selectObject(defined(first));
+    state().groupSelection();
+    const group = defined(state().selectedIds[0]);
+    const printed = printedFields();
+    expect(printed).toContain('^FO44,80');
+    state().reparentObject(defined(second), { parentId: group, index: 1 });
+    expect(objs()).toHaveLength(1);
+    expect(printedFields()).toEqual(printed);
+  });
+
+  it('a child dragged from one repeating group into another prints where it did', () => {
+    const [first, second, third] = boxesOnRow(
+      { x: 20, y: 10, width: 50, height: 20 },
+      { x: 300, y: 40, width: 50, height: 20 },
+      { x: 330, y: 70, width: 50, height: 20 },
+    );
+    state().toggleRepeat([defined(first), defined(second), defined(third)]);
+    state().selectObject(defined(first));
+    state().groupSelection();
+    const target = defined(state().selectedIds[0]);
+    state().selectObjects([defined(second), defined(third)]);
+    state().groupSelection();
+    const printed = printedFields();
+    state().reparentObject(defined(second), { parentId: target, index: 1 });
+    expect(printedFields()).toEqual(printed);
+  });
+
+  it('a child dragged into an empty repeating group prints where it did', () => {
+    const { wide, printed } = straddlingGroup();
+    state().addGroup();
+    const empty = defined(state().selectedIds[0]);
+    state().toggleRepeat([empty]);
+    state().reparentObject(wide, { parentId: empty, index: 0 });
+    expect(printedFields()).toEqual(printed);
   });
 
   it('decoupleRepeats puts the copies behind their object, or behind every object of an imported page', () => {

@@ -13,6 +13,7 @@ import {
   pageHostCommands,
   selectedTopGroups,
   selectedTopObjects,
+  withRepeatMark,
   withoutRepeat,
 } from '@zplab/core/types/Group';
 import { getEntry } from '@zplab/core/registry';
@@ -353,15 +354,15 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
         (acc, o, i) => (candidateIds.has(o.id) ? i : acc),
         -1,
       );
-      const group: GroupObject = {
+      const plain: GroupObject = {
         id: newId(),
         type: 'group',
         x: 0,
         y: 0,
         rotation: 0,
         children: candidates.map(withoutRepeat),
-        ...(groupRepeats(candidates, repeatCtx(state)) ? { repeat: true } : {}),
       };
+      const group = groupRepeats(candidates, repeatCtx(state)) ? withRepeatMark(plain) : plain;
       const remaining = objs.filter((o) => !candidateIds.has(o.id));
       // lastIndex is pre-filter; convert by counting removed items before it.
       const removedBefore = objs

@@ -13,6 +13,7 @@ import { boxCornerRadii } from "@zplab/core/lib/shapeGeometry";
 import {
   computePreflight,
   repeatCopyPlacementFindings,
+  copyFindingsBySource,
   gs1NormalizationFindings,
   templateFieldFindings,
   PREFLIGHT_KINDS,
@@ -31,7 +32,7 @@ import { isControlBody } from "@zplab/core/types/controlKey";
 import { markerRe } from "@zplab/core/types/Variable";
 import { CLOCK_BODY_RE } from "@zplab/core/types/clockMarker";
 import { clockBodyLength } from "@zplab/core/lib/fcTemplate";
-import { allRepeatCopies, designIdOf, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
+import { allRepeatCopies, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
 import {
   exportableLeaves,
   getAllLeaves,
@@ -85,18 +86,10 @@ const toWarning =
     ...(f.detail !== undefined ? { detail: f.detail } : {}),
   });
 
-/** Off-label copies of repeating objects under the id of the object they repeat.
- *  `own` are that object's findings, which a copy repeats only when it shares the kind. */
+/** Off-label copies of repeating objects under the id of the object they repeat. */
 function copyPlacementFindings(objects: LabelObject[], ctx: ObjectBoundsCtx & RepeatCtx, own: readonly PreflightFinding[]): PreflightFinding[] {
   const copyLeaves = exportableLeaves(allRepeatCopies(objects, ctx));
-  const seen = new Set(own.map((f) => `${f.kind}:${f.objectId}`));
-  return repeatCopyPlacementFindings(copyLeaves, ctx, "mm").flatMap((f) => {
-    const objectId = designIdOf(f.objectId);
-    const key = `${f.kind}:${objectId}`;
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [{ ...f, objectId }];
-  });
+  return copyFindingsBySource(repeatCopyPlacementFindings(copyLeaves, ctx, "mm"), own);
 }
 
 function preflightOf(

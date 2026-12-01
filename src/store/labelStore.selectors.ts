@@ -201,7 +201,7 @@ export const selectDesignText = (s: LabelState): string =>
 
 /** The document as it prints, with any typed value applied. Each call returns a fresh object while a typed value applies. */
 export const printDocumentOf = (s: LabelState) =>
-  printDocument({ variables: s.variables, pages: s.pages }, s.typedValues, s.dataset, s.columnMapping);
+  printDocument({ variables: s.variables, pages: s.pages }, s.label, s.typedValues, s.dataset, s.columnMapping);
 
 /** True while the object model is frozen against editor mutations: the
  *  preview overlay holds input, or the source buffer is Master. Every

@@ -547,6 +547,18 @@ export function templateFieldFindings(
   return out;
 }
 
+/** Copy findings under their source's id, once per kind, skipping what `own` already holds. */
+export function copyFindingsBySource(copyFindings: readonly PreflightFinding[], own: readonly PreflightFinding[]): PreflightFinding[] {
+  const seen = new Set(own.map((f) => `${f.kind}:${f.objectId}`));
+  return copyFindings.flatMap((f) => {
+    const objectId = designIdOf(f.objectId);
+    const key = `${f.kind}:${objectId}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...f, objectId }];
+  });
+}
+
 /** Where the leaves of repeat copies print off their labels. Their other findings repeat the source's.
  *  A copy nobody drew is measured by its source, as a footprint does not depend on the place. */
 export function repeatCopyPlacementFindings(
