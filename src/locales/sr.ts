@@ -1265,6 +1265,7 @@ const sr = {
     previewNoticeBody: 'Преглед и штампање приказује спољни сервис api.labelary.com. Цео ZPL етикете, укључујући осетљиве податке, шаље се преко мреже.',
     previewNoticePrivacyLink: 'Labelary планови и чување података',
     previewNoticeAcknowledge: 'Разумем, настави',
+    previewNoticeDecline: 'Koristi „Ugrađeno” umesto toga',
     editSource: 'Уреди изворни кôд',
     editSourcePlaceholder: 'Унесите или налепите ZPL овде',
     lintStrayXzFmt: '{cmd} затвара формат који никада није отворен.',

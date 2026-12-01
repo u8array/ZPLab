@@ -1265,6 +1265,7 @@ const sl = {
     previewNoticeBody: 'Predogled in tiskanje ustvari zunanja storitev api.labelary.com. Celoten ZPL etikete, vključno z občutljivimi podatki, se pošlje po omrežju.',
     previewNoticePrivacyLink: 'Labelary naročnine in hramba podatkov',
     previewNoticeAcknowledge: 'Razumem, nadaljuj',
+    previewNoticeDecline: 'Namesto tega uporabi „Vgrajeno“',
     editSource: 'Uredi izvorno kodo',
     editSourcePlaceholder: 'Vnesite ali prilepite ZPL sem',
     lintStrayXzFmt: '{cmd} zapre format, ki nikoli ni bil odprt.',

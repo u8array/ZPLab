@@ -1265,6 +1265,7 @@ const hr = {
     previewNoticeBody: 'Pregled i ispis generira vanjska usluga api.labelary.com. Cijeli ZPL naljepnice, uključujući osjetljive podatke, šalje se putem mreže.',
     previewNoticePrivacyLink: 'Labelary planovi i čuvanje podataka',
     previewNoticeAcknowledge: 'Razumijem, nastavi',
+    previewNoticeDecline: 'Koristi „Ugrađeno“ umjesto toga',
     editSource: 'Uredi izvorni kôd',
     editSourcePlaceholder: 'Upišite ili zalijepite ZPL ovdje',
     lintStrayXzFmt: '{cmd} zatvara format koji nikada nije otvoren.',

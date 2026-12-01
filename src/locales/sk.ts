@@ -1265,6 +1265,7 @@ const sk = {
     previewNoticeBody: 'Náhľad a tlač sa generujú pomocou externej služby api.labelary.com. Celý ZPL štítku, vrátane citlivých údajov, sa odosiela cez sieť.',
     previewNoticePrivacyLink: 'Plány Labelary a uchovávanie údajov',
     previewNoticeAcknowledge: 'Rozumiem, pokračovať',
+    previewNoticeDecline: 'Použiť namiesto toho „Vstavané“',
     editSource: 'Upraviť zdrojový kód',
     editSourcePlaceholder: 'Sem napíšte alebo vložte ZPL',
     lintStrayXzFmt: '{cmd} uzatvára formát, ktorý nebol nikdy otvorený.',

@@ -1265,6 +1265,7 @@ const ko = {
     previewNoticeBody: '미리 보기와 인쇄는 외부 서비스 api.labelary.com에서 생성됩니다. 민감한 데이터를 포함한 전체 라벨 ZPL이 네트워크를 통해 전송됩니다.',
     previewNoticePrivacyLink: 'Labelary 요금제 및 데이터 보관',
     previewNoticeAcknowledge: '이해했습니다, 계속',
+    previewNoticeDecline: '대신 "내장" 사용',
     editSource: '소스 편집',
     editSourcePlaceholder: '여기에 ZPL을 입력하거나 붙여넣으세요',
     lintStrayXzFmt: '{cmd}은(는) 한 번도 열리지 않은 형식을 닫습니다.',

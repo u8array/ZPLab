@@ -1265,6 +1265,7 @@ const tr = {
     previewNoticeBody: 'Önizleme ve yazdırma, harici api.labelary.com hizmeti tarafından oluşturulur. Hassas veriler dahil etiketin tamamı ZPL olarak ağ üzerinden gönderilir.',
     previewNoticePrivacyLink: 'Labelary planları ve veri saklama',
     previewNoticeAcknowledge: 'Anladım, devam et',
+    previewNoticeDecline: 'Bunun yerine “Yerleşik” kullan',
     editSource: 'Kaynağı düzenle',
     editSourcePlaceholder: "ZPL'yi buraya yazın veya yapıştırın",
     lintStrayXzFmt: '{cmd}, hiç açılmamış bir biçimi kapatır.',

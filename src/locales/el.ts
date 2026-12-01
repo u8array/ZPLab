@@ -1265,6 +1265,7 @@ const el = {
     previewNoticeBody: 'Η προεπισκόπηση και η εκτύπωση δημιουργούνται από την εξωτερική υπηρεσία api.labelary.com. Ολόκληρο το ZPL της ετικέτας, συμπεριλαμβανομένων ευαίσθητων δεδομένων, αποστέλλεται μέσω δικτύου.',
     previewNoticePrivacyLink: 'Πλάνα και διατήρηση δεδομένων Labelary',
     previewNoticeAcknowledge: 'Κατάλαβα, συνέχεια',
+    previewNoticeDecline: 'Χρήση «Ενσωματωμένο» αντί αυτού',
     editSource: 'Επεξεργασία κώδικα',
     editSourcePlaceholder: 'Πληκτρολογήστε ή επικολλήστε ZPL εδώ',
     lintStrayXzFmt: '{cmd} κλείνει μια μορφή που δεν ανοίχθηκε ποτέ.',

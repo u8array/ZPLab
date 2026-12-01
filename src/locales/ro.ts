@@ -1265,6 +1265,7 @@ const ro = {
     previewNoticeBody: 'Previzualizarea și imprimarea sunt generate de serviciul extern api.labelary.com. Întregul ZPL al etichetei, inclusiv datele sensibile, este trimis prin rețea.',
     previewNoticePrivacyLink: 'Planuri și păstrarea datelor Labelary',
     previewNoticeAcknowledge: 'Am înțeles, continuă',
+    previewNoticeDecline: 'Folosește în schimb „Integrat”',
     editSource: 'Editează codul sursă',
     editSourcePlaceholder: 'Introduceți sau lipiți ZPL aici',
     lintStrayXzFmt: '{cmd} închide un format care nu a fost niciodată deschis.',

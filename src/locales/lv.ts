@@ -1265,6 +1265,7 @@ const lv = {
     previewNoticeBody: 'Priekšskatījumu un drukāšanu ģenerē ārējais pakalpojums api.labelary.com. Visa etiķetes ZPL, tostarp sensitīvi dati, tiek sūtīta tīklā.',
     previewNoticePrivacyLink: 'Labelary plāni un datu glabāšana',
     previewNoticeAcknowledge: 'Saprotu, turpināt',
+    previewNoticeDecline: 'Tā vietā izmantot „Iebūvēts“',
     editSource: 'Rediģēt pirmkodu',
     editSourcePlaceholder: 'Ievadiet vai ielīmējiet ZPL šeit',
     lintStrayXzFmt: '{cmd} aizver formātu, kas nekad netika atvērts.',

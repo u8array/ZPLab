@@ -1265,6 +1265,7 @@ const cs = {
     previewNoticeBody: 'Náhled a tisk se generují pomocí externí služby api.labelary.com. Celý ZPL štítku, včetně citlivých údajů, je odesílán přes síť.',
     previewNoticePrivacyLink: 'Tarify a uchovávání dat Labelary',
     previewNoticeAcknowledge: 'Rozumím, pokračovat',
+    previewNoticeDecline: 'Použít místo toho „Vestavěné“',
     editSource: 'Upravit zdrojový kód',
     editSourcePlaceholder: 'Zde napište nebo vložte ZPL',
     lintStrayXzFmt: '{cmd} uzavírá formát, který nebyl nikdy otevřen.',

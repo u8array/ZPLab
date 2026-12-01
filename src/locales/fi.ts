@@ -1265,6 +1265,7 @@ const fi = {
     previewNoticeBody: 'Esikatselun ja tulostuksen tuottaa ulkoinen palvelu api.labelary.com. Etiketin koko ZPL, mukaan lukien arkaluonteiset tiedot, lähetetään verkon yli.',
     previewNoticePrivacyLink: 'Labelary-tilaukset ja tietojen säilytys',
     previewNoticeAcknowledge: 'Selvä, jatka',
+    previewNoticeDecline: 'Käytä sen sijaan valintaa ”Sisäänrakennettu”',
     editSource: 'Muokkaa lähdekoodia',
     editSourcePlaceholder: 'Kirjoita tai liitä ZPL tähän',
     lintStrayXzFmt: '{cmd} sulkee muodon, jota ei koskaan avattu.',

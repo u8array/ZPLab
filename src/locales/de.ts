@@ -1346,6 +1346,7 @@ const de = {
     previewNoticeBody: 'Vorschau und Druck werden vom externen Dienst api.labelary.com erstellt. Dabei wird das vollständige Label-ZPL inklusive sensibler Daten übertragen.',
     previewNoticePrivacyLink: 'Labelary-Tarife & Datenaufbewahrung',
     previewNoticeAcknowledge: 'Verstanden, fortfahren',
+    previewNoticeDecline: 'Stattdessen „Integriert“ nutzen',
     editSource: 'Quelltext bearbeiten',
     editSourcePlaceholder: 'ZPL hier eingeben oder einfügen',
     lintStrayXzFmt: '{cmd} schließt ein Format, das nie geöffnet wurde.',
