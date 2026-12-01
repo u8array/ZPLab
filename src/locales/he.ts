@@ -1229,6 +1229,7 @@ const he = {
     editorLossGroupsFmt: '{n} קבוצות פורקו',
     editorLossNamesFmt: '{n} שמות אובייקטים הוסרו',
     editorLossFlagsFmt: '{n} סימוני נעילה/נראות אופסו',
+    editorLossRepeatsFmt: '{n} אובייקט(ים) חוזר(ים) פוצל(ו) לאובייקטים נפרדים',
     editorLossExcludedFmt: '{n} אובייקטים שהוחרגו מייצוא הוסרו',
     editorLossVariablesFmt: '{n} משתנים שונו בשם או הוסרו',
     editorLossMappingFmt: '{n} קישורי נתונים הוסרו',

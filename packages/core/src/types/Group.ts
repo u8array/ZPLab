@@ -38,13 +38,13 @@ export const pageHostCommands = (page: Pick<Page, 'hostCommands'>): readonly str
   page.hostCommands?.length ? page.hostCommands : undefined;
 
 /** The fields of a label that are one page's own, so a label handed in with another page's values drops them. */
-const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'hostCommands'] as const;
+const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'hostCommands', 'replaysImport'] as const;
 
 /** The label as this page prints it: its own ^JM wins, so a block imported at
  *  a diverging density keeps that density through export (coordinates included,
  *  since every dots<->mm boundary reads it through effectiveDpmm). */
-export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>): PageLabel {
-  // The only mint backed by a real resolution: folding the page's ^JM, ^DF and host commands in.
+export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands' | 'overlay'>): PageLabel {
+  // The only mint backed by a real resolution: folding the page's ^JM, ^DF, host commands and replay in.
   const folded = withJmDensity(label, page.jmDensity) as PageLabel;
   const own: Partial<Pick<PageLabel, (typeof PAGE_SCOPED_KEYS)[number]>> = {};
   if (page.storedFormatPath !== undefined) {
@@ -53,8 +53,9 @@ export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity'
   }
   const questions = pageHostCommands(page);
   if (questions !== undefined) own.hostCommands = questions;
+  if (page.overlay !== undefined) own.replaysImport = true;
   if (Object.keys(own).length === 0 && PAGE_SCOPED_KEYS.every((key) => folded[key] === undefined)) return folded;
-  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, ...base } = folded;
+  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, replaysImport: _replays, ...base } = folded;
   return { ...base, ...own };
 }
 
@@ -69,8 +70,9 @@ export function pageEmits(page: Pick<Page, 'objects' | 'overlay' | 'hostCommands
 }
 
 /** The label for a render that must print and ask nothing: a preview never stores or queries. */
-export function withoutStoredFormat(label: LabelConfig): PageLabel {
-  return pageLabelConfig(label, {});
+export function withoutStoredFormat(label: PageLabel): PageLabel {
+  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, ...printing } = label;
+  return printing;
 }
 
 export function isGroup(obj: LabelObject): obj is GroupObject {
@@ -315,16 +317,14 @@ export const isRepeating = (obj: LabelObject): boolean => obj.repeat === true;
 
 export const withRepeatMark = <T extends LabelObject>(obj: T): T => ({ ...obj, repeat: true });
 
-/** The children a dissolved group frees, which go on repeating where it did. */
-export const ungrouped = (group: GroupObject): LabelObject[] =>
-  isRepeating(group) ? group.children.map(withRepeatMark) : group.children;
+/** A child that leaves the repeating group `from` for the top level. */
+export type FreedMember = (member: LabelObject, from: GroupObject) => LabelObject;
 
-/** A moved node as its new place holds it. In a group nothing repeats. A child of a repeating group
- *  goes on repeating at the top level, as after an ungroup. */
-function arriving(objects: LabelObject[], node: LabelObject, parentId: string | null): LabelObject {
+/** A moved node as its new place holds it. In a group nothing repeats. */
+function arriving(objects: LabelObject[], node: LabelObject, parentId: string | null, freed: FreedMember): LabelObject {
   if (parentId !== null) return withoutRepeat(node);
   const from = findAncestors(objects, node.id)[0];
-  return from && isRepeating(from) ? withRepeatMark(node) : node;
+  return from && isRepeating(from) ? freed(node, from) : node;
 }
 
 /** Move several nodes as one block to `target`, preserving the given order.
@@ -337,6 +337,7 @@ export function reparentNodes(
   objects: LabelObject[],
   ids: readonly string[],
   target: { parentId: string | null; index: number },
+  freed: FreedMember,
 ): LabelObject[] {
   const idSet = new Set(ids);
   // Keep only roots: drop any id that lives under another moved id.
@@ -356,7 +357,7 @@ export function reparentNodes(
   for (const id of roots) {
     const { removed, rest: next } = detachObjectById(rest, id);
     if (!removed) return objects; // unknown id: abort rather than move a partial block
-    moved.push(arriving(objects, removed, parentId));
+    moved.push(arriving(objects, removed, parentId, freed));
     rest = next;
   }
   const insertBlock = (arr: LabelObject[]): LabelObject[] => {

@@ -1229,6 +1229,7 @@ const it = {
     editorLossGroupsFmt: '{n} gruppo/i sciolto/i',
     editorLossNamesFmt: '{n} nome/i di oggetto rimosso/i',
     editorLossFlagsFmt: '{n} contrassegno/i di blocco/visibilità ripristinato/i',
+    editorLossRepeatsFmt: '{n} oggetto/i ripetuto/i diviso/i in oggetti separati',
     editorLossExcludedFmt: '{n} oggetto/i escluso/i dall’esportazione rimosso/i',
     editorLossVariablesFmt: '{n} variabile/i rinominata/e o rimossa/e',
     editorLossMappingFmt: '{n} collegamento/i dati rimosso/i',

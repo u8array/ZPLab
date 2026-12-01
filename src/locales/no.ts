@@ -1229,6 +1229,7 @@ const no = {
     editorLossGroupsFmt: '{n} gruppe(r) oppløst',
     editorLossNamesFmt: '{n} objektnavn fjernet',
     editorLossFlagsFmt: '{n} låse-/synlighetsmerke(r) tilbakestilt',
+    editorLossRepeatsFmt: '{n} gjentatt(e) objekt(er) delt i separate objekter',
     editorLossExcludedFmt: '{n} objekt(er) utelatt fra eksport fjernet',
     editorLossVariablesFmt: '{n} variabel(er) omdøpt eller fjernet',
     editorLossMappingFmt: '{n} databinding(er) fjernet',

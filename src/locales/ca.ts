@@ -1223,6 +1223,7 @@ const ca = {
     editorLossGroupsFmt: '{n} grups dissolts',
     editorLossNamesFmt: '{n} noms d’objecte eliminats',
     editorLossFlagsFmt: '{n} indicadors de blocatge o visibilitat restablerts',
+    editorLossRepeatsFmt: '{n} objecte(s) repetit(s) dividit(s) en objectes separats',
     editorLossExcludedFmt: '{n} objectes exclosos de l’exportació descartats',
     editorLossVariablesFmt: '{n} variables canviades de nom o descartades',
     editorLossMappingFmt: '{n} vinculacions de dades descartades',

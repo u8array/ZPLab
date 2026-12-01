@@ -1229,6 +1229,7 @@ const fr = {
     editorLossGroupsFmt: '{n} groupe(s) dissous',
     editorLossNamesFmt: "{n} nom(s) d'objet supprimé(s)",
     editorLossFlagsFmt: '{n} indicateur(s) de verrouillage/visibilité réinitialisé(s)',
+    editorLossRepeatsFmt: '{n} objet(s) répété(s) divisé(s) en objets distincts',
     editorLossExcludedFmt: '{n} objet(s) exclu(s) de l’export supprimé(s)',
     editorLossVariablesFmt: '{n} variable(s) renommée(s) ou supprimée(s)',
     editorLossMappingFmt: '{n} liaison(s) de données supprimée(s)',

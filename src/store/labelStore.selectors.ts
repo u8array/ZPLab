@@ -25,23 +25,24 @@ export const currentObjects = (state: PageState): LabelObject[] =>
 // label, density) so subscribers only re-render when one of them changes.
 const overrideCache = new WeakMap<LabelConfig, Map<string, PageLabel>>();
 
-type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>;
+type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands' | 'overlay'>;
 
 const resolvedPageLabel = (label: LabelConfig, page: PageOverrides | undefined): PageLabel => {
   const jm = page?.jmDensity;
   const stored = page?.storedFormatPath;
   const questions = page === undefined ? undefined : pageHostCommands(page);
+  const overlay = page?.overlay;
   // No divergence means the design label already IS this page's resolved label.
-  if ((jm === undefined || jm === label.jmDensity) && stored === undefined && questions === undefined) return designAsPageLabel(label);
+  if ((jm === undefined || jm === label.jmDensity) && stored === undefined && questions === undefined && overlay === undefined) return designAsPageLabel(label);
   let byOverride = overrideCache.get(label);
   if (!byOverride) {
     byOverride = new Map();
     overrideCache.set(label, byOverride);
   }
-  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, questions ?? null]);
+  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, questions ?? null, overlay !== undefined]);
   const cached = byOverride.get(key);
   if (cached) return cached;
-  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, hostCommands: questions });
+  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, hostCommands: questions, overlay });
   byOverride.set(key, built);
   return built;
 };

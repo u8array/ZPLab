@@ -1229,6 +1229,7 @@ const fi = {
     editorLossGroupsFmt: '{n} ryhmää purettu',
     editorLossNamesFmt: '{n} objektin nimi poistettu',
     editorLossFlagsFmt: '{n} lukitus-/näkyvyysmerkintä palautettu',
+    editorLossRepeatsFmt: '{n} toistuva(a) objekti(a) jaettu erillisiksi objekteiksi',
     editorLossExcludedFmt: '{n} viennistä poissuljettu objekti poistettu',
     editorLossVariablesFmt: '{n} muuttuja nimetty uudelleen tai poistettu',
     editorLossMappingFmt: '{n} tietosidonta poistettu',

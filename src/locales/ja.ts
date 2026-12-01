@@ -1229,6 +1229,7 @@ const ja = {
     editorLossGroupsFmt: 'グループ {n} 件を解除',
     editorLossNamesFmt: 'オブジェクト名 {n} 件を削除',
     editorLossFlagsFmt: 'ロック/表示の設定 {n} 件をリセット',
+    editorLossRepeatsFmt: '繰り返しオブジェクト {n} 個を個別のオブジェクトに分割',
     editorLossExcludedFmt: '書き出し対象外のオブジェクト {n} 件を削除',
     editorLossVariablesFmt: '変数 {n} 件を名前変更または削除',
     editorLossMappingFmt: 'データ連結 {n} 件を削除',

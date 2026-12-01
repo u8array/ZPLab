@@ -1229,6 +1229,7 @@ const hu = {
     editorLossGroupsFmt: '{n} csoport szétbontva',
     editorLossNamesFmt: '{n} objektumnév eltávolítva',
     editorLossFlagsFmt: '{n} zárolási/láthatósági jelölés visszaállítva',
+    editorLossRepeatsFmt: '{n} ismétlődő objektum különálló objektumokra bontva',
     editorLossExcludedFmt: '{n} exportból kizárt objektum eltávolítva',
     editorLossVariablesFmt: '{n} változó átnevezve vagy eltávolítva',
     editorLossMappingFmt: '{n} adatkötés eltávolítva',

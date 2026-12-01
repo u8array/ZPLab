@@ -1229,6 +1229,7 @@ const sv = {
     editorLossGroupsFmt: '{n} grupp(er) upplösta',
     editorLossNamesFmt: '{n} objektnamn borttagna',
     editorLossFlagsFmt: '{n} lås-/synlighetsmarkeringar återställda',
+    editorLossRepeatsFmt: '{n} upprepat/upprepade objekt uppdelat/uppdelade i separata objekt',
     editorLossExcludedFmt: '{n} objekt som uteslutits från export borttagna',
     editorLossVariablesFmt: '{n} variabel/variabler omdöpta eller borttagna',
     editorLossMappingFmt: '{n} databindningar borttagna',

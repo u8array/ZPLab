@@ -1229,6 +1229,7 @@ const sr = {
     editorLossGroupsFmt: 'Разгруписано група: {n}',
     editorLossNamesFmt: 'Уклоњено назива објеката: {n}',
     editorLossFlagsFmt: 'Поништено ознака закључавања/видљивости: {n}',
+    editorLossRepeatsFmt: 'Подељено понављајућих објеката на засебне објекте: {n}',
     editorLossExcludedFmt: 'Уклоњено објеката искључених из извоза: {n}',
     editorLossVariablesFmt: 'Преименовано или уклоњено променљивих: {n}',
     editorLossMappingFmt: 'Уклоњено веза са подацима: {n}',

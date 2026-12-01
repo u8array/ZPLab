@@ -1229,6 +1229,7 @@ const ar = {
     editorLossGroupsFmt: 'تم فك {n} مجموعة',
     editorLossNamesFmt: 'تمت إزالة {n} اسم كائن',
     editorLossFlagsFmt: 'تمت إعادة تعيين {n} علامة قفل/إظهار',
+    editorLossRepeatsFmt: 'تم تقسيم {n} كائن(ات) مكرر(ة) إلى كائنات منفصلة',
     editorLossExcludedFmt: 'تم إسقاط {n} كائن مستبعد من التصدير',
     editorLossVariablesFmt: 'تمت إعادة تسمية أو إزالة {n} متغير',
     editorLossMappingFmt: 'تمت إزالة {n} ارتباط بيانات',

@@ -61,11 +61,11 @@ interface CopyNode {
 /** The drawn copies of the repeating objects, as screen rects. */
 async function copyRects(page: Page): Promise<Rect[]> {
   return page.evaluate(() => {
-    interface Layer {
+    interface CopyGroup {
       find: (s: (n: { id: () => string }) => boolean) => CopyNode[];
     }
-    const stage = (window as unknown as { Konva?: { stages: { findOne: (s: string) => Layer | undefined }[] } }).Konva?.stages[0];
-    const copies = stage?.findOne('.repeat-copies')?.find((n) => n.id() !== '') ?? [];
+    const stage = (window as unknown as { Konva?: { stages: { find: (s: string) => CopyGroup[] }[] } }).Konva?.stages[0];
+    const copies = stage?.find('.repeat-copy').flatMap((g) => g.find((n) => n.id() !== '')) ?? [];
     return copies.map((n) => n.getClientRect());
   });
 }
@@ -166,3 +166,29 @@ test('the copies of a locked child stay put while its group is dragged', async (
   await page.mouse.up();
 });
 
+test('a copy is drawn right behind its object and below an object added later', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeVisible();
+  await page.getByText('Labels across', { exact: true }).locator('xpath=following::input[1]').fill('3');
+  await expect.poll(async () => (await gapWidths(page)).length).toBe(2);
+
+  await page.getByText('Box', { exact: true }).first().dblclick();
+  await page.getByRole('button', { name: 'Expand' }).click();
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Repeat on every label' }).check();
+  await page.getByText('Line', { exact: true }).first().dblclick();
+  await expect.poll(async () => (await copyRects(page)).length).toBe(2);
+
+  const drawOrder = await page.evaluate(() => {
+    interface Node {
+      name: () => string;
+      id: () => string;
+      getParent: () => { getChildren: () => Node[] };
+    }
+    const stage = (window as unknown as { Konva?: { stages: { find: (s: string) => Node[] }[] } }).Konva?.stages[0];
+    const siblings = stage?.find('.repeat-copy')[0]?.getParent().getChildren() ?? [];
+    return siblings.flatMap((n) => (n.name() === 'repeat-copy' ? ['copy'] : n.id() !== '' ? ['object'] : []));
+  });
+  expect(drawOrder).toEqual(['object', 'copy', 'copy', 'object']);
+  expect(pageErrors).toEqual([]);
+});

@@ -1229,6 +1229,7 @@ const cs = {
     editorLossGroupsFmt: 'Zrušeno skupin: {n}',
     editorLossNamesFmt: 'Odstraněno názvů objektů: {n}',
     editorLossFlagsFmt: 'Obnoveno příznaků zámku/viditelnosti: {n}',
+    editorLossRepeatsFmt: '{n} opakovaný(ch) objekt(ů) rozděleno na samostatné objekty',
     editorLossExcludedFmt: 'Odebráno objektů vyloučených z exportu: {n}',
     editorLossVariablesFmt: 'Přejmenováno nebo odstraněno proměnných: {n}',
     editorLossMappingFmt: 'Odstraněno vazeb dat: {n}',

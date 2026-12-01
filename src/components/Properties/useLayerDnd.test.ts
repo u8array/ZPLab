@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildFlatRows, dropBand, gapAnchor, isPastListEnd, siblingDropIndex } from './useLayerDnd';
-import { reparentNodes, type GroupObject, type LabelObject } from '@zplab/core/types/Group';
+import { reparentNodes, withRepeatMark, type GroupObject, type LabelObject } from '@zplab/core/types/Group';
 
 const leaf = (id: string): LabelObject =>
   ({ id, type: 'text', x: 0, y: 0, rotation: 0, props: {} } as unknown as LabelObject);
@@ -44,7 +44,7 @@ describe('siblingDropIndex + reparent (block lands above the over-row in display
     const objs = top();
     const block = ['a', 'b']; // selectionRoots data order
     const idx = siblingDropIndex(objs, 'c', block, true);
-    const next = reparentNodes(objs, block, { parentId: null, index: idx });
+    const next = reparentNodes(objs, block, { parentId: null, index: idx }, withRepeatMark);
     expect(display(next)).toEqual(['d', 'b', 'a', 'c']);
   });
 
@@ -52,7 +52,7 @@ describe('siblingDropIndex + reparent (block lands above the over-row in display
     const objs = top(); // display [d,c,b,a]; 'a' is back-most (data index 0)
     // Drop 'd' onto the bottom row 'a', bottom half -> below 'a' in display.
     const idx = siblingDropIndex(objs, 'a', ['d'], false);
-    const next = reparentNodes(objs, ['d'], { parentId: null, index: idx });
+    const next = reparentNodes(objs, ['d'], { parentId: null, index: idx }, withRepeatMark);
     // d is now the back-most row (bottom of display), which +1-only could not reach.
     expect(display(next)).toEqual(['c', 'b', 'a', 'd']);
   });
@@ -60,7 +60,7 @@ describe('siblingDropIndex + reparent (block lands above the over-row in display
   it('single row, top half: lands just above the over-row (no off-by-one)', () => {
     const objs = top();
     const idx = siblingDropIndex(objs, 'b', ['d'], true);
-    const next = reparentNodes(objs, ['d'], { parentId: null, index: idx });
+    const next = reparentNodes(objs, ['d'], { parentId: null, index: idx }, withRepeatMark);
     expect(display(next)).toEqual(['c', 'd', 'b', 'a']);
   });
 
@@ -130,7 +130,7 @@ describe('gapAnchor matches the committed landing', () => {
     const rows = buildFlatRows(objs, expanded);
     const anchor = gapAnchor(rows, 'g', false); // gap below the subtree end 'x'
     const idx = siblingDropIndex(objs, 'g', ['a'], false);
-    const next = reparentNodes(objs, ['a'], { parentId: null, index: idx });
+    const next = reparentNodes(objs, ['a'], { parentId: null, index: idx }, withRepeatMark);
     const d = display(next, expanded);
     expect(anchor).toEqual({ rowId: 'x', above: false });
     expect(d.indexOf('a')).toBe(d.indexOf(anchor.rowId) + 1);
@@ -141,7 +141,7 @@ describe('gapAnchor matches the committed landing', () => {
     const rows = buildFlatRows(objs, new Set());
     const anchor = gapAnchor(rows, 'c', true);
     const idx = siblingDropIndex(objs, 'c', ['a'], true);
-    const next = reparentNodes(objs, ['a'], { parentId: null, index: idx });
+    const next = reparentNodes(objs, ['a'], { parentId: null, index: idx }, withRepeatMark);
     const d = display(next, new Set());
     expect(anchor).toEqual({ rowId: 'c', above: true });
     expect(d.indexOf('a')).toBe(d.indexOf(anchor.rowId) - 1);

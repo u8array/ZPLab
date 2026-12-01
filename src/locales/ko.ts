@@ -1229,6 +1229,7 @@ const ko = {
     editorLossGroupsFmt: '그룹 {n}개 해제됨',
     editorLossNamesFmt: '개체 이름 {n}개 제거됨',
     editorLossFlagsFmt: '잠금/표시 표시 {n}개 초기화됨',
+    editorLossRepeatsFmt: '반복 개체 {n}개가 개별 개체로 분리됨',
     editorLossExcludedFmt: '내보내기에서 제외된 개체 {n}개 삭제됨',
     editorLossVariablesFmt: '변수 {n}개 이름 변경 또는 제거됨',
     editorLossMappingFmt: '데이터 연결 {n}개 제거됨',

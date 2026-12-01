@@ -1229,6 +1229,7 @@ const lv = {
     editorLossGroupsFmt: 'Izjauktas {n} grupas',
     editorLossNamesFmt: 'Noņemti {n} objektu nosaukumi',
     editorLossFlagsFmt: 'Atiestatīti {n} bloķēšanas/redzamības karodziņi',
+    editorLossRepeatsFmt: '{n} atkārtots(-i) objekts(-i) sadalīts(-i) atsevišķos objektos',
     editorLossExcludedFmt: 'Noņemti {n} no eksporta izslēgti objekti',
     editorLossVariablesFmt: 'Pārdēvēti vai noņemti {n} mainīgie',
     editorLossMappingFmt: 'Noņemtas {n} datu saites',

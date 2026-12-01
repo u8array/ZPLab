@@ -1229,6 +1229,7 @@ const en = {
     editorLossGroupsFmt: '{n} group(s) dissolved',
     editorLossNamesFmt: '{n} object name(s) removed',
     editorLossFlagsFmt: '{n} lock/visibility flag(s) reset',
+    editorLossRepeatsFmt: '{n} repeating object(s) split into separate objects',
     editorLossExcludedFmt: '{n} export-excluded object(s) dropped',
     editorLossVariablesFmt: '{n} variable(s) renamed or dropped',
     editorLossMappingFmt: '{n} data binding(s) dropped',

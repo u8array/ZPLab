@@ -1229,6 +1229,7 @@ const de = {
     editorLossGroupsFmt: '{n} Gruppe(n) aufgelöst',
     editorLossNamesFmt: '{n} Objektname(n) entfernt',
     editorLossFlagsFmt: '{n} Sperr-/Sichtbarkeits-Markierung(en) zurückgesetzt',
+    editorLossRepeatsFmt: '{n} wiederholte(s) Objekt(e) in einzelne Objekte aufgeteilt',
     editorLossExcludedFmt: '{n} vom Export ausgeschlossene(s) Objekt(e) entfernt',
     editorLossVariablesFmt: '{n} Variable(n) umbenannt oder entfernt',
     editorLossMappingFmt: '{n} Datenbindung(en) entfernt',

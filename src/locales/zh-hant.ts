@@ -1229,6 +1229,7 @@ const zhHant = {
     editorLossGroupsFmt: '已解散 {n} 個群組',
     editorLossNamesFmt: '已移除 {n} 個物件名稱',
     editorLossFlagsFmt: '已重設 {n} 項鎖定/顯示標記',
+    editorLossRepeatsFmt: '{n} 個重複物件已拆分為獨立物件',
     editorLossExcludedFmt: '已移除 {n} 個排除在匯出之外的物件',
     editorLossVariablesFmt: '已重新命名或移除 {n} 個變數',
     editorLossMappingFmt: '已移除 {n} 個資料繫結',

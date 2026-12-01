@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildPreviewZpl } from "./printPreview";
 import type { PageLabel } from "@zplab/core/types/LabelConfig";
-import type { LabelObject } from "@zplab/core/types/Group";
+import { pageLabelConfig, type LabelObject } from "@zplab/core/types/Group";
+import { importZplText } from "@zplab/core/lib/zplImportService";
+import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
 
 const label = { widthMm: 100, heightMm: 50, dpmm: 8 } as PageLabel;
 
@@ -70,5 +72,26 @@ describe("buildPreviewZpl and a stored format", () => {
     const zpl = buildPreviewZpl({ ...label, storedFormatPath: "E:LBL.ZPL" } as PageLabel, blankBarcode(), [], null);
     expect(zpl).not.toContain("^DF");
     expect(zpl.startsWith("^XA")).toBe(true);
+  });
+});
+
+describe("buildPreviewZpl on a row of labels", () => {
+  const liner = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } };
+  const page = importZplText("^XA\n^FO20,30^GB200,40,40^FS\n^FO280,35^FR^A0N,30,30^FDHi^FS\n^XZ", 8).pages[0];
+  if (!page) throw new Error("fixture");
+  const repeating = { ...page, objects: page.objects.map((o, i) => (i === 0 ? { ...o, repeat: true } : o)) };
+  const order = (zpl: string) => zpl.match(/\^FO\d+,\d+/g) ?? [];
+
+  it("orders the copies of an imported page as its print does, behind the fields it replays", () => {
+    const printed = order(generateMultiPageZPL(liner, [repeating]));
+    expect(printed).toEqual(["^FO20,30", "^FO280,35", "^FO276,30", "^FO532,30"]);
+    expect(order(buildPreviewZpl(pageLabelConfig(liner, repeating), repeating.objects, [], null))).toEqual(printed);
+  });
+
+  it("orders the copies of a designed page right behind their object", () => {
+    const designed = { ...repeating, overlay: undefined };
+    const printed = order(generateMultiPageZPL(liner, [designed]));
+    expect(printed).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO280,35"]);
+    expect(order(buildPreviewZpl(pageLabelConfig(liner, designed), designed.objects, [], null))).toEqual(printed);
   });
 });

@@ -1229,6 +1229,7 @@ const et = {
     editorLossGroupsFmt: '{n} rühma lahutatud',
     editorLossNamesFmt: '{n} objekti nimi eemaldatud',
     editorLossFlagsFmt: 'Lähtestatud {n} luku-/nähtavusmärgist',
+    editorLossRepeatsFmt: '{n} korduv(at) objekt(i) jagati eraldi objektideks',
     editorLossExcludedFmt: 'Eemaldatud {n} ekspordist välja jäetud objekti',
     editorLossVariablesFmt: '{n} muutujat ümber nimetatud või eemaldatud',
     editorLossMappingFmt: '{n} andmesidumist eemaldatud',

@@ -1229,6 +1229,7 @@ const zhHans = {
     editorLossGroupsFmt: '已解散 {n} 个分组',
     editorLossNamesFmt: '已移除 {n} 个对象名称',
     editorLossFlagsFmt: '已重置 {n} 项锁定/可见性标记',
+    editorLossRepeatsFmt: '{n} 个重复对象已拆分为独立对象',
     editorLossExcludedFmt: '已移除 {n} 个排除在导出之外的对象',
     editorLossVariablesFmt: '已重命名或移除 {n} 个变量',
     editorLossMappingFmt: '已移除 {n} 个数据绑定',

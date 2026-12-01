@@ -1229,6 +1229,7 @@ const bg = {
     editorLossGroupsFmt: 'Разгрупирани групи: {n}',
     editorLossNamesFmt: 'Премахнати имена на обекти: {n}',
     editorLossFlagsFmt: 'Нулирани маркери за заключване/видимост: {n}',
+    editorLossRepeatsFmt: '{n} повтарящ(и) се обект(а) разделен(и) на отделни обекти',
     editorLossExcludedFmt: 'Премахнати обекти, изключени от експортирането: {n}',
     editorLossVariablesFmt: 'Преименувани или премахнати променливи: {n}',
     editorLossMappingFmt: 'Премахнати обвързвания с данни: {n}',

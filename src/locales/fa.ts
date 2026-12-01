@@ -1229,6 +1229,7 @@ const fa = {
     editorLossGroupsFmt: '{n} گروه از هم باز شد',
     editorLossNamesFmt: '{n} نام شیء حذف شد',
     editorLossFlagsFmt: '{n} نشانه قفل/نمایش بازنشانی شد',
+    editorLossRepeatsFmt: '{n} شیء تکرارشونده به اشیای جداگانه تقسیم شد',
     editorLossExcludedFmt: '{n} شیء مستثنی از برون‌بری حذف شد',
     editorLossVariablesFmt: '{n} متغیر تغییرنام یافت یا حذف شد',
     editorLossMappingFmt: '{n} پیوند داده حذف شد',

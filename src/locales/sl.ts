@@ -1229,6 +1229,7 @@ const sl = {
     editorLossGroupsFmt: 'Razdruženih skupin: {n}',
     editorLossNamesFmt: 'Odstranjenih imen predmetov: {n}',
     editorLossFlagsFmt: 'Ponastavljenih oznak zaklepanja/vidnosti: {n}',
+    editorLossRepeatsFmt: '{n} ponavljajoč(ih) objekt(ov) razdeljenih na ločene objekte',
     editorLossExcludedFmt: 'Odstranjenih predmetov, izključenih iz izvoza: {n}',
     editorLossVariablesFmt: 'Preimenovanih ali odstranjenih spremenljivk: {n}',
     editorLossMappingFmt: 'Odstranjenih podatkovnih povezav: {n}',

@@ -1229,6 +1229,7 @@ const lt = {
     editorLossGroupsFmt: 'Išskaidyta grupių: {n}',
     editorLossNamesFmt: 'Pašalinta objektų pavadinimų: {n}',
     editorLossFlagsFmt: 'Atstatyta užrakinimo / matomumo žymų: {n}',
+    editorLossRepeatsFmt: '{n} kartojamas(-i) objektas(-ai) padalytas(-i) į atskirus objektus',
     editorLossExcludedFmt: 'Pašalinta objektų, neįtrauktų į eksportą: {n}',
     editorLossVariablesFmt: 'Pervadinta arba pašalinta kintamųjų: {n}',
     editorLossMappingFmt: 'Pašalinta duomenų susiejimų: {n}',

@@ -1229,6 +1229,7 @@ const hr = {
     editorLossGroupsFmt: 'Razgrupirano grupa: {n}',
     editorLossNamesFmt: 'Uklonjeno naziva objekata: {n}',
     editorLossFlagsFmt: 'Poništeno oznaka zaključavanja/vidljivosti: {n}',
+    editorLossRepeatsFmt: '{n} ponavljajući(h) objekt(a) podijeljeno u zasebne objekte',
     editorLossExcludedFmt: 'Uklonjeno objekata isključenih iz izvoza: {n}',
     editorLossVariablesFmt: 'Preimenovano ili uklonjeno varijabli: {n}',
     editorLossMappingFmt: 'Uklonjeno podatkovnih veza: {n}',

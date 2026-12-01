@@ -1229,6 +1229,7 @@ const pl = {
     editorLossGroupsFmt: 'Rozwiązano grup: {n}',
     editorLossNamesFmt: 'Usunięto nazw obiektów: {n}',
     editorLossFlagsFmt: 'Zresetowano oznaczeń blokady/widoczności: {n}',
+    editorLossRepeatsFmt: '{n} powtarzany(ch) obiekt(ów) rozdzielono na osobne obiekty',
     editorLossExcludedFmt: 'Usunięto obiektów wykluczonych z eksportu: {n}',
     editorLossVariablesFmt: 'Zmieniono nazwę lub usunięto zmiennych: {n}',
     editorLossMappingFmt: 'Usunięto powiązań danych: {n}',

@@ -1229,6 +1229,7 @@ const nl = {
     editorLossGroupsFmt: '{n} groep(en) opgeheven',
     editorLossNamesFmt: '{n} objectnaam/-namen verwijderd',
     editorLossFlagsFmt: '{n} vergrendel-/zichtbaarheidsmarkering(en) teruggezet',
+    editorLossRepeatsFmt: '{n} herhaald(e) object(en) gesplitst in losse objecten',
     editorLossExcludedFmt: '{n} van export uitgesloten object(en) verwijderd',
     editorLossVariablesFmt: '{n} variabele(n) hernoemd of verwijderd',
     editorLossMappingFmt: '{n} gegevenskoppeling(en) verwijderd',

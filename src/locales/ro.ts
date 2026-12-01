@@ -1229,6 +1229,7 @@ const ro = {
     editorLossGroupsFmt: '{n} grup(uri) desfăcut(e)',
     editorLossNamesFmt: '{n} nume de obiect eliminat(e)',
     editorLossFlagsFmt: '{n} marcaj(e) de blocare/vizibilitate resetate',
+    editorLossRepeatsFmt: '{n} obiect(e) repetat(e) împărțit(e) în obiecte separate',
     editorLossExcludedFmt: '{n} obiect(e) excluse de la export eliminate',
     editorLossVariablesFmt: '{n} variabilă(e) redenumită(e) sau eliminată(e)',
     editorLossMappingFmt: '{n} legătură(i) de date eliminate',

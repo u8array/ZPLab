@@ -1229,6 +1229,7 @@ const tr = {
     editorLossGroupsFmt: '{n} grup dağıtıldı',
     editorLossNamesFmt: '{n} nesne adı kaldırıldı',
     editorLossFlagsFmt: '{n} kilit/görünürlük işareti sıfırlandı',
+    editorLossRepeatsFmt: '{n} yinelenen nesne ayrı nesnelere bölündü',
     editorLossExcludedFmt: 'Dışa aktarma dışı bırakılan {n} nesne kaldırıldı',
     editorLossVariablesFmt: '{n} değişken yeniden adlandırıldı veya kaldırıldı',
     editorLossMappingFmt: '{n} veri bağlantısı kaldırıldı',

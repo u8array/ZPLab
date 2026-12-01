@@ -11,14 +11,12 @@ import {
   isSelectionLocked,
   mapObjectById,
   pageHostCommands,
-  reparentNodes,
   selectedTopGroups,
   selectedTopObjects,
-  ungrouped,
   withoutRepeat,
 } from '@zplab/core/types/Group';
 import { getEntry } from '@zplab/core/registry';
-import { decoupledRepeats, groupRepeats, toggledRepeat } from '@zplab/core/lib/repeatCopies';
+import { decoupledRepeats, groupRepeats, reparented, toggledRepeat, ungrouped, type RepeatCtx } from '@zplab/core/lib/repeatCopies';
 import { anchorRepin } from '../anchorRepin';
 import { reorderForZ, type ZOrderDir } from '../../lib/zorder';
 import { makeReverseBackingBox, precedingBackingExists, isOwnReverseBacking } from '@zplab/core/lib/reverseBacking';
@@ -100,6 +98,8 @@ export interface ObjectSlice {
   duplicatePage: (index: number) => void;
   setCurrentPage: (index: number) => void;
 }
+
+const repeatCtx = (state: LabelState): RepeatCtx => ({ label: currentPageLabel(state), variables: state.variables });
 
 export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = (set, get) => ({
   pages: [{ objects: [] }],
@@ -360,7 +360,7 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
         y: 0,
         rotation: 0,
         children: candidates.map(withoutRepeat),
-        ...(groupRepeats(candidates, { label: currentPageLabel(state), variables: state.variables }) ? { repeat: true } : {}),
+        ...(groupRepeats(candidates, repeatCtx(state)) ? { repeat: true } : {}),
       };
       const remaining = objs.filter((o) => !candidateIds.has(o.id));
       // lastIndex is pre-filter; convert by counting removed items before it.
@@ -387,7 +387,7 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
     set((state) => {
       if (selectEditorFrozen(state)) return {};
       const objs = currentObjects(state);
-      const next = reparentNodes(objs, ids, target);
+      const next = reparented(objs, ids, target, repeatCtx(state));
       return updateCurrentObjects(state, () => next);
     }),
 
@@ -419,9 +419,10 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
       const targetIds = new Set(targets.map((g) => g.id));
       const next: LabelObject[] = [];
       const newSelection: string[] = [];
+      const ctx = repeatCtx(state);
       for (const o of objs) {
         if (targetIds.has(o.id) && isGroup(o)) {
-          next.push(...ungrouped(o));
+          next.push(...ungrouped(o, ctx));
           newSelection.push(...o.children.map((c) => c.id));
         } else {
           next.push(o);
@@ -442,7 +443,7 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
   decoupleRepeats: () =>
     set((state) => {
       if (selectEditorFrozen(state)) return {};
-      return updateCurrentObjects(state, (objs) => decoupledRepeats(objs, state.selectedIds, { label: currentPageLabel(state), variables: state.variables }, (copy) => cloneShifted(copy, 0, 0)));
+      return updateCurrentObjects(state, (objs) => decoupledRepeats(objs, state.selectedIds, repeatCtx(state), (copy) => cloneShifted(copy, 0, 0)));
     }),
 
   moveObjectToFront: (id) =>

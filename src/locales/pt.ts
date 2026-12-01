@@ -1229,6 +1229,7 @@ const pt = {
     editorLossGroupsFmt: '{n} grupo(s) dissolvido(s)',
     editorLossNamesFmt: '{n} nome(s) de objeto removido(s)',
     editorLossFlagsFmt: '{n} marcador(es) de bloqueio/visibilidade reposto(s)',
+    editorLossRepeatsFmt: '{n} objeto(s) repetido(s) dividido(s) em objetos separados',
     editorLossExcludedFmt: '{n} objeto(s) excluído(s) da exportação removido(s)',
     editorLossVariablesFmt: '{n} variável(eis) renomeada(s) ou removida(s)',
     editorLossMappingFmt: '{n} vinculação(ões) de dados removida(s)',

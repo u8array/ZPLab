@@ -1229,6 +1229,7 @@ const sk = {
     editorLossGroupsFmt: 'Zrušené skupiny: {n}',
     editorLossNamesFmt: 'Odstránené názvy objektov: {n}',
     editorLossFlagsFmt: 'Obnovené príznaky zámku/viditeľnosti: {n}',
+    editorLossRepeatsFmt: '{n} opakovaný(ch) objekt(ov) rozdelených na samostatné objekty',
     editorLossExcludedFmt: 'Odstránené objekty vylúčené z exportu: {n}',
     editorLossVariablesFmt: 'Premenované alebo odstránené premenné: {n}',
     editorLossMappingFmt: 'Odstránené väzby údajov: {n}',

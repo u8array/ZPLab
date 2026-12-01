@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allRepeatCopies, canDecoupleRepeats, decoupledRepeats, repeatCopies, repeatCopyId, repeatCopySource, groupRepeats, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies } from "./repeatCopies";
+import { allRepeatCopies, canDecoupleRepeats, decoupledRepeats, freedMember, ungrouped, repeatCopies, repeatCopyId, repeatCopySource, groupRepeats, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
 import { repeatCopyPlacementFindings } from "./preflight";
 import { objectBoundsDots } from "./objectBounds";
 import { markerOf } from "../types/Variable";
@@ -7,7 +7,7 @@ import { generateBatchZpl, generateMultiPageZPL, generateMultiPageZplWithMap, ge
 import { importZplText } from "./zplImportService";
 import { parseDesignFile, serializeDesign } from "./designFile";
 import { designAsPageLabel, type LabelConfig } from "../types/LabelConfig";
-import { getAllLeaves, type GroupObject, type LabelObject, type Page, ungrouped } from "../types/Group";
+import { getAllLeaves, pageLabelConfig, reparentNodes, type GroupObject, type LabelObject, type Page } from "../types/Group";
 
 // Three labels of 240 dots, 16 dots apart.
 const liner: LabelConfig = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } };
@@ -20,6 +20,10 @@ function imported(src = SRC): Page {
   if (!page) throw new Error("no page");
   return page;
 }
+
+const ctx: RepeatCtx = { label: designAsPageLabel(liner), variables: [] };
+// The label of an imported page, which replays imported bytes.
+const replayCtx: RepeatCtx = { label: pageLabelConfig(liner, imported()), variables: [] };
 
 const group = (children: LabelObject[], over: Partial<GroupObject> = {}): GroupObject => ({
   id: "g", type: "group", x: 0, y: 0, rotation: 0, children, repeat: true, ...over,
@@ -190,6 +194,14 @@ describe("withRepeatCopies", () => {
     expect(withRepeatCopies(once, { label: designAsPageLabel(liner), variables: [] })).toBe(once);
   });
 
+  it("puts each copy behind its source, or behind every object of an imported page", () => {
+    const [text, box] = imported().objects;
+    if (!text || !box) throw new Error("fixture");
+    const objects = [{ ...text, repeat: true }, box];
+    expect(withRepeatCopies(objects, ctx).map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
+    expect(withRepeatCopies(objects, replayCtx).map((o) => o.type)).toEqual(["text", "box", "text", "text"]);
+  });
+
   it("leaves a repeating group below the top level alone", () => {
     const nested = [group([group(imported().objects, { id: "inner" })], { repeat: undefined })];
     expect(withRepeatCopies(nested, { label: designAsPageLabel(liner), variables: [] })).toBe(nested);
@@ -285,14 +297,40 @@ describe("groupRepeats", () => {
   });
 });
 
-describe("ungrouped", () => {
-  it("hands the mark of a repeating group to its children", () => {
+describe("a child that leaves a repeating group", () => {
+  // The wide box lies over the gap with its centre on the second label.
+  const straddling = (): GroupObject => group(imported("^XA\n^FO20,30^GB50,50,2^FS\n^FO200,80^GB120,50,2^FS\n^XZ").objects);
+
+  it("takes the mark of its group on an ungroup", () => {
     const { objects } = imported();
     const on = group(objects);
-    expect(ungrouped(on).every((c) => c.repeat === true)).toBe(true);
-    expect(fields(generateZPL(liner, ungrouped(on))).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
+    expect(ungrouped(on, ctx)).toEqual(objects.map((o) => ({ ...o, repeat: true })));
+    expect(fields(generateZPL(liner, ungrouped(on, ctx))).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
     const off = group(objects, { repeat: undefined });
-    expect(ungrouped(off)).toBe(off.children);
+    expect(ungrouped(off, ctx)).toBe(off.children);
+  });
+
+  it("prints where it did after an ungroup, though it counts from another label than its group", () => {
+    const on = straddling();
+    expect(fields(generateZPL(liner, [on]))).toEqual(expect.arrayContaining(["^FO200,80", "^FO456,80", "^FO712,80"]));
+    expect(fields(generateZPL(liner, ungrouped(on, ctx))).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
+  });
+
+  it("prints where it did after a move to the top level", () => {
+    const on = straddling();
+    const wide = on.children[1];
+    if (!wide) throw new Error("fixture");
+    const after = reparentNodes([on], [wide.id], { parentId: null, index: 1 }, (member, from) => freedMember(member, from, ctx));
+    expect(after.map((o) => o.repeat)).toEqual([true, true]);
+    expect(fields(generateZPL(liner, after)).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
+  });
+
+  it("keeps its place and its edit state where it counts from the label of its group", () => {
+    const { objects } = imported();
+    const [text] = objects;
+    if (!text) throw new Error("fixture");
+    const edited = { ...text, dirty: true };
+    expect(freedMember(edited, group([edited]), ctx)).toEqual({ ...edited, repeat: true });
   });
 });
 
@@ -305,7 +343,7 @@ describe("decoupledRepeats", () => {
     if (!text || !box) throw new Error("fixture");
     const before = [group([text]), box];
     const after = decoupledRepeats(before, ["g"], { label: designAsPageLabel(liner), variables: [] }, fresh);
-    expect(after.map((o) => o.id)).toEqual(["g", box.id, `new:${repeatCopyId("g", 1)}`, `new:${repeatCopyId("g", 2)}`]);
+    expect(after.map((o) => o.id)).toEqual(["g", `new:${repeatCopyId("g", 1)}`, `new:${repeatCopyId("g", 2)}`, box.id]);
     expect(after.some((o) => o.repeat)).toBe(false);
     expect(generateZPL(liner, after)).toBe(generateZPL(liner, before));
   });
@@ -315,9 +353,16 @@ describe("decoupledRepeats", () => {
     if (!text || !box) throw new Error("fixture");
     const before = [{ ...text, repeat: true }, box];
     const after = decoupledRepeats(before, [text.id], { label: designAsPageLabel(liner), variables: [] }, fresh);
-    expect(after.map((o) => o.type)).toEqual(["text", "box", "text", "text"]);
+    expect(after.map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
     expect(after.some((o) => o.repeat)).toBe(false);
     expect(generateZPL(liner, after)).toBe(generateZPL(liner, before));
+  });
+
+  it("puts the copies behind every object of an imported page", () => {
+    const [text, box] = imported().objects;
+    if (!text || !box) throw new Error("fixture");
+    const after = decoupledRepeats([{ ...text, repeat: true }, box], [text.id], replayCtx, fresh);
+    expect(after.map((o) => o.type)).toEqual(["text", "box", "text", "text"]);
   });
 
   it("leaves the objects alone when no selected object repeats", () => {
@@ -335,12 +380,21 @@ describe("decoupledRepeats", () => {
 });
 
 describe("a repeating object in the export", () => {
-  it("prints its fields once per label and appends the copies after every other object", () => {
+  it("prints each copy right after its source", () => {
     const { objects } = imported();
     const [text, box] = objects;
     if (!text || !box) throw new Error("fixture");
     const out = generateZPL(liner, [group([text]), box]);
-    expect(fields(out)).toEqual(["^FO20,30", "^FO20,80", "^FO276,30", "^FO532,30"]);
+    expect(fields(out)).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO20,80"]);
+  });
+
+  it("prints the copy of a bar before a reverse text that lies over it on the next label", () => {
+    const [bar, text] = imported("^XA\n^FO20,30^GB200,40,40^FS\n^FO280,35^FR^A0N,30,30^FDHi^FS\n^XZ").objects;
+    if (!bar || !text) throw new Error("fixture");
+    const designed: Page = { objects: [{ ...bar, repeat: true }, text] };
+    const out = generateMultiPageZPL(liner, [designed]);
+    expect(out.indexOf("^FO276,30")).toBeGreaterThan(-1);
+    expect(out.indexOf("^FO276,30")).toBeLessThan(out.indexOf("^FO280,35"));
   });
 
   it("prints once on a liner with one label", () => {
@@ -387,7 +441,7 @@ describe("a repeating object in the export", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
     const out = generateZPL(liner, [{ ...text, repeat: true }, { ...box, x: box.x + 512, repeat: true }]);
-    expect(fields(out)).toEqual(["^FO20,30", "^FO532,80", "^FO276,30", "^FO532,30", "^FO20,80", "^FO276,80"]);
+    expect(fields(out)).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO532,80", "^FO20,80", "^FO276,80"]);
   });
 
   it("replays an imported page verbatim while the liner has one label", () => {
