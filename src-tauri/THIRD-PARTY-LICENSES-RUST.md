@@ -6420,7 +6420,7 @@ SOFTWARE.
 
 Used by:
 
-- [zip 9.8.1](https://github.com/zip-rs/zip2)
+- [zip 9.9.0](https://github.com/zip-rs/zip2)
 ````
 The MIT License (MIT)
 
