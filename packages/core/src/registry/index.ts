@@ -177,6 +177,14 @@ export function ctrlParityFor(obj: { type: string; props?: object }): CtrlParity
   return usesPlainCode128Escape(getEntry(obj.type), obj.props) ? "byteOutsideTemplate" : "byte";
 }
 
+/** The leaf with the content its emitter sends. */
+export function asEmitted<T extends { type: string; props?: object }>(obj: T): T {
+  const props = obj.props as { content?: unknown } | undefined;
+  if (typeof props?.content !== "string") return obj;
+  const seed = getEntry(obj.type)?.serialSeedOf?.(props);
+  return seed === undefined || seed === props.content ? obj : { ...obj, props: { ...props, content: seed } };
+}
+
 /** The object's effective content spec: its entry's rule resolved against props. */
 export function specForObject(obj: { type: string; props?: object }): ContentSpec | undefined {
   return resolveContentSpec(getEntry(obj.type)?.contentSpec, obj.props ?? {});

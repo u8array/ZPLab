@@ -31,7 +31,7 @@ import { isPrintedBlank, blockBoundsDots, blockJustifyWordPositions, blockLineSt
 import { resolveTextMode } from "@zplab/core/registry/text";
 import { effectiveFontHeightDots } from "@zplab/core/lib/labelGeometry/deviceFonts";
 import { isAxisSwapped } from "@zplab/core/registry/rotation";
-import { ctrlParityFor, type LeafObject } from "@zplab/core/registry";
+import { asEmitted, ctrlParityFor, type LeafObject } from "@zplab/core/registry";
 import type { TextProps } from "@zplab/core/registry/text";
 
 type Props = KonvaObjectProps;
@@ -474,7 +474,7 @@ export function KonvaObject(props_: Props) {
   const columnMapping = useLabelStore(selectRenderColumnMapping);
   const viewMode = useLabelStore((s) => s.canvasSettings.dataRenderMode);
   const drawnMode = useDrawnRenderMode(viewMode);
-  const obj = applyBindingToObject(previewed, variables, active, drawnMode, clock, ctrlParityFor(props_.obj));
+  const obj = applyBindingToObject(asEmitted(previewed), variables, active, drawnMode, clock, ctrlParityFor(props_.obj));
   const renderProps = obj === props_.obj ? props_ : { ...props_, obj };
 
   // Classify the ORIGINAL content: `obj` has had its markers resolved to print
