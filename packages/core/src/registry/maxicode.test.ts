@@ -56,8 +56,12 @@ describe("maxicode preflight producer", () => {
     expect(getEntry("maxicode")!.preflight!(mc(2, "1234567890"), pctx)).toEqual([{ kind: "maxicodeModeMissingScm" }]);
   });
 
+  it("flags a field of spaces", () => {
+    expect(getEntry("maxicode")!.preflight!(mc(2, "  "), pctx)).toEqual([{ kind: "maxicodeModeMissingScm" }]);
+  });
+
   it("stays silent for a blank field (emptyContent owns it) and for mode 4", () => {
-    expect(getEntry("maxicode")!.preflight!(mc(2, "  "), pctx)).toEqual([]);
+    expect(getEntry("maxicode")!.preflight!(mc(2, ""), pctx)).toEqual([]);
     expect(getEntry("maxicode")!.preflight!(mc(4, "1234567890"), pctx)).toEqual([]);
   });
 
