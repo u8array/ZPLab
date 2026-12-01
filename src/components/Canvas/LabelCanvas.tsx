@@ -28,8 +28,9 @@ import { computeAlignDeltas, computeDistribute, computeTidy } from "../../lib/al
 import type { AlignOp, DistributeAxis, AlignRef } from "../../lib/align";
 import { buildAlignSelection } from "../../lib/alignSelection";
 import { barBoxDots, objectBoundsDots, selectionUnionDots, isBarcode, type BoxOf } from "@zplab/core/lib/objectBounds";
-import { computePreflight, markerValueFindings, repeatCopyPlacementFindings, suppressPristineEmpty } from "@zplab/core/lib/preflight";
-import { barcodeEncodeFindings } from "./barcodePreflight";
+import { computePreflight, repeatCopyPlacementFindings, suppressPristineEmpty } from "@zplab/core/lib/preflight";
+import { valueFindings } from "@zplab/core/lib/valueFindings";
+import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { rotateSelectionChanges } from "../../lib/groupRotation";
@@ -304,7 +305,6 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const objects = useLabelStore(selectRenderObjects);
   const effDpmm = effectiveDpmm(label);
   const previewBinding = usePreviewBinding();
-  const renderVariables = previewBinding.variables;
   // Raw dataset/mapping (not just the active row): markerValueFindings
   // validates marker values across ALL rows, since any row prints.
   const dataset = useLabelStore(selectRenderDataset);
@@ -536,9 +536,9 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   } = useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef });
 
   const scale = SCREEN_PX_PER_MM * zoom;
-  // Probes variable DEFAULTS, not the previewed row, so a preview toggle cannot move the persisted anchor x.
+  // Probes variable defaults, so neither the previewed row nor a typed value moves the persisted anchor x.
   useEffect(() => {
-    const { variables: vars, clock } = previewBinding;
+    const { designVariables: vars, clock } = previewBinding;
     const probe = (o: LabelObject, ctx?: ProbeCtx) => {
       if (isGroup(o)) return null;
       const resolved = resolveForMeasure(o, ctx?.variables ?? vars, clock);
@@ -709,7 +709,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // settled footprint changes; the changing snapshot reference is the signal.
   // Render variables: anchor/preflight geometry must follow the shadow's
   // document like the objects do (live `variables` stays for the copy actions).
-  const frameCtx = { label, measured: measuredSnapshot, variables: renderVariables };
+  const frameCtx = { label, measured: measuredSnapshot, variables: previewBinding.designVariables };
   // Hidden leaves never render, so the old client-rect path ignored them; keep
   // them out of the model-based bounds too.
   // renderedLeaves carries the cascaded (effective) lock; read it, not the raw
@@ -767,12 +767,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
         [
           ...computePreflight(preflightLeaves, frameCtx, unit),
           ...repeatCopyPlacementFindings(copyLeaves, frameCtx, unit),
-          ...barcodeEncodeFindings(preflightLeaves, scale, effDpmm, previewBinding),
-          ...markerValueFindings(preflightLeaves, {
-            variables: previewBinding.variables,
-            dataset,
-            columnMapping,
-          }),
+          ...valueFindings(preflightLeaves, { ...previewBinding, dataset, columnMapping }, canvasEncoder(scale, effDpmm)),
         ],
         pristineEmptyIds,
       );

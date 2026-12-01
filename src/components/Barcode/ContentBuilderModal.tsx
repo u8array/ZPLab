@@ -83,7 +83,7 @@ function ContentBuilder({ objectId }: { objectId: string }) {
   const tc = t.contentBuilder;
   const L = (k: string): string => (t.contentBuilder as Record<string, string>)[k] ?? k;
   const closeContentBuilder = useLabelStore((s) => s.closeContentBuilder);
-  const { variables, resolveDefaults } = usePreviewBinding();
+  const { designVariables: variables, resolveDefaults } = usePreviewBinding();
   const updateObject = useLabelStore((s) => s.updateObject);
 
   // Parse the object's current content once (lazy) to seed the draft.

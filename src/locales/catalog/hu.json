@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Számot rendel egy változó mezőhöz tárolt és visszahívott formátumokban.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "mezőszám",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "opcionális KDU-felszólító szöveg",
-          "values": "legfeljebb 255 alfanumerikus karakter"
+          "values": "legfeljebb 255 karakter, A és Z között, a és z között, 1 és 9 között, valamint szóköz"
         }
       ]
     }

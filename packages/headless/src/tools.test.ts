@@ -730,8 +730,19 @@ describe("encode preflight", () => {
       }),
     ).warnings.filter((w) => w.kind === "renderFailed");
 
+  it("warns about a check digit mismatch", () => {
+    const r = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [{ type: "ean13", x: 10, y: 10, props: { content: "5901234123450", height: 60 } }] }));
+    expect(r.warnings.filter((w) => w.kind === "checkDigitMismatch")).toHaveLength(1);
+    expect(ean("5901234123450")).toHaveLength(0);
+  });
+
+  it("warns about a check digit mismatch in a variable default", () => {
+    const r = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [{ type: "ean13", x: 10, y: 10, props: { content: "«code»", height: 60 } }], variables: [{ name: "code", defaultValue: "5901234123450" }] }));
+    expect(r.warnings.filter((w) => w.kind === "checkDigitMismatch")).toHaveLength(1);
+  });
+
   it("flags a payload the encoder rejects", () => {
-    expect(ean("123")).toHaveLength(1);
+    expect(ean("40123451234567")).toHaveLength(1);
   });
 
   it("stays quiet on a valid payload", () => {
@@ -744,7 +755,7 @@ describe("agent-facing reporting", () => {
     createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects, ...(variables ? { variables } : {}) });
 
   it("says WHY a payload did not encode", () => {
-    const r = ok(label([{ type: "ean13", x: 10, y: 10, props: { content: "123", height: 60 } }]));
+    const r = ok(label([{ type: "ean13", x: 10, y: 10, props: { content: "40123451234567", height: 60 } }]));
     const failed = r.warnings.find((w) => w.kind === "renderFailed");
     expect(failed?.detail).toBeTruthy();
   });
@@ -847,6 +858,39 @@ describe("agent-facing reporting", () => {
     expect(parseEnvelope(file)).toEqual({ ok: false, errors: ['Invalid variable name: ""'] });
     file.variables = [...Array.from({ length: 99 }, (_, i) => ({ id: `v${i}`, name: `v${i}`, fnNumber: i + 1, defaultValue: "" })), { name: "more" }];
     expect(parseEnvelope(file)).toEqual({ ok: false, errors: ["No free ^FN slot left (1-99)"] });
+  });
+
+  it("keeps a variable's prompt on a complete and on a partial variable", () => {
+    const base = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [] }));
+    const file = JSON.parse(JSON.stringify(base.designFile)) as { variables?: unknown[] };
+    file.variables = [
+      { id: "var-1", name: "LOT", fnNumber: 1, defaultValue: "", prompt: "Lot number" },
+      { name: "QTY", prompt: "Quantity" },
+    ];
+    const parsed = parseEnvelope(file);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.variables.map((v) => v.prompt)).toEqual(["Lot number", "Quantity"]);
+  });
+
+  it("loads a complete variable and drops a prompt the ^FN parameter cannot carry", () => {
+    const base = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [] }));
+    const file = JSON.parse(JSON.stringify(base.designFile)) as { variables?: unknown[] };
+    const lot = { id: "var-1", name: "LOT", fnNumber: 1, defaultValue: "" };
+    file.variables = [{ ...lot, prompt: "Lot, number" }];
+    const parsed = parseEnvelope(file);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.variables).toEqual([lot]);
+  });
+
+  it("refuses a prompt the ^FN parameter cannot carry on a partial variable", () => {
+    const base = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [] }));
+    const file = JSON.parse(JSON.stringify(base.designFile)) as { variables?: unknown[] };
+    file.variables = [{ name: "LOT", prompt: "Lot, number" }];
+    const errors = ['Invalid variable prompt: "Lot, number"'];
+    expect(parseEnvelope(file)).toEqual({ ok: false, errors });
+    expect(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [], variables: [{ name: "LOT", prompt: "Lot, number" }] })).toMatchObject({ ok: false, errors });
   });
 
   it("reports a wrongly typed variable id instead of replacing it", () => {
@@ -973,7 +1017,7 @@ describe("agent-facing reporting", () => {
   });
 
   it("marks the box of a payload that does not encode as an estimate", () => {
-    const r = ok(label([{ type: "ean13", x: 1, y: 1, props: { content: "123", height: 60 } }]));
+    const r = ok(label([{ type: "ean13", x: 1, y: 1, props: { content: "40123451234567", height: 60 } }]));
     expect(r.bounds[0]?.approx).toBe(true);
   });
 
@@ -1375,6 +1419,14 @@ describe("a variable edit against captured bytes", () => {
     const zpl = ok(exportZpl(patched.designFile)).zpl;
     expect(zpl).toContain("^FDNEU");
     expect(zpl).not.toContain("^FDALT");
+  });
+
+  it("exports the declaration with the prompt a patch sets", () => {
+    const df = imported();
+    const name = df.variables?.[0]?.name ?? "";
+    const patched = ok(patchDesign(df, [{ op: "updateVariable", name, prompt: "Lot number" }]));
+    expect(patched.designFile.variables?.[0]).toMatchObject({ name, prompt: "Lot number" });
+    expect(ok(exportZpl(patched.designFile)).zpl).toContain('^FN1"Lot number"^FDALT^FS');
   });
 
   it("carries the label-level command that lives outside the objects", () => {
@@ -1931,6 +1983,12 @@ describe("the patch operations array", () => {
     const op = { op: "remove", id: "x" };
     expect(schema.safeParse({ designFile: {}, operations: Array(1000).fill(op) }).success).toBe(true);
     expect(schema.safeParse({ designFile: {}, operations: Array(1001).fill(op) }).success).toBe(false);
+  });
+
+  it("takes a prompt on both variable ops", () => {
+    const schema = z.object(patchDesignShape);
+    expect(schema.safeParse({ designFile: {}, operations: [{ op: "updateVariable", name: "lot", prompt: "Lot number" }] }).success).toBe(true);
+    expect(schema.safeParse({ designFile: {}, operations: [{ op: "addVariable", variable: { name: "lot", prompt: "Lot number" } }] }).success).toBe(true);
   });
 });
 

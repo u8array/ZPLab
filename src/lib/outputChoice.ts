@@ -43,8 +43,7 @@ export interface OutputFacts {
   canBatchPdf: boolean;
   /** Named on the batch action, so the dialog commits the user to as many pages as the menu does. */
   batchRowCount: number;
-  /** Without a renderer the PDF holds the current page only, which the action names. */
-  pdfCurrentPageOnly: boolean;
+  multiPage: boolean;
 }
 
 /** A config-only overlay stream is a legitimate setup job, so the printer ways stay open where nothing
@@ -79,6 +78,12 @@ export const renderableOutput = (source: OutputSource, f: OutputFacts): boolean 
 export function offeredScopes(f: OutputFacts): PdfScope[] {
   return f.canBatchExport && f.canBatchPdf ? ["design", "batch"] : ["design"];
 }
+
+/** What the dialog is set to produce. */
+export type OutputRoute = { kind: "print"; way: PrintWay } | { kind: "file"; format: FileFormat; scope: PdfScope };
+
+/** Raw ZPL for the printer, where every other route draws the label. */
+export const sendsZpl = (route: OutputRoute): boolean => route.kind === "print" && route.way !== "system";
 
 /** Falls back to the choice that always holds, without touching what is remembered. Mapping a
  *  dataset again brings the batch back on its own. */

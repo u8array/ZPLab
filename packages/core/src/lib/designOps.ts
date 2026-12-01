@@ -23,7 +23,7 @@ import {
   type Page,
 } from "../types/Group";
 import type { LabelConfig, PageLabel } from "../types/LabelConfig";
-import { isValidVariableName, stripMarkerDelimiters, type ColumnMapping, type Variable, type VariableInput } from "../types/Variable";
+import { emitsSameBytes, isRefusedPrompt, isValidVariableName, stripMarkerDelimiters, withPrompt, type ColumnMapping, type Variable, type VariableInput } from "../types/Variable";
 
 export type DesignOp =
   | {
@@ -46,6 +46,8 @@ export type DesignOp =
       newName?: string;
       defaultValue?: string;
       comment?: string;
+      /** The empty text removes the prompt. */
+      prompt?: string;
     }
   | { op: "removeVariable"; name: string };
 
@@ -72,6 +74,8 @@ export type DesignOpsResult =
       edited: ReadonlySet<number>;
       /** Generated add-op ids by op index. */
       assignedIds: ReadonlyMap<number, string>;
+      /** Ids of the variables the ops added. One may be the id a removed variable held. */
+      addedVariableIds: readonly string[];
     }
   | { ok: false; errors: string[]; opIndex: number };
 
@@ -100,6 +104,7 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
     return undefined;
   };
   const assignedIds = new Map<number, string>();
+  const addedVariableIds: string[] = [];
   const fail = (errors: string | string[], opIndex: number): DesignOpsResult => ({ ok: false, errors: [errors].flat(), opIndex });
 
   for (const [opIndex, op] of ops.entries()) {
@@ -109,6 +114,8 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
       // Marker rewrites rebuild page.objects, so every memoised node is stale.
       nodeIndex.clear();
       variables = applied.variables;
+      const added = op.op === "addVariable" ? variables.at(-1) : undefined;
+      if (added) addedVariableIds.push(added.id);
       columnMapping = applied.columnMapping;
       for (const [i, page] of applied.pages.entries()) pages[i] = page;
       if (applied.changesCapture) for (let i = 0; i < pages.length; i++) touched.add(i);
@@ -167,7 +174,7 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
 
   // Only structural edits invalidate the capture: an added object is not in it and a removed one still is.
   const nextPages = pages.map((p, i) => (touched.has(i) ? { ...p, overlay: undefined } : p));
-  return { ok: true, doc: { label, pages: nextPages, variables, columnMapping }, touched, edited, assignedIds };
+  return { ok: true, doc: { label, pages: nextPages, variables, columnMapping }, touched, edited, assignedIds, addedVariableIds };
 }
 
 /** Pages whose capture the ops dropped, and pages whose capture export can no longer replay around an edit. */
@@ -219,21 +226,18 @@ function applyVariableOp(
     if (variables.some((v) => v.name === newName)) return { error: `Duplicate variable name: ${newName}` };
     nextPages = pages.map((page) => ({ ...page, objects: rewriteTemplateMarkers(page.objects, current.name, newName) }));
   }
-  // Only the default reaches emitted bytes, so a rename or comment alone keeps the capture.
-  // Compared after the same strip, so re-asserting an equal default costs nothing.
+  if (isRefusedPrompt(op.prompt)) return { error: `Invalid variable prompt: ${JSON.stringify(op.prompt)}` };
   const nextDefault = op.defaultValue !== undefined ? stripMarkerDelimiters(op.defaultValue) : undefined;
-  const changesCapture = nextDefault !== undefined && nextDefault !== current.defaultValue;
-  const next = variables.map((v) =>
-    v === current
-      ? {
-          ...v,
-          ...(renamed !== undefined ? { name: renamed } : {}),
-          ...(nextDefault !== undefined ? { defaultValue: nextDefault } : {}),
-          ...(op.comment !== undefined ? { comment: op.comment } : {}),
-        }
-      : v,
-  );
-  return { variables: next, pages: nextPages, columnMapping, changesCapture };
+  const edited = {
+    ...current,
+    ...(renamed !== undefined ? { name: renamed } : {}),
+    ...(nextDefault !== undefined ? { defaultValue: nextDefault } : {}),
+    ...(op.comment !== undefined ? { comment: op.comment } : {}),
+  };
+  const replacement = op.prompt !== undefined ? withPrompt(edited, op.prompt) : edited;
+  const next = variables.map((v) => (v === current ? replacement : v));
+  // Re-asserting an equal default emits the same bytes, so the capture stays.
+  return { variables: next, pages: nextPages, columnMapping, changesCapture: !emitsSameBytes(current, replacement) };
 }
 
 /** Groups included: a generated id must not collide with one. */

@@ -50,6 +50,32 @@ describe("variable ops agree between the editor slice and the design op reducer"
     expect(state().pages.every((p) => p.overlay !== undefined)).toBe(true);
   });
 
+  it("a prompt change drops every capture on both paths", () => {
+    const viaReducer = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "Lot number" }], () => null);
+    state().updateVariable("v1", { prompt: "Lot number" });
+    expect(viaReducer.ok && viaReducer.doc.variables).toEqual(state().variables);
+    expect(state().variables[0]?.prompt).toBe("Lot number");
+    expect(viaReducer.ok && viaReducer.doc.pages.every((p) => p.overlay === undefined)).toBe(true);
+    expect(state().pages.every((p) => p.overlay === undefined)).toBe(true);
+  });
+
+  it("a re-asserted prompt costs no capture on both paths", () => {
+    useLabelStore.setState({ variables: state().variables.map((v) => (v.id === "v1" ? { ...v, prompt: "Lot number" } : v)) });
+    const viaReducer = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "Lot number" }], () => null);
+    state().updateVariable("v1", { prompt: "Lot number" });
+    expect(viaReducer.ok && viaReducer.doc.pages.every((p) => p.overlay !== undefined)).toBe(true);
+    expect(state().pages.every((p) => p.overlay !== undefined)).toBe(true);
+  });
+
+  it("clears the prompt on both paths for a blank text", () => {
+    useLabelStore.setState({ variables: state().variables.map((v) => (v.id === "v1" ? { ...v, prompt: "Lot number" } : v)) });
+    const viaReducer = applyDesignOps(doc(), [{ op: "updateVariable", name: "lot", prompt: "  " }], () => null);
+    state().updateVariable("v1", { prompt: "  " });
+    expect(viaReducer.ok).toBe(true);
+    expect(viaReducer.ok && viaReducer.doc.variables[0]).not.toHaveProperty("prompt");
+    expect(state().variables[0]).not.toHaveProperty("prompt");
+  });
+
   it("remove", () => {
     const viaReducer = applyDesignOps(doc(), [{ op: "removeVariable", name: "lot" }], () => null);
     state().removeVariable("v1");

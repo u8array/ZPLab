@@ -7,6 +7,7 @@ import {
   fieldTokenSummary,
   countBindings,
   boundDefaultOrContent,
+  findingsByVariable,
 } from "@zplab/core/lib/variableField";
 import type { Variable } from "@zplab/core/types/Variable";
 import type { LabelObject } from "@zplab/core/types/Group";
@@ -169,5 +170,20 @@ describe("classifyField (content-only, variableId-free)", () => {
 
   it("empty content is literal", () => {
     expect(classifyField("", vars).kind).toBe("literal");
+  });
+});
+
+describe("findingsByVariable", () => {
+  const at = (objectId: string) => ({ objectId, kind: "renderFailed" as const, severity: "error" as const });
+  const leaves = [{ ...obj("«sku»"), id: "a" }, { ...obj("«sku» «lot»"), id: "b" }, { ...obj("plain"), id: "c" }];
+
+  it("reports a finding under every variable its field takes", () => {
+    const found = findingsByVariable([at("a"), at("b")], leaves, vars);
+    expect(found.get("v1")).toEqual([at("a"), at("b")]);
+    expect(found.get("v2")).toEqual([at("b")]);
+  });
+
+  it("reports nothing for a field without a variable", () => {
+    expect(findingsByVariable([at("c"), at("gone")], leaves, vars).size).toBe(0);
   });
 });

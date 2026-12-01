@@ -18,6 +18,7 @@ const seed = (pages: Page[], over: Record<string, unknown> = {}) =>
     variables: [],
     currentPageIndex: 0,
     selectedIds: [],
+    typedValues: {},
     previewMode: { status: "idle" },
     sourceEdit: { status: "off" },
     ...over,
@@ -33,6 +34,16 @@ describe("useZplOutputView gating", () => {
     expect(result.current.zpl).toContain("^FDAlpha^FS");
     expect(result.current.highlightedLines.size).toBe(0);
     expect(result.current.notices).toEqual([]);
+  });
+
+  it("shows the default in the output pane while a value is typed at print", () => {
+    seed([{ objects: [text("a", "«LOT»")] }], {
+      variables: [{ id: "v1", name: "LOT", fnNumber: 1, defaultValue: "L42", prompt: "Lot number" }],
+      typedValues: { v1: { value: "X9", over: "L42" } },
+    });
+    const { result } = renderHook(() => useZplOutputView(true));
+    expect(result.current.zpl).toContain("L42");
+    expect(result.current.zpl).not.toContain("X9");
   });
 
   it("surfaces impact notices in the visible export view", async () => {

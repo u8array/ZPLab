@@ -2509,6 +2509,25 @@ describe('variables', () => {
     expect(useLabelStore.temporal.getState().pastStates.length).toBe(1);
   });
 
+  it('addVariable keeps a prompt and refuses one the ^FN parameter cannot carry', () => {
+    const id = defined(state().addVariable({ name: 'lot', prompt: 'Lot number' }));
+    expect(state().variables.find((v) => v.id === id)?.prompt).toBe('Lot number');
+    expect(state().addVariable({ name: 'qty', prompt: 'Lot, number' })).toBeNull();
+    expect(state().variables).toHaveLength(1);
+    const none = defined(state().addVariable({ name: 'qty', prompt: '' }));
+    expect(state().variables.find((v) => v.id === none)).not.toHaveProperty('prompt');
+  });
+
+  it('updateVariable sets a prompt and clears it on the empty text', () => {
+    const id = defined(state().addVariable({ name: 'lot' }));
+    state().updateVariable(id, { prompt: 'Lot number' });
+    expect(state().variables[0]?.prompt).toBe('Lot number');
+    state().updateVariable(id, { prompt: 'Lot, number' });
+    expect(state().variables[0]?.prompt).toBe('Lot number');
+    state().updateVariable(id, { prompt: '' });
+    expect(state().variables[0]).not.toHaveProperty('prompt');
+  });
+
   it('updateVariable is a no-op for an unknown variable id', () => {
     const before = state().variables.length;
     state().updateVariable('ghost', { defaultValue: 'NEW' });

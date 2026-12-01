@@ -570,6 +570,29 @@ describe("markerValueFindings (typed-content marker values)", () => {
     }
   });
 
+  it("keeps a field's finding when another variable changes", () => {
+    const leaf = qr("a", "WIFI:T:WPA;S:«ssid»;;");
+    const other = { id: "o", name: "other", fnNumber: 2, defaultValue: "x" };
+    const [first] = markerValueFindings([leaf], { ...deps, variables: [...vars, other] });
+    const [second] = markerValueFindings([leaf], { ...deps, variables: [{ ...vars[0]! }, { ...other, defaultValue: "y" }] });
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+  });
+
+  it("recomputes a field when a variable named in its decoded payload changes", () => {
+    const leaf = qr("a", "mailto:x@y?subject=«a+b»");
+    const named = { id: "p", name: "a+b", fnNumber: 1, defaultValue: "ok" };
+    const read = (defaultValue: string) => ({ ...deps, variables: [named, { id: "r", name: "a b", fnNumber: 2, defaultValue }] });
+    expect(markerValueFindings([leaf], read("%"))).toHaveLength(1);
+    expect(markerValueFindings([leaf], read("ok"))).toEqual([]);
+  });
+
+  it("recomputes a field when its own variable's default changes", () => {
+    const leaf = qr("a", "WIFI:T:WPA;S:«ssid»;;");
+    expect(markerValueFindings([leaf], deps)).toHaveLength(1);
+    expect(markerValueFindings([leaf], withDefault("AB"))).toEqual([]);
+  });
+
   it("flags a WiFi payload whose marker default carries a structural char", () => {
     const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], deps);
     expect(out).toEqual([

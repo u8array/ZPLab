@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Depolanan ve geri çağrılan biçimlerde değişken bir alana bir numara atar.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "alan numarası",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "isteğe bağlı KDU istem metni",
-          "values": "255 alfanümerik karaktere kadar"
+          "values": "255 karaktere kadar, A ile Z arası, a ile z arası, 1 ile 9 arası ve boşluk"
         }
       ]
     }

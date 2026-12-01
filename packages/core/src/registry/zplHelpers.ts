@@ -248,6 +248,11 @@ export function fdField(payload: string, arm = ''): string {
   return `^FH${FH_DELIM}${arm}^FD${escaped}^FS`;
 }
 
+/** The ^FN of a declaration, with the prompt where the variable has one. */
+export function fnDeclaration(variable: Variable): string {
+  return variable.prompt ? `^FN${variable.fnNumber}"${variable.prompt}"` : `^FN${variable.fnNumber}`;
+}
+
 /** The chip pass runs first so the wire form escapes the byte, not the marker text. */
 export function withChipPass(wire?: (payload: string) => string): (payload: string) => string {
   return wire ? (s) => wire(resolveControlMarkers(s)) : resolveControlMarkers;
@@ -277,9 +282,9 @@ export function fdFieldFor(
     const cls = classifyField(content, ctx.variables);
     if (cls.kind === "single") {
       const v = cls.variable;
-      if (ctx.bareFnSlots?.has(v.fnNumber)) return `^FN${v.fnNumber}^FS`;
+      if (ctx.bareFnSlots?.has(v.fnNumber)) return `${fnDeclaration(v)}^FS`;
       const whole = resolveCtrl ? withChipPass(transform) : transform;
-      return `^FN${v.fnNumber}${fdField(whole(encodeDefault(v.defaultValue)))}`;
+      return `${fnDeclaration(v)}${fdField(whole(encodeDefault(v.defaultValue)))}`;
     }
   }
   // Template path: arm ^FE/^FC on this field (absent ctx delim = templates not

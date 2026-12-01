@@ -417,7 +417,7 @@
     "hash": "82f5e3c1",
     "summary": "Tildeler et nummer til et variabelt felt i gemte og genindlæste formater.",
     "reference": {
-      "hash": "2c9942a6",
+      "hash": "c1643104",
       "params": [
         {
           "meaning": "feltnummer",
@@ -426,7 +426,7 @@
         },
         {
           "meaning": "valgfri prompttekst til KDU",
-          "values": "op til 255 alfanumeriske tegn"
+          "values": "op til 255 tegn, A til Z, a til z, 1 til 9 og mellemrum"
         }
       ]
     }

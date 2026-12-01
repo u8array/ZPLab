@@ -7,6 +7,8 @@ import {
   isMappingCompatibleWith,
   dbExcelParseOptions,
   isValidVariableName,
+  isValidVariablePrompt,
+  PROMPT_MAX_LENGTH,
   type ColumnMapping,
   type Variable,
 } from '@zplab/core/types/Variable';
@@ -165,5 +167,20 @@ describe('dbExcelParseOptions', () => {
 
   it('passes undefined through', () => {
     expect(dbExcelParseOptions(undefined)).toBeUndefined();
+  });
+});
+
+describe('isValidVariablePrompt', () => {
+  it('accepts letters, the digits 1 to 9 and spaces, up to the ^FN limit', () => {
+    for (const prompt of ['Lot number', 'Weight 19 kg', 'a'.repeat(PROMPT_MAX_LENGTH)]) {
+      expect(isValidVariablePrompt(prompt), prompt).toBe(true);
+    }
+  });
+
+  it('refuses what the ^FN parameter cannot carry', () => {
+    const lineBreak = `a${String.fromCharCode(10)}b`;
+    for (const prompt of ['', '   ', 'Weight 0 kg', 'Lot, number', 'Größe', 'say "x"', 'a^b', 'a~b', lineBreak, 'a'.repeat(PROMPT_MAX_LENGTH + 1)]) {
+      expect(isValidVariablePrompt(prompt), prompt).toBe(false);
+    }
   });
 });

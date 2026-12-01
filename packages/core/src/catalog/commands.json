@@ -805,7 +805,7 @@
           {
             "name": "a",
             "meaning": "optional KDU prompt text",
-            "values": "up to 255 alphanumeric characters"
+            "values": "up to 255 characters, A to Z, a to z, 1 to 9 and space"
           }
         ],
         "example": "^FO50,50^A0N,30,30^FN1^FDHello^FS"

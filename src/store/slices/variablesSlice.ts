@@ -1,10 +1,13 @@
 import type { StateCreator } from 'zustand';
 import {
+  emitsSameBytes,
   nextFreeFnNumber,
   validateVariablesUnique,
   isValidVariableName,
+  isRefusedPrompt,
   stripMarkerDelimiters,
   isUsableSlot,
+  withPrompt,
   type Variable,
   type VariableInput,
 } from '@zplab/core/types/Variable';
@@ -21,13 +24,9 @@ export interface VariablesSlice {
    *  Order is user-controlled and surfaces in the Variables panel. */
   variables: Variable[];
 
-  /** Create a new variable. Returns the id, or null when all 99 slots
-   *  are taken or the supplied fnNumber is out of range / already used. */
+  /** Create a new variable. Returns the id, or null where the name, slot or prompt is refused or no slot is free. */
   addVariable: (input: VariableInput) => string | null;
-  /** Patch fields on an existing variable. Validates name + fnNumber
-   *  uniqueness; rejects silently (no-op) on conflict. A name change ripples
-   *  through every `«oldName»` content marker; an fnNumber/default change drops
-   *  page overlays so headers regenerate. */
+  /** Patch fields on an existing variable. Rejects silently on a name or slot conflict or an invalid prompt. A name change ripples through every `«oldName»` marker, and an fnNumber, default or prompt change drops the page overlays. */
   updateVariable: (id: string, changes: Partial<Omit<Variable, 'id'>>) => void;
   /** Delete a variable and unbind every field that referenced it
    *  across every page. */
@@ -47,6 +46,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
     const trimmedName = input.name.trim();
     if (!isValidVariableName(trimmedName)) return null;
     if (state.variables.some((v) => v.name === trimmedName)) return null;
+    if (isRefusedPrompt(input.prompt)) return null;
 
     let fnNumber: number;
     if (input.fnNumber !== undefined) {
@@ -59,7 +59,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
       fnNumber = next;
     }
 
-    const variable: Variable = {
+    const variable = withPrompt({
       id: newId(),
       name: trimmedName,
       fnNumber,
@@ -68,7 +68,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
       // emits verbatim (silent preview/export drift).
       defaultValue: stripMarkerDelimiters(input.defaultValue ?? ''),
       ...(input.comment !== undefined ? { comment: input.comment } : {}),
-    };
+    }, input.prompt ?? '');
     set((s) => ({ variables: [...s.variables, variable] }));
     return variable.id;
   },
@@ -90,6 +90,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
         if (!isUsableSlot(changes.fnNumber)) return {};
         if (state.variables.some((v) => v.id !== id && v.fnNumber === changes.fnNumber)) return {};
       }
+      if (isRefusedPrompt(changes.prompt)) return {};
       // A default is a literal fallback: strip marker delimiters so it can't
       // carry a nested «marker» (preview would resolve it, single-bind export
       // emits it verbatim).
@@ -97,8 +98,10 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
         patched = { ...patched, defaultValue: stripMarkerDelimiters(changes.defaultValue) };
       }
 
+      const edited = { ...existing, ...patched };
+      const replacement = changes.prompt !== undefined ? withPrompt(edited, changes.prompt) : edited;
       const next: Partial<LabelState> = {
-        variables: state.variables.map((v) => (v.id === id ? { ...v, ...patched } : v)),
+        variables: state.variables.map((v) => (v.id === id ? replacement : v)),
       };
       let pages = state.pages;
       // Rename ripple: every `«oldName»` marker in any object's content
@@ -111,14 +114,8 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
           objects: rewriteTemplateMarkers(page.objects, oldName, newName),
         }));
       }
-      // fnNumber / defaultValue feed both inline ^FN{n}^FD{default} (single-bind)
-      // and the header ^FN declarations of marker-based template fields, the
-      // latter living in raw overlay segments. Drop overlays so those pages
-      // regenerate the headers instead of replaying stale ones.
-      const fnChanged = patched.fnNumber !== undefined && patched.fnNumber !== existing.fnNumber;
-      const defChanged =
-        patched.defaultValue !== undefined && patched.defaultValue !== existing.defaultValue;
-      if (fnChanged || defChanged) pages = dropPageOverlays(pages);
+      // The declaration lives in raw overlay segments, so drop the overlays and let those pages regenerate it.
+      if (!emitsSameBytes(existing, replacement)) pages = dropPageOverlays(pages);
       if (pages !== state.pages) next.pages = pages;
       return next;
     }),

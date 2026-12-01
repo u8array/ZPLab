@@ -11,7 +11,7 @@ const FLAGS: MenuFlags = {
   batchRowCount: 0,
   connectDataWizard: false,
   canBatchPdf: true,
-  pdfCurrentPageOnly: false,
+  multiPage: false,
   canUndo: true,
   canRedo: false,
   includeQuit: false,

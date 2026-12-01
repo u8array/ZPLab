@@ -19,6 +19,7 @@ import type { PrintDeviceLists } from "../../hooks/usePrintWays";
 import { PrinterAddressFields } from "../PrinterSettings/PrinterAddressFields";
 import { DocumentQueryAction } from "./DocumentQueryAction";
 import { PrinterCheck } from "./PrinterCheck";
+import { submitsPrintForm } from "./printFormSubmit";
 import type { PrinterQueryFailure } from "../../lib/printerQuery";
 
 interface Status { type: "idle" | "sending" | "success" | "error"; message?: string }
@@ -40,7 +41,7 @@ interface TransportView {
   onSelect: (value: string) => void;
   options: { value: string; label: string }[];
   selectDisabled: boolean;
-  onSend: () => void;
+  onSend: (job: string) => Promise<void>;
   sendLabel: string;
   sendDisabled: boolean;
   status: Status;
@@ -69,7 +70,16 @@ function TransportBody({ view, fieldLabel, hints, action }: { view: TransportVie
   );
 }
 
-export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts }) {
+interface Props {
+  zpl: () => string;
+  way: PrintTransport;
+  devices: PrintDeviceLists;
+  query: DocumentQueryFacts;
+  /** Called when a send or a query starts. */
+  onStarted: () => void;
+}
+
+export function ZebraWayPanel({ zpl, way, devices, query, onStarted }: Props) {
   const t = useT();
   const printTarget = useLabelStore((s) => s.printTarget);
   const host = printTarget.host;
@@ -94,10 +104,10 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
   const bpViewStatus = withListError(bpStatus, bp.error && t.zebraPrint.agentNotFound);
   const serverViewStatus = withListError(serverStatus, server.error && failureText(t.printerSettings.printerStatus, server.error));
 
-  async function handleNetworkSend() {
+  async function handleNetworkSend(job: string) {
     const target = useLabelStore.getState().printTarget;
     setNetStatus({ type: "sending" });
-    const result = await sendViaNetwork(target.host, target.port, zpl());
+    const result = await sendViaNetwork(target.host, target.port, job);
     switch (result.kind) {
       case "sent":
         setNetStatus({ type: "success", message: t.zebraPrint.success });
@@ -131,12 +141,12 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
     }
   }
 
-  async function handleBrowserPrintSend() {
+  async function handleBrowserPrintSend(job: string) {
     const device = bp.devices.find((d) => d.uid === bp.selectedId);
     if (!device) return;
     setBpStatus({ type: "sending" });
     try {
-      await sendViaBrowserPrint(device, zpl());
+      await sendViaBrowserPrint(device, job);
       setBpStatus({ type: "success", message: t.zebraPrint.success });
     } catch (e) {
       setBpStatus({
@@ -146,10 +156,10 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
     }
   }
 
-  async function handleLocalSend() {
+  async function handleLocalSend(job: string) {
     if (!local.selectedId) return;
     setLocalStatus({ type: "sending" });
-    const result = await sendZplLocal(local.selectedId, zpl());
+    const result = await sendZplLocal(local.selectedId, job);
     if (result.kind === "sent") {
       setLocalStatus({ type: "success", message: t.zebraPrint.success });
     } else {
@@ -157,10 +167,10 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
     }
   }
 
-  async function handleUsbSend() {
+  async function handleUsbSend(job: string) {
     if (!usb.selectedId) return;
     setUsbStatus({ type: "sending" });
-    const result = await sendZplUsb(usb.selectedId, zpl());
+    const result = await sendZplUsb(usb.selectedId, job);
     switch (result.kind) {
       case "sent":
         setUsbNeedsSetup(false);
@@ -185,10 +195,10 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
     }
   }
 
-  async function handleServerSend() {
+  async function handleServerSend(job: string) {
     if (!server.selectedId) return;
     setServerStatus({ type: "sending" });
-    const result = await sendZplServer(server.selectedId, zpl());
+    const result = await sendZplServer(server.selectedId, job);
     setServerStatus(result.kind === "sent" ? { type: "success", message: t.zebraPrint.success } : { type: "error", message: failureText(t.printerSettings.printerStatus, result) });
   }
 
@@ -303,8 +313,13 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
   const activeView = views.find((v) => v.key === way);
   const offer = queryOffer(t.zebraPrint, query, way, printReach);
   const netSendDisabled = !host || netStatus.type === "sending" || locked;
+  // The job is read at the click, so the next label can be typed while this one is sent.
+  const starting = (send: (job: string) => Promise<void>) => () => {
+    void send(zpl());
+    onStarted();
+  };
   const action = (send: ReactNode, sendDisabled: boolean): ReactNode =>
-    offer.queries ? <DocumentQueryAction zpl={zpl} label={queryButtonText(t.zebraPrint, query)} transport={way} disabled={sendDisabled} onFailure={onReadFailure} /> : send;
+    offer.queries ? <DocumentQueryAction zpl={zpl} label={queryButtonText(t.zebraPrint, query)} transport={way} disabled={sendDisabled} onFailure={onReadFailure} onStarted={onStarted} /> : send;
 
   if (way === "network") {
     return (
@@ -321,7 +336,7 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
         <div className="flex items-start justify-between gap-2">
           {addressCheck(netStatus.type === "sending") ?? <span />}
           {action(
-            <button onClick={handleNetworkSend} disabled={netSendDisabled} className={primaryButtonCls}>
+            <button {...submitsPrintForm} onClick={starting(handleNetworkSend)} disabled={netSendDisabled} className={primaryButtonCls}>
               {netStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send}
             </button>,
             netSendDisabled,
@@ -339,7 +354,7 @@ export function ZebraWayPanel({ zpl, way, devices, query }: { zpl: () => string;
       fieldLabel={t.zebraPrint.printer}
       hints={offer.hints}
       action={action(
-        <button onClick={activeView.onSend} disabled={activeView.sendDisabled} className={primaryButtonCls}>
+        <button {...submitsPrintForm} onClick={starting(activeView.onSend)} disabled={activeView.sendDisabled} className={primaryButtonCls}>
           {activeView.sendLabel}
         </button>,
         activeView.sendDisabled,

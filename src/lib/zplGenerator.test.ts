@@ -1851,6 +1851,42 @@ describe('generateZPL — variable bindings', () => {
     expect(out).toContain('^FN5^FDABC^FS');
     expect(out.match(/\^FN5/g)?.length).toBe(1); // inline only, no header dup
   });
+
+  describe('the ^FN prompt', () => {
+    const asked = { ...variable, prompt: 'Sku code 2' };
+    const embedding = { ...textObj, id: 'obj-2', props: { ...props(textObj), content: 'PRE«sku»POST' } } as unknown as LabelObject;
+
+    it('declares the prompt at the slot of a single-bind field', () => {
+      expect(generateZPL(BASE_LABEL, [textObj], [asked])).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+    });
+
+    it('declares the prompt at the slot an embed reads', () => {
+      const zpl = generateZPL(BASE_LABEL, [embedding], [asked]);
+      expect(zpl).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+      expect(zpl).toContain('^FDPRE#7#POST');
+    });
+
+    it.each([['single-bind', textObj], ['embed', embedding]])('comes back from the export of a %s field', (_shape, object) => {
+      const out = generateZPL(BASE_LABEL, [object], [asked]);
+      const { objects, variables } = parseSingle(out);
+      expect(variables).toMatchObject([{ fnNumber: 7, defaultValue: 'ABC-123', prompt: 'Sku code 2' }]);
+      expect(generateZPL(BASE_LABEL, objects, variables)).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+    });
+  });
+});
+
+describe('a rotated QR code whose content does not encode', () => {
+  const label: LabelConfig = { widthMm: 100, heightMm: 60, dpmm: 8 };
+  // 8000 characters do not encode, so no graphic exists and the field emits as ^BQ.
+  const code = { id: 'v1', name: 'CODE', fnNumber: 1, defaultValue: 'A'.repeat(8000) };
+  const qr = { id: 'q', type: 'qrcode', x: 10, y: 80, rotation: 90, props: { content: '«CODE»', magnification: 4, errorCorrection: 'M', model: 2, rotation: 'R' } } as unknown as LabelObject;
+  const held = [{ objects: [qr], storedFormatPath: 'E:JOB.ZPL', storedFormatDelivery: 'setup' as const }];
+
+  it('recalls the slot with the QR prefix from the stored format', () => {
+    const job = generateMultiPageZPL(label, held, [{ ...code, defaultValue: 'OK' }], [code]);
+    expect(job).toContain('^FN1');
+    expect(job).toContain('MA,OK');
+  });
 });
 
 describe('generateBatchZpl', () => {
@@ -1900,6 +1936,26 @@ describe('generateBatchZpl', () => {
     expect(template).toContain('^FN1^FS');
     expect(template).not.toContain('^FN1^FD');
     expect(result).toContain('^FN1^FDA1^FS');
+  });
+
+  it('stores the prompt in the format and omits it from the recall', () => {
+    const variables = [
+      { id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'DEF', prompt: 'Sku 23' },
+      { id: 'v2', name: 'lot', fnNumber: 2, defaultValue: 'L0', prompt: 'Lot' },
+    ];
+    const embed = {
+      id: 'e', type: 'text', x: 10, y: 30, rotation: 0,
+      props: { content: 'LOT:«lot»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+    } as unknown as LabelObject;
+    const result = generateBatchZpl(baseLabel, [textObj('sku'), embed], variables,
+      { headers: ['sku', 'lot'], rows: [['A1', 'L9']] }, { bindings: { v1: 'sku', v2: 'lot' } });
+    const template = batchTemplateOf(result);
+    expect(template).toContain('^FN1"Sku 23"^FS');
+    expect(template).toContain('^FN2"Lot"^FS');
+    const recall = result.slice(template.length);
+    expect(recall).toContain('^FN1^FDA1^FS');
+    expect(recall).toContain('^FN2^FDL9^FS');
+    expect(recall).not.toContain('"');
   });
 
   it('keeps the ^FD default for unmapped variables in both binding shapes', () => {

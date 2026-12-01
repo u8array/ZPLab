@@ -1,16 +1,8 @@
 import type { LeafObject } from "@zplab/core/registry";
-import {
-  barcodeEncodeFindingsCore,
-  resolveForEncode,
-  type EncodeEnv,
-  type EncodeVerdict,
-} from "@zplab/core/lib/barcodeEncodePreflight";
-import type { PreflightFinding } from "@zplab/core/lib/preflight";
+import type { EncodeVerdict } from "@zplab/core/lib/barcodeEncodePreflight";
 import { getObjectStringContent } from "@zplab/core/lib/variableBinding";
+import { printEncodeIssue } from "../../lib/printEncode";
 import { renderBarcodeCanvas } from "./bwipHelpers";
-
-export type { EncodeEnv, EncodeVerdict };
-export { resolveForEncode };
 
 // Cache encode verdicts per object identity (the store is identity-
 // preserving). The RESOLVED content string is the binding-sensitive key: a
@@ -32,24 +24,11 @@ function cachedEncode(
   if (hit && hit.scale === scale && hit.dpmm === dpmm && hit.content === content) {
     return hit;
   }
-  const r = renderBarcodeCanvas(resolved, scale, dpmm);
-  const verdict = { error: r.error, approximated: r.approximated === true };
+  // The print check owns the verdict, so badge, print form and report agree. The draw reports only what it approximated.
+  const verdict = { error: printEncodeIssue(resolved, dpmm), approximated: renderBarcodeCanvas(resolved, scale, dpmm).approximated === true };
   encodeCache.set(leaf, { scale, dpmm, content, ...verdict });
   return verdict;
 }
 
-/** The shared decision tree bound to the canvas encoder. Lives at the canvas
- *  layer because the encoder does; `encodeError` stays injectable so the
- *  mapping is testable without it. */
-export function barcodeEncodeFindings(
-  leaves: readonly LeafObject[],
-  scale: number,
-  dpmm: number,
-  env: EncodeEnv,
-  encodeError?: (leaf: LeafObject, resolved: LeafObject) => string | null | EncodeVerdict,
-): PreflightFinding[] {
-  return barcodeEncodeFindingsCore(leaves, env, (leaf, resolved) => {
-    const raw = encodeError ? encodeError(leaf, resolved) : cachedEncode(leaf, resolved, scale, dpmm);
-    return raw === null || typeof raw === "string" ? { error: raw, approximated: false } : raw;
-  });
-}
+export const canvasEncoder = (scale: number, dpmm: number) => (leaf: LeafObject, resolved: LeafObject): EncodeVerdict =>
+  cachedEncode(leaf, resolved, scale, dpmm);

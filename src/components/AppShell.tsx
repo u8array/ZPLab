@@ -209,7 +209,7 @@ export function AppShell() {
     batchRowCount,
     connectDataWizard: isDesktopShell,
     canBatchPdf: renderer !== "none",
-    pdfCurrentPageOnly: renderer === "none" && pageCount > 1,
+    multiPage: pageCount > 1,
     canUndo,
     canRedo,
     // On macOS quit lives in the app submenu (Cmd+Q), not the File section.

@@ -9,6 +9,8 @@ import {
   FN_NUMBER_MAX,
   FN_NUMBER_MIN,
   isValidVariableName,
+  isRefusedPrompt,
+  withPrompt,
   nextFreeFnNumber,
   stripMarkerDelimiters,
   type Variable,
@@ -233,6 +235,9 @@ export function completeVariables(
     if (input.fnNumber !== undefined && (input.fnNumber < FN_NUMBER_MIN || input.fnNumber > FN_NUMBER_MAX)) {
       return { error: `^FN slot must be ${FN_NUMBER_MIN}-${FN_NUMBER_MAX} (got ${input.fnNumber})` };
     }
+    if (isRefusedPrompt(input.prompt)) {
+      return { error: `Invalid variable prompt: ${JSON.stringify(input.prompt)}` };
+    }
     let fnNumber = input.fnNumber;
     if (fnNumber === undefined) {
       const free = nextFreeFnNumber(taken);
@@ -247,14 +252,15 @@ export function completeVariables(
       id = `var-${idIndex}`;
       usedIds.add(id);
     }
-    out.push({
+    const variable = {
       id,
       name,
       fnNumber,
       // A default carrying its own «…» would resolve in preview and emit verbatim, see stripMarkerDelimiters.
       defaultValue: stripMarkerDelimiters(input.defaultValue ?? ""),
       ...(input.comment !== undefined ? { comment: input.comment } : {}),
-    });
+    };
+    out.push(withPrompt(variable, input.prompt ?? ""));
   }
   return { value: out };
 }

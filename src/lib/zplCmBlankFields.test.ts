@@ -44,7 +44,7 @@ describe("blankFieldsExt", () => {
   });
 
   it("skips a slot the printer fills through ^FN, armed, or bound after the data", () => {
-    expect(hints(open("^XA\n^FO10,10^FN1^FD^FS\n^FO10,80^FN2^FH_^FD^FS\n^FO10,90^FD^FN3^FS\n^XZ", "placeholder"))).toEqual([]);
+    expect(hints(open("^XA\n^FO10,10^FN1^FD^FS\n^FO10,80^FN2^FH_^FD^FS\n^FO10,90^FD^FN3^FS\n^FO10,95^FN4\"Lot\"^FD^FS\n^XZ", "placeholder"))).toEqual([]);
   });
 
   it("treats a line break as the nothing the printer prints, and labels ^FV like ^FD", () => {

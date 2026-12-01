@@ -55,6 +55,12 @@ describe("zpl language tree", () => {
     ]);
   });
 
+  it("reads the quoted prompt of ^FN as parameters and goes on with the next command", () => {
+    const tokens = leaves('^FN1"Lot 2"^FDx^FS');
+    expect(tokens.slice(0, 2)).toEqual(["CmdName:^FN", "Number:1"]);
+    expect(tokens.slice(-3)).toEqual(["CmdName:^FD", "FieldData:x", "CmdName:^FS"]);
+  });
+
   it("keeps a tilde escape inside field data but breaks at a real immediate command", () => {
     expect(leaves("^FD~d029abc~JA")).toEqual(["CmdName:^FD", "FieldData:~d029abc", "TildeCmdName:~JA"]);
   });

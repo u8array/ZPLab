@@ -6,6 +6,7 @@ import {
   type ColumnMapping,
   type Variable,
 } from '@zplab/core/types/Variable';
+import { typedEntry, type TypedValues } from '@zplab/core/lib/printValues';
 import { selectEditorFrozen, selectSourceEditing } from '../labelStore.selectors';
 import { rewriteTemplateMarkersMap } from '../labelStore.internals';
 import type { LabelState } from '../labelStore';
@@ -52,6 +53,8 @@ export interface DataSlice {
    *  input itself stays module-side in datasetActions (not serializable).
    *  `token` = the data-context epoch it was raised in, for staleness gating. */
   pendingDatasetReplace: { oldName: string; newName: string; token: number } | null;
+  /** Values typed at print. Session-only, and no part of the design. */
+  typedValues: TypedValues;
 
   /** Replace the entire dataset and reset the active row to 0. */
   loadDataset: (result: DatasetInput) => void;
@@ -83,6 +86,8 @@ export interface DataSlice {
   /** Put the data context back to a captured state (wizard abort): dataset,
    *  design link and mapping together, bumping the epoch like any load. */
   restoreDataSnapshot: (snap: DataSnapshot) => void;
+  /** Types a value over the default of a variable. A typed value equal to the default clears the entry. */
+  setTypedValue: (variableId: string, value: string) => void;
 }
 
 export interface DataSnapshot {
@@ -99,6 +104,7 @@ export const createDataSlice: StateCreator<LabelState, [], [], DataSlice> = (set
   connectWizardOpen: false,
   datasetFetchToken: 0,
   pendingDatasetReplace: null,
+  typedValues: {},
 
   // Replacing the dataset invalidates any active preview snapshot.
   loadDataset: (result) => {
@@ -223,5 +229,17 @@ export const createDataSlice: StateCreator<LabelState, [], [], DataSlice> = (set
       columnMapping: snap.columnMapping,
       datasetFetchToken: s.datasetFetchToken + 1,
     }));
+  },
+
+  setTypedValue: (variableId, value) => {
+    const { variables, typedValues } = get();
+    const variable = variables.find((v) => v.id === variableId);
+    if (!variable) return;
+    const current = typedValues[variableId];
+    const next = typedEntry(variable, value);
+    if (current?.value === next?.value && current?.over === next?.over) return;
+    get().exitPreviewMode();
+    const { [variableId]: _current, ...others } = typedValues;
+    set({ typedValues: next ? { ...others, [variableId]: next } : others });
   },
 });
