@@ -202,17 +202,25 @@ describe("emptyContent producer", () => {
     ]);
   });
 
-  it("flags a blank barcode field", () => {
-    const bc = {
+  const code128 = (content: string): LeafObject =>
+    ({
       id: "bc",
       type: "code128",
       x: 10,
       y: 10,
       rotation: 0,
-      props: { content: "", height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
-    } as LabelObject as LeafObject;
-    expect(computePreflight([bc], ctx, "mm")).toEqual([
+      props: { content, height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
+    }) as LabelObject as LeafObject;
+
+  it.each(["", " "])("flags a barcode field holding %j", (content) => {
+    expect(computePreflight([code128(content)], ctx, "mm")).toEqual([
       { objectId: "bc", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
+  it("reports the NBSP in a whitespace-only barcode", () => {
+    expect(computePreflight([code128(" ")], ctx, "mm")).toEqual([
+      { objectId: "bc", kind: "suspiciousChars", severity: "warning", detail: "NBSP x1" },
     ]);
   });
 

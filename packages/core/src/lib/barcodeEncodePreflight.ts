@@ -2,6 +2,7 @@
 
 import { ctrlParityFor, getEntry, gs1StaticUnparsed, type LeafObject } from "../registry";
 import { maxicodeScmOwnedByPreflight, type MaxicodeProps } from "../registry/maxicode";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { isBarcode } from "./objectBounds";
 import { PREFLIGHT_SEVERITY, type PreflightFinding } from "./preflight";
 import type { Variable } from "../types/Variable";
@@ -55,11 +56,11 @@ export function barcodeEncodeFindingsCore(
     if (!isBarcode(leaf)) continue;
     const resolved = resolveForEncode(leaf, env);
     const printed = getObjectStringContent(resolved) ?? "";
-    if (printed.trim() === "") {
+    if (isBlankBarcodeContent(printed)) {
       // A literal-blank field is already owned by computePreflight's
       // emptyContent (raw content ""); a BARCODE whose marker resolves empty
       // is raw-nonempty there, yet renders as sample bars, so surface it here.
-      if ((getObjectStringContent(leaf) ?? "").trim() !== "") {
+      if (!isBlankBarcodeContent(getObjectStringContent(leaf))) {
         findings.push({ objectId: leaf.id, kind: "emptyContent", severity: PREFLIGHT_SEVERITY.emptyContent });
       }
       continue;

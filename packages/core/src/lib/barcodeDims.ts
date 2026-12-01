@@ -53,6 +53,7 @@ import {
 import { code11CheckDigits } from "./barcodeCheckDigits";
 import { barcodeTextZoneDots, barcodeZoneAbove } from "./barcodeHri";
 import { code49Module, code49RowMultiplier } from "../registry/code49";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { placeholderContentFor, samplePropsFor } from "../registry/placeholderContent";
 
 /** bwip rowheight in modules. Not shared with code49: there the module is
@@ -1072,7 +1073,7 @@ function measureDisplayWith(
   obj: LeafObject,
   dpmm: number,
 ): BarcodeDisplaySize | null {
-  const blank = (getObjectStringContent(obj) ?? "").trim() === "";
+  const blank = isBlankBarcodeContent(getObjectStringContent(obj));
   let target = obj;
   let dims = blank ? null : barcodeDimsPx(bwip, obj, dpmm, dpmm);
   if (!dims) {
@@ -1094,7 +1095,7 @@ export function barcodeEncodeIssueWith(
   obj: LeafObject,
   dpmm: number,
 ): string | null {
-  if ((getObjectStringContent(obj) ?? "").trim() === "") return null;
+  if (isBlankBarcodeContent(getObjectStringContent(obj))) return null;
   try {
     if (barcodeDimsPx(bwip, obj, dpmm, dpmm) !== null) return null;
   } catch {

@@ -3,6 +3,7 @@ import type { ObjectTypeCore } from "../types/ObjectType";
 import type { PreflightProducerResult } from "../types/preflight";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { clamp } from "./transformHelpers";
+import { isBlankBarcodeContent } from "./contentSpec";
 import { hasTemplateMarkers } from "../lib/fnTemplate";
 
 // ISO/IEC 16023 fixed physical symbol; no magnification.
@@ -81,7 +82,7 @@ export const maxicode: ObjectTypeCore<MaxicodeProps> = {
   // (canvas/panel). Only a literal mode 2/3 payload missing its carrier
   // message flags here; the canvas suppresses its red box for this case.
   preflight: (obj): PreflightProducerResult[] =>
-    obj.props.content.trim() !== "" &&
+    !isBlankBarcodeContent(obj.props.content) &&
     !hasTemplateMarkers(obj.props.content) &&
     maxicodeMissingScm(obj.props)
       ? [{ kind: "maxicodeModeMissingScm" }]

@@ -5,6 +5,7 @@ import { isGroup, withoutStoredFormat, type LabelObject } from "@zplab/core/type
 import type { Variable } from "@zplab/core/types/Variable";
 import { applyBindingToTree, clockCtxFromLabel, getObjectStringContent, type ActiveRow } from "@zplab/core/lib/variableBinding";
 import { ctrlParityFor } from "@zplab/core/registry";
+import { isBlankBarcodeContent } from "@zplab/core/registry/contentSpec";
 import { placeholderContentFor, samplePropsFor } from "@zplab/core/registry/placeholderContent";
 
 /** Blank fields rendered with their symbology sample, so the preview overlay
@@ -14,7 +15,7 @@ function withBlankSamples(objects: LabelObject[]): LabelObject[] {
   return objects.map((o): LabelObject => {
     if (isGroup(o)) return { ...o, children: withBlankSamples(o.children) };
     const content = getObjectStringContent(o);
-    if (content === undefined || content.trim() !== "") return o;
+    if (content === undefined || !isBlankBarcodeContent(content)) return o;
     const sample = placeholderContentFor(o.type, o.props);
     if (!sample) return o;
     return { ...o, props: { ...samplePropsFor(o.type, o.props), content: sample } } as LabelObject;
