@@ -24,6 +24,7 @@ import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
+import { serialSeed } from "../registry/serialField";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
 import {
@@ -445,7 +446,10 @@ export function computePreflight(
           detail,
         });
       } else if (
-        leaf.type === "text" ? isPrintedBlank(content, deviceFontId) : isBlankBarcodeContent(content)
+        leaf.type === "text"
+          ? isPrintedBlank(content, deviceFontId)
+          // The emitter sends a serial field's filtered seed, and GS1 mode ignores the serial flag.
+          : isBlankBarcodeContent(p.serial && !gs1 ? serialSeed(content) : content)
       ) {
         // Markers survive the check (case folding protects them), so bound and
         // template fields never fire here; a blank literal, serial seed or a

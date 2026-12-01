@@ -212,13 +212,33 @@ describe("emptyContent producer", () => {
       props: { content, height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
     }) as LabelObject as LeafObject;
 
-  it.each(["", " "])("flags a barcode field holding %j", (content) => {
-    expect(computePreflight([code128(content)], ctx, "mm")).toEqual([
+  it("flags an empty barcode field", () => {
+    expect(computePreflight([code128("")], ctx, "mm")).toEqual([
       { objectId: "bc", kind: "emptyContent", severity: "warning" },
     ]);
   });
 
-  it("reports the NBSP in a whitespace-only barcode", () => {
+  it("takes a barcode of spaces as content", () => {
+    expect(computePreflight([code128(" ")], ctx, "mm")).toEqual([]);
+  });
+
+  const serialCode128 = (content: string, extra: object = {}): LeafObject => {
+    const seeded = code128(content);
+    return { ...seeded, props: { ...seeded.props, serial: { increment: 1, zplMode: "SN" }, ...extra } } as LeafObject;
+  };
+
+  it("flags a serial barcode whose seed prints empty", () => {
+    expect(computePreflight([serialCode128(" ")], ctx, "mm")).toEqual([
+      { objectId: "bc", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
+  it("keeps a GS1 barcode out of the seed filter", () => {
+    const kinds = computePreflight([serialCode128("!", { gs1: true })], ctx, "mm").map((f) => f.kind);
+    expect(kinds).not.toContain("emptyContent");
+  });
+
+  it("reports the NBSP in a barcode", () => {
     expect(computePreflight([code128(" ")], ctx, "mm")).toEqual([
       { objectId: "bc", kind: "suspiciousChars", severity: "warning", detail: "NBSP x1" },
     ]);

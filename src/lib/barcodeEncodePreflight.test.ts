@@ -35,6 +35,12 @@ describe("barcodeEncodeFindings", () => {
     expect(out).toEqual([]);
   });
 
+  it("checks a payload of spaces like any other content", () => {
+    expect(barcodeEncodeFindings([bar("a", " ")], noEnv, () => "encoder said no")).toEqual([
+      { objectId: "a", kind: "renderFailed", severity: "error", detail: "encoder said no" },
+    ]);
+  });
+
   it("flags a bound field whose marker resolves empty as emptyContent, not renderFailed", () => {
     // Bound to an empty default: raw content "«d»" is non-empty so
     // computePreflight sees no emptyContent; the canvas shows the placeholder,
