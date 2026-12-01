@@ -23,6 +23,7 @@ import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
 import {
@@ -444,7 +445,7 @@ export function computePreflight(
           detail,
         });
       } else if (
-        leaf.type === "text" ? isPrintedBlank(content, deviceFontId) : content.trim() === ""
+        leaf.type === "text" ? isPrintedBlank(content, deviceFontId) : isBlankBarcodeContent(content)
       ) {
         // Markers survive the check (case folding protects them), so bound and
         // template fields never fire here; a blank literal, serial seed or a

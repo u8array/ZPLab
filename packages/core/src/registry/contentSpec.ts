@@ -14,6 +14,11 @@ function rejectPattern(spec: ContentSpec): RegExp {
   return re;
 }
 
+/** Whitespace counts as blank even though the printer draws bars, because the canvas then shows the symbology's sample. */
+export function isBlankBarcodeContent(content: string | undefined): boolean {
+  return (content ?? "").trim() === "";
+}
+
 /** True when `text` contains a character outside the spec's charset. */
 export function violatesCharset(text: string, spec: ContentSpec): boolean {
   const re = rejectPattern(spec);

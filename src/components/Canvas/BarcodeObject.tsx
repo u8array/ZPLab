@@ -23,6 +23,7 @@ import {
 import { resolveHriAbove, gs1HriFontDots, hriText } from "@zplab/core/lib/barcodeHri";
 import { gs1CarrierFor, planGs1Fd } from "@zplab/core/lib/gs1Plan";
 import type { HriFormatProps } from "@zplab/core/types/ZplEmit";
+import { isBlankBarcodeContent } from "@zplab/core/registry/contentSpec";
 import { placeholderContentFor, samplePropsFor } from "@zplab/core/registry/placeholderContent";
 import { getObjectStringContent } from "@zplab/core/lib/variableBinding";
 import { hasTemplateMarkers } from "@zplab/core/lib/fnTemplate";
@@ -140,7 +141,7 @@ export function BarcodeObject({
   // in GS1 mode): bwip still gets encodable content, so the object keeps its
   // true footprint. The sample never reaches emit; the blank field's ^FD
   // stays empty.
-  const blank = contentRaw.trim() === "";
+  const blank = isBlankBarcodeContent(contentRaw);
   const blankWarns = useBlankFieldWarns(obj.id);
   const warnBlank = blank && blankWarns;
   const sample = placeholderContentFor(obj.type, obj.props) ?? "";
