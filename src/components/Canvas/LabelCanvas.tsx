@@ -1477,7 +1477,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
             <Select<number>
               value={snapSizeMm}
               onChange={(value) => onSnapSizeChange(value)}
-              disabled={!snapEnabled}
+              disabled={!snapEnabled && !showGrid}
               groups={[
                 {
                   options: SNAP_OPTIONS[unit].map((o) => ({ value: o.mm, label: o.label })),
