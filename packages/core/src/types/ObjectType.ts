@@ -61,10 +61,10 @@ export interface ObjectTypeCore<P extends object = object> {
   typedContent?: boolean;
   /** GS1 approves the carrier for a Digital Link URI. Excluded while the carrier is in GS1 mode, as typedContent is. */
   digitalLinkCarrier?: boolean;
-  /** Emitter honours `props.serial` (^SN/^SF). Only text and the free-data 1D
-   *  family do; 2D/stacked emitters and fixed-check EAN/UPC do not, so the
-   *  Variable-Builder hides the serial option there. */
+  /** The editor offers serial mode and the parser reads ^SN/^SF into it. Text and the free-data 1D family only. EAN and UPC opt out. */
   serialisable?: boolean;
+  /** The seed the emitter writes as a serial command, undefined when it writes none. */
+  serialSeedOf?: (props: P) => string | undefined;
   /** Per-symbology content charset/length rule; a function when it depends on
    *  props (GS1 mode). Drives editor input filtering and symbology-switch fit. */
   contentSpec?: ContentSpec | ((props: object) => ContentSpec | undefined);

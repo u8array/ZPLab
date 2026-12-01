@@ -7,7 +7,7 @@ import { textFieldPos, fdFieldFor, resolveFontCmd } from "./zplHelpers";
 import { effectiveScale } from "./transformHelpers";
 import { encodeFbContent } from "../lib/fbContent";
 import { encodeTbContent } from "../lib/tbContent";
-import { serialFieldData, type SerialMode } from "./serialField";
+import { serialFieldData, serialSeed, type SerialMode } from "./serialField";
 import { deriveBlockTextPatch } from "../lib/textBlock";
 import {
   blockLineWidthDots,
@@ -106,6 +106,8 @@ export const TEXT_PROP_SPECS: PropSpecs<TextProps> = {
   preSerialContent: { type: 'string' },
 };
 
+const serialSeedOf = (p: TextProps): string | undefined => (p.serial ? serialSeed(p.content) : undefined);
+
 export const text: ObjectTypeCore<TextProps> = {
   label: "Text",
   icon: "T",
@@ -114,6 +116,7 @@ export const text: ObjectTypeCore<TextProps> = {
   group: "text" as const,
   bindable: true,
   serialisable: true,
+  serialSeedOf,
   // Per-row seam the CSV batch override reads: a single-bound block field's
   // row values need the block escaping re-applied (^TB `<`, ^FB `\`), exactly
   // like a barcode's fdContent. toZPL does NOT route this through fdFieldFor's
@@ -228,8 +231,9 @@ export const text: ObjectTypeCore<TextProps> = {
     const p = obj.props;
     // Serial mode: plain ^A field whose ^FD is wrapped by ^SN/^SF. No block,
     // reverse, ^FP or variable binding (those are cleared on switch).
-    if (p.serial) {
-      return `${textFieldPos(obj, ctx?.label, ctx?.variables)}${resolveFontCmd(p, ctx)}${serialFieldData(p.content, p.serial)}`;
+    const seed = serialSeedOf(p);
+    if (seed !== undefined && p.serial) {
+      return `${textFieldPos(obj, ctx?.label, ctx?.variables)}${resolveFontCmd(p, ctx)}${serialFieldData(seed, p.serial)}`;
     }
     const mode = resolveTextMode(p);
     const fontCmd = resolveFontCmd(p, ctx);

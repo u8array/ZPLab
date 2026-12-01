@@ -1,4 +1,4 @@
-import { getEntry, gs1StaticUnparsed, isGs1Active, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   inkRunsLeftOfAnchor,
   objectBoundsDots,
@@ -24,7 +24,6 @@ import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
-import { serialSeed } from "../registry/serialField";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
 import {
@@ -366,6 +365,7 @@ export function computePreflight(
       continue;
     }
     const content = getObjectStringContent(leaf);
+    const emitted = getObjectStringContent(asEmitted(leaf));
     const box = objectBoundsDots(leaf, ctx);
     const textProps = leaf.type === "text"
       ? (leaf.props as { fontId?: string; printerFontName?: string })
@@ -377,7 +377,7 @@ export function computePreflight(
     // visible: skip off-label here, the emptyContent check below owns the
     // blank-field signal.
     const blankText =
-      leaf.type === "text" && content !== undefined && isPrintedBlank(content, deviceFontId);
+      leaf.type === "text" && emitted !== undefined && isPrintedBlank(emitted, deviceFontId);
     if (!blankText) {
       const placement = offLabelPlacement(
         emittedAnchorDots(leaf, ctx, box),
@@ -446,10 +446,7 @@ export function computePreflight(
           detail,
         });
       } else if (
-        leaf.type === "text"
-          ? isPrintedBlank(content, deviceFontId)
-          // The emitter sends a serial field's filtered seed, and GS1 mode ignores the serial flag.
-          : isBlankBarcodeContent(p.serial && !gs1 ? serialSeed(content) : content)
+        leaf.type === "text" ? isPrintedBlank(emitted ?? "", deviceFontId) : isBlankBarcodeContent(emitted)
       ) {
         // Markers survive the check (case folding protects them), so bound and
         // template fields never fire here; a blank literal, serial seed or a

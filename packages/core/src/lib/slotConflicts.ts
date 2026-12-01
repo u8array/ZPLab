@@ -2,7 +2,7 @@ import { exportableLeaves, type LabelObject } from "../types/Group";
 import { classifyField } from "./variableField";
 import { rotatedQrGraphic } from "./qrGraphic";
 import { planCode128Fd } from "./code128Plan";
-import { ctrlParityFor, getEntry, isGs1Active, loneBindFdTransform, usesPlainCode128Escape } from "../registry";
+import { ctrlParityFor, getEntry, loneBindFdTransform, usesPlainCode128Escape } from "../registry";
 import { resolveControlMarkers } from "../types/controlKey";
 import { extractTemplateRefs } from "./fnTemplate";
 import { getObjectStringContent } from "./variableBinding";
@@ -50,9 +50,9 @@ export function slotEncodingConflicts(
     const entry = getEntry(leaf.type);
     // An unregistered type emits nothing, so it consumes no slot.
     if (!entry) continue;
-    const props = (leaf as { props?: { serial?: object } }).props;
+    const props = (leaf as { props?: object }).props;
     // ^SN serial replaces the whole ^FD (no ^FN); GS1-mode serial keeps fdFieldFor.
-    if (props?.serial && !isGs1Active(entry, props)) continue;
+    if (props && entry.serialSeedOf?.(props) !== undefined) continue;
     // A rotated QR that emits as a graphic has no ^FN, see rotatedQrGraphic.
     if (rotatedQrGraphic(leaf, variables)) continue;
     const cls = classifyField(c, variables);

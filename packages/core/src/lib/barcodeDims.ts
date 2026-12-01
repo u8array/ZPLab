@@ -28,7 +28,7 @@ import {
   getObjectStringContent,
   type ClockResolveCtx,
 } from "./variableBinding";
-import { ctrlParityFor } from "../registry";
+import { asEmitted, ctrlParityFor } from "../registry";
 import type { Variable } from "../types/Variable";
 import { qrBwipOptions } from "./qrGraphic";
 import {
@@ -1182,5 +1182,5 @@ export function resolveForMeasure<T extends LabelObject>(
   variables: readonly Variable[],
   clock?: ClockResolveCtx,
 ): T {
-  return applyBindingToObject(obj, variables, null, "preview", clock, ctrlParityFor(obj));
+  return applyBindingToObject(asEmitted(obj), variables, null, "preview", clock, ctrlParityFor(obj));
 }

@@ -233,6 +233,13 @@ describe("emptyContent producer", () => {
     ]);
   });
 
+  it("flags a serial text whose filtered seed is empty", () => {
+    const serialText = text("s", "-", { serial: { increment: 1, zplMode: "SN" } });
+    expect(computePreflight([serialText], ctx, "mm")).toEqual([
+      { objectId: "s", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
   it("keeps a GS1 barcode out of the seed filter", () => {
     const kinds = computePreflight([serialCode128("!", { gs1: true })], ctx, "mm").map((f) => f.kind);
     expect(kinds).not.toContain("emptyContent");
