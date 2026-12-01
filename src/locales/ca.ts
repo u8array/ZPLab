@@ -1338,6 +1338,7 @@ const ca = {
     previewNoticeBody: 'La previsualització i la representació per imprimir es fan amb el servei extern api.labelary.com. S’envia per la xarxa tot el ZPL de l’etiqueta, incloses les dades sensibles.',
     previewNoticePrivacyLink: 'Plans i retenció de dades de Labelary',
     previewNoticeAcknowledge: 'Entesos, continua',
+    previewNoticeDecline: 'Fes servir «Integrat» en lloc seu',
     editSource: 'Edita el codi font',
     editSourcePlaceholder: 'Escriu o enganxa ZPL aquí',
     lintStrayXzFmt: '{cmd} tanca un format que no s’ha obert.',

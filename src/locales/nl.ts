@@ -1265,6 +1265,7 @@ const nl = {
     previewNoticeBody: 'De voorbeeldweergave en het afdrukken worden gegenereerd door de externe dienst api.labelary.com. De volledige ZPL van het label, inclusief gevoelige gegevens, wordt verzonden.',
     previewNoticePrivacyLink: 'Labelary-abonnementen en gegevensbewaring',
     previewNoticeAcknowledge: 'Begrepen, doorgaan',
+    previewNoticeDecline: 'In plaats daarvan "Ingebouwd" gebruiken',
     editSource: 'Broncode bewerken',
     editSourcePlaceholder: 'Typ of plak hier ZPL',
     lintStrayXzFmt: '{cmd} sluit een formaat dat nooit is geopend.',

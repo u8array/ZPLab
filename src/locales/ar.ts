@@ -1265,6 +1265,7 @@ const ar = {
     previewNoticeBody: 'يتم إنشاء المعاينة والطباعة بواسطة الخدمة الخارجية api.labelary.com. يتم إرسال ZPL الكامل للملصق، بما في ذلك أي بيانات حساسة، عبر الشبكة.',
     previewNoticePrivacyLink: 'خطط Labelary والاحتفاظ بالبيانات',
     previewNoticeAcknowledge: 'فهمت، تابع',
+    previewNoticeDecline: 'استخدم «مدمج» بدلاً من ذلك',
     editSource: 'تحرير المصدر',
     editSourcePlaceholder: 'اكتب أو الصق ZPL هنا',
     lintStrayXzFmt: '{cmd} يغلق تنسيقًا لم يُفتح مطلقًا.',

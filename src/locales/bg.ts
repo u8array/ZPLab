@@ -1265,6 +1265,7 @@ const bg = {
     previewNoticeBody: 'Прегледът и отпечатването се изобразяват от външната услуга api.labelary.com. Целият ZPL на етикета, включително чувствителните данни, се изпраща през мрежата.',
     previewNoticePrivacyLink: 'Планове и съхранение на данни на Labelary',
     previewNoticeAcknowledge: 'Разбрах, продължи',
+    previewNoticeDecline: 'Използвай „Вграден“ вместо това',
     editSource: 'Редактиране на кода',
     editSourcePlaceholder: 'Въведете или поставете ZPL тук',
     lintStrayXzFmt: '{cmd} затваря формат, който никога не е бил отворен.',

@@ -4,6 +4,8 @@ import { useT } from '../../hooks/useT';
 import { DialogShell } from '../ui/DialogShell';
 import { sectionHeadingCls } from '../ui/formStyles';
 
+const noticeButtonCls = 'px-3 py-1.5 rounded text-[10px] font-mono bg-surface-2 border border-border text-text hover:border-accent transition-colors';
+
 interface Props {
   /** Acknowledgement is the modal's own job, so the caller only reacts. */
   onContinue: () => void;
@@ -15,10 +17,16 @@ interface Props {
 export function LabelaryNoticeModal({ onContinue, onClose }: Props) {
   const t = useT();
   const acknowledgeLabelaryNotice = useLabelStore((s) => s.acknowledgeLabelaryNotice);
+  const setPreviewProvider = useLabelStore((s) => s.setPreviewProvider);
 
   const handleContinue = () => {
     acknowledgeLabelaryNotice();
     onContinue();
+  };
+  // Declining drops the Labelary renderer, so the action that needed it does not run.
+  const handleDecline = () => {
+    setPreviewProvider('none');
+    onClose();
   };
 
   return (
@@ -52,12 +60,14 @@ export function LabelaryNoticeModal({ onContinue, onClose }: Props) {
         >
           {t.output.previewNoticePrivacyLink}
         </a>
-        <button
-          onClick={handleContinue}
-          className="self-center mt-1 px-3 py-1.5 rounded text-[10px] font-mono bg-surface-2 border border-border text-text hover:border-accent transition-colors"
-        >
-          {t.output.previewNoticeAcknowledge}
-        </button>
+        <div className="flex flex-wrap justify-center gap-2 mt-1">
+          <button onClick={handleDecline} className={noticeButtonCls}>
+            {t.output.previewNoticeDecline}
+          </button>
+          <button onClick={handleContinue} className={noticeButtonCls}>
+            {t.output.previewNoticeAcknowledge}
+          </button>
+        </div>
       </div>
     </DialogShell>
   );

@@ -1265,6 +1265,7 @@ const zhHant = {
     previewNoticeBody: '預覽和列印由外部服務 api.labelary.com 產生。完整的標籤 ZPL（包含敏感資料）會透過網路傳送。',
     previewNoticePrivacyLink: 'Labelary 方案與資料保留',
     previewNoticeAcknowledge: '了解，繼續',
+    previewNoticeDecline: '改用「內建」',
     editSource: '編輯原始碼',
     editSourcePlaceholder: '在此輸入或貼上 ZPL',
     lintStrayXzFmt: '{cmd} 關閉了一個從未開啟過的格式。',

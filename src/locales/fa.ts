@@ -1265,6 +1265,7 @@ const fa = {
     previewNoticeBody: 'پیش‌نمایش و چاپ توسط سرویس خارجی api.labelary.com تولید می‌شود. ZPL کامل برچسب، شامل داده‌های حساس، از طریق شبکه ارسال می‌شود.',
     previewNoticePrivacyLink: 'طرح‌های Labelary و نگه‌داری داده‌ها',
     previewNoticeAcknowledge: 'متوجه شدم، ادامه',
+    previewNoticeDecline: 'استفاده از «توکار» به‌جای آن',
     editSource: 'ویرایش کد منبع',
     editSourcePlaceholder: 'ZPL را اینجا بنویسید یا جای‌گذاری کنید',
     lintStrayXzFmt: '{cmd} قالبی را می‌بندد که هرگز باز نشده است.',

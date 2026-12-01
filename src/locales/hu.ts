@@ -1265,6 +1265,7 @@ const hu = {
     previewNoticeBody: 'Az előnézetet és a nyomtatást a külső api.labelary.com szolgáltatás készíti. A címke teljes ZPL-je, beleértve a bizalmas adatokat is, hálózaton keresztül kerül elküldésre.',
     previewNoticePrivacyLink: 'Labelary csomagok és adatmegőrzés',
     previewNoticeAcknowledge: 'Értem, folytatás',
+    previewNoticeDecline: 'Helyette a „Beépített” használata',
     editSource: 'Forráskód szerkesztése',
     editSourcePlaceholder: 'Írjon vagy illesszen be ide ZPL-t',
     lintStrayXzFmt: '{cmd} lezár egy formátumot, amely soha nem lett megnyitva.',

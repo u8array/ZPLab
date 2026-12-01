@@ -1265,6 +1265,7 @@ const pt = {
     previewNoticeBody: 'A pré-visualização e a impressão são geradas pelo serviço externo api.labelary.com. O ZPL completo da etiqueta, incluindo dados sensíveis, é enviado pela rede.',
     previewNoticePrivacyLink: 'Planos e retenção de dados da Labelary',
     previewNoticeAcknowledge: 'Entendi, continuar',
+    previewNoticeDecline: 'Usar «Integrado» em vez disso',
     editSource: 'Editar código-fonte',
     editSourcePlaceholder: 'Digite ou cole ZPL aqui',
     lintStrayXzFmt: '{cmd} fecha um formato que nunca foi aberto.',

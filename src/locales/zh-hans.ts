@@ -1265,6 +1265,7 @@ const zhHans = {
     previewNoticeBody: '预览和打印由外部服务 api.labelary.com 生成。完整的标签 ZPL（包括敏感数据）将通过网络发送。',
     previewNoticePrivacyLink: 'Labelary 套餐与数据保留',
     previewNoticeAcknowledge: '知道了，继续',
+    previewNoticeDecline: '改用“内置”',
     editSource: '编辑源码',
     editSourcePlaceholder: '在此输入或粘贴 ZPL',
     lintStrayXzFmt: '{cmd} 关闭了一个从未打开过的格式。',

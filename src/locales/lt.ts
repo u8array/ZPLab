@@ -1265,6 +1265,7 @@ const lt = {
     previewNoticeBody: 'Peržiūrą ir spausdinimą generuoja išorinė paslauga api.labelary.com. Visa etiketės ZPL, įskaitant jautrius duomenis, siunčiama tinklu.',
     previewNoticePrivacyLink: 'Labelary planai ir duomenų saugojimas',
     previewNoticeAcknowledge: 'Supratau, tęsti',
+    previewNoticeDecline: 'Vietoj to naudoti „Įmontuotas“',
     editSource: 'Redaguoti pirminį kodą',
     editSourcePlaceholder: 'Įveskite arba įklijuokite ZPL čia',
     lintStrayXzFmt: '{cmd} uždaro formatą, kuris niekada nebuvo atidarytas.',

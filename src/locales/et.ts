@@ -1265,6 +1265,7 @@ const et = {
     previewNoticeBody: 'Eelvaate ja printimise genereerib väline teenus api.labelary.com. Sildi terve ZPL, sealhulgas tundlikud andmed, saadetakse võrgu kaudu.',
     previewNoticePrivacyLink: 'Labelary plaanid ja andmete säilitamine',
     previewNoticeAcknowledge: 'Selge, jätka',
+    previewNoticeDecline: 'Kasuta selle asemel „Sisseehitatud“',
     editSource: 'Muuda lähtekoodi',
     editSourcePlaceholder: 'Sisestage või kleepige ZPL siia',
     lintStrayXzFmt: '{cmd} sulgeb vormingu, mida ei ole kunagi avatud.',

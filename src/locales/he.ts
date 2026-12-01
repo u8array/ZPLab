@@ -1265,6 +1265,7 @@ const he = {
     previewNoticeBody: 'התצוגה המקדימה וההדפסה מופקות על ידי השירות החיצוני api.labelary.com. ה-ZPL המלא של התווית, כולל נתונים רגישים, נשלח ברשת.',
     previewNoticePrivacyLink: 'תוכניות Labelary ושימור נתונים',
     previewNoticeAcknowledge: 'הבנתי, המשך',
+    previewNoticeDecline: 'השתמש ב"מובנה" במקום',
     editSource: 'עריכת קוד המקור',
     editSourcePlaceholder: 'הקלד או הדבק ZPL כאן',
     lintStrayXzFmt: '{cmd} סוגר תבנית שמעולם לא נפתחה.',

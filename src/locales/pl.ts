@@ -1265,6 +1265,7 @@ const pl = {
     previewNoticeBody: 'Podgląd i drukowanie są renderowane przez zewnętrzny serwis api.labelary.com. Cały ZPL etykiety, włącznie z danymi wrażliwymi, jest wysyłany przez sieć.',
     previewNoticePrivacyLink: 'Plany i przechowywanie danych Labelary',
     previewNoticeAcknowledge: 'Rozumiem, kontynuuj',
+    previewNoticeDecline: 'Użyj zamiast tego „Wbudowany”',
     editSource: 'Edytuj kod źródłowy',
     editSourcePlaceholder: 'Wpisz lub wklej tutaj ZPL',
     lintStrayXzFmt: '{cmd} zamyka format, który nigdy nie został otwarty.',

@@ -1265,6 +1265,7 @@ const da = {
     previewNoticeBody: 'Forhåndsvisning og udskrivning genereres af den eksterne tjeneste api.labelary.com. Hele etikettens ZPL, inklusive følsomme data, sendes over netværket.',
     previewNoticePrivacyLink: 'Labelary-abonnementer og dataopbevaring',
     previewNoticeAcknowledge: 'Forstået, fortsæt',
+    previewNoticeDecline: 'Brug »Indbygget« i stedet',
     editSource: 'Rediger kildekode',
     editSourcePlaceholder: 'Skriv eller indsæt ZPL her',
     lintStrayXzFmt: '{cmd} lukker et format, der aldrig blev åbnet.',

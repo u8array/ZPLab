@@ -1265,6 +1265,7 @@ const fr = {
     previewNoticeBody: "Le rendu de l'aperçu et de l'impression est effectué par le service externe api.labelary.com. Le ZPL complet de l'étiquette, y compris toute donnée sensible, est envoyé sur le réseau.",
     previewNoticePrivacyLink: 'Forfaits et conservation des données Labelary',
     previewNoticeAcknowledge: 'Compris, continuer',
+    previewNoticeDecline: 'Utiliser « Intégré » à la place',
     editSource: 'Modifier le code',
     editSourcePlaceholder: 'Saisissez ou collez du ZPL ici',
     lintStrayXzFmt: "{cmd} ferme un format qui n'a jamais été ouvert.",

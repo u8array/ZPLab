@@ -1346,6 +1346,7 @@ const en = {
     previewNoticeBody: 'Preview and print rendering is performed by the external service api.labelary.com. The full label ZPL, including any sensitive data, is sent over the network.',
     previewNoticePrivacyLink: 'Labelary plans & data retention',
     previewNoticeAcknowledge: 'Got it, continue',
+    previewNoticeDecline: 'Use built-in instead',
     editSource: 'Edit source',
     editSourcePlaceholder: 'Type or paste ZPL here',
     lintStrayXzFmt: '{cmd} closes a format that was never opened.',

@@ -1265,6 +1265,7 @@ const ja = {
     previewNoticeBody: 'プレビューと印刷は外部サービス api.labelary.com で生成されます。機密データを含むラベル全体の ZPL がネットワーク経由で送信されます。',
     previewNoticePrivacyLink: 'Labelary プランとデータ保持',
     previewNoticeAcknowledge: '了解しました、続行',
+    previewNoticeDecline: '代わりに「内蔵」を使用',
     editSource: 'ソースを編集',
     editSourcePlaceholder: 'ZPL を入力または貼り付け',
     lintStrayXzFmt: '{cmd} は一度も開かれていないフォーマットを閉じます。',
