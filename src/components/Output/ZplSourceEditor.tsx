@@ -22,6 +22,7 @@ import ZplCodeMirror, { type ZplCodeMirrorHandle } from './ZplCodeMirror';
 import { ZplCatalogList } from './ZplCatalogList';
 import { ZplCatalogDetail } from './ZplCatalogDetail';
 import type { CursorCommand } from '../../lib/zplLanguage';
+import type { LineRange } from '../../lib/emitSpanHighlight';
 import { buildSourceDiagnostics, type SourceLint } from '../../lib/sourceDiagnostics';
 
 type SessionState = Extract<SourceEditMode, { status: 'editing' }>;
@@ -39,6 +40,7 @@ export function ZplSourceEditor({
   insertPage,
   gateRefusal,
   highlightedLines,
+  pageLines,
   panelRef,
 }: {
   session: SessionState | null;
@@ -49,6 +51,7 @@ export function ZplSourceEditor({
   /** Gate refusal of the shown export; makes the pane read-only. */
   gateRefusal: Exclude<SourceRefusal, 'unbalanced'> | null;
   highlightedLines: ReadonlySet<number>;
+  pageLines: LineRange | null;
   panelRef: RefObject<HTMLDivElement | null>;
 }) {
   const t = useT();
@@ -113,6 +116,7 @@ export function ZplSourceEditor({
             ariaLabel={t.output.editSource}
             readOnly={readOnly}
             highlightLines={highlightedLines}
+            pageLines={pageLines}
             historyEpoch={historyEpoch}
             placeholderText={t.output.editSourcePlaceholder}
             blankFieldHint={readOnly ? undefined : t.output.blankFieldHint}

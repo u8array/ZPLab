@@ -8,11 +8,12 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { Annotation, Compartment, EditorState, RangeSetBuilder, Transaction, type Extension, type StateEffect } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, RangeSetBuilder, Transaction, type Extension, type StateEffect } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { codeFolding, foldable, foldGutter, foldKeymap, foldEffect, foldedRanges } from '@codemirror/language';
 import { setDiagnostics, diagnosticCount, forEachDiagnostic, lintKeymap, type Diagnostic } from '@codemirror/lint';
 import type { SourceLint } from '../../lib/sourceDiagnostics';
+import type { LineRange } from '../../lib/emitSpanHighlight';
 import { zpl, blobRanges, commandAtCursor, commandInsertion, placesCaret, pointsAtCaret, sameCursorCommand, type CaretCommand, type CursorCommand } from '../../lib/zplLanguage';
 import { toDiagnostic } from '../../lib/zplCmLint';
 import { hideSidecarsExt, visibleLineNumber } from '../../lib/zplCmSidecars';
@@ -72,6 +73,10 @@ const theme = EditorView.theme({
   '.cm-zplSelectedLine': {
     backgroundColor: 'color-mix(in srgb, var(--color-accent) 10%, transparent)',
   },
+  // The bar keeps the selection tint above readable inside the page's block.
+  '.cm-zplPageLine': {
+    boxShadow: 'inset 2px 0 0 color-mix(in srgb, var(--color-accent) 50%, transparent)',
+  },
   // An outline, not a fill: the glyphs are accent-coloured themselves, and a fill would
   // paint over the selection layer and the lint underline on the same token.
   '.cm-zplCommandMatch': {
@@ -120,6 +125,17 @@ function highlightDecorations(state: EditorState, lines: ReadonlySet<number>): D
   return builder.finish();
 }
 
+function pageDecorations(state: EditorState, lines: LineRange | null): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  if (lines) {
+    for (let idx = Math.max(0, lines.first); idx <= lines.last && idx < state.doc.lines; idx++) {
+      const from = state.doc.line(idx + 1).from;
+      builder.add(from, from, Decoration.line({ class: 'cm-zplPageLine' }));
+    }
+  }
+  return builder.finish();
+}
+
 const NO_LINES: ReadonlySet<number> = new Set();
 
 // Compartment payloads built in ONE place each, so mount and reconfigure
@@ -127,6 +143,7 @@ const NO_LINES: ReadonlySet<number> = new Set();
 const readOnlyExt = (ro: boolean) => [EditorState.readOnly.of(ro), EditorView.editable.of(!ro)];
 const highlightExt = (lines: ReadonlySet<number>) =>
   EditorView.decorations.of((v) => highlightDecorations(v.state, lines));
+const pageExt = (lines: LineRange | null) => EditorView.decorations.of((v) => pageDecorations(v.state, lines));
 // One compartment: the three strings change together, on a locale switch or the preview lock.
 const localeExt = (ariaLabel: string, placeholderText: string, blankFieldHint: string | undefined) => [
   EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
@@ -193,6 +210,7 @@ export default function ZplCodeMirror({
   blankFieldHint,
   readOnly = false,
   highlightLines = NO_LINES,
+  pageLines = null,
   historyEpoch = 0,
   diagnostics = null,
   hideSidecars = false,
@@ -212,6 +230,8 @@ export default function ZplCodeMirror({
   readOnly?: boolean;
   /** 0-based doc lines tinted as the canvas selection's emitted source. */
   highlightLines?: ReadonlySet<number>;
+  /** 0-based doc lines of the current page's block, marked and scrolled to on a page switch. */
+  pageLines?: LineRange | null;
   /** Bumping clears the undo history (minimal-splice syncs keep old events
    *  mappable, so without this an undo could resurrect a closed session). */
   historyEpoch?: number;
@@ -251,6 +271,7 @@ export default function ZplCodeMirror({
   const [localeCompartment] = useState(() => new Compartment());
   const [readOnlyCompartment] = useState(() => new Compartment());
   const [highlightCompartment] = useState(() => new Compartment());
+  const [pageCompartment] = useState(() => new Compartment());
   const [historyCompartment] = useState(() => new Compartment());
   const [sidecarCompartment] = useState(() => new Compartment());
   const [commandMarksCompartment] = useState(() => new Compartment());
@@ -285,6 +306,7 @@ export default function ZplCodeMirror({
         theme,
         readOnlyCompartment.of(readOnlyExt(readOnly)),
         highlightCompartment.of(highlightExt(highlightLines)),
+        pageCompartment.of(pageExt(pageLines)),
         sidecarCompartment.of(hideSidecarsExt(hideSidecars)),
         commandMarksCompartment.of(commandMarksExt(catalogRow)),
         localeCompartment.of(localeExt(ariaLabel, placeholderText, blankFieldHint)),
@@ -418,6 +440,28 @@ export default function ZplCodeMirror({
     }
     view.dispatch({ effects });
   }, [highlightLines, highlightCompartment]);
+
+  // The range moves with every edit, so only a page switch scrolls.
+  const shownPage = useRef<{ lines: LineRange | null; page: number | null }>({ lines: null, page: null });
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const prev = shownPage.current;
+    const sameLines = prev.lines?.first === pageLines?.first && prev.lines?.last === pageLines?.last;
+    const switched = prev.page !== insertPage;
+    if (sameLines && !switched) return;
+    // A switch without a block to show scrolls once the block is back.
+    shownPage.current = { lines: pageLines, page: pageLines ? insertPage : prev.page };
+    const effects: StateEffect<unknown>[] = sameLines ? [] : [pageCompartment.reconfigure(pageExt(pageLines))];
+    // A selection made with the switch scrolls to its own lines.
+    if (switched && pageLines && highlightLines.size === 0 && pageLines.first < view.state.doc.lines) {
+      const doc = view.state.doc;
+      // The head sits on the block's first line, so a block taller than the pane shows its start.
+      const block = EditorSelection.range(doc.line(Math.min(pageLines.last, doc.lines - 1) + 1).to, doc.line(pageLines.first + 1).from);
+      effects.push(EditorView.scrollIntoView(block, { y: 'nearest' }));
+    }
+    if (effects.length > 0) view.dispatch({ effects });
+  }, [pageLines, insertPage, pageCompartment, highlightLines]);
 
   // isEditableTarget's contract; on the HOST because focus/clicks can land
   // outside .cm-content (see the marker's JSDoc in lib/dom.ts).
