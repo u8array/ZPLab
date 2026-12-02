@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { useT } from "../../hooks/useT";
 import { formatTemplate } from "../../lib/formatTemplate";
-import { useLabelStore, selectBatchInputs, selectBatchPrintCount } from "../../store/labelStore";
+import { useLabelStore, selectBatchInputs, selectBatchPrintCount, selectRecordsPerPrint } from "../../store/labelStore";
+import { printSpan, printSpanText, spansRecords } from "@zplab/core/lib/labelsAcross";
 
 const NoticeLine = ({ children }: { children: ReactNode }) => (
   <p className="px-3 py-1.5 border-b border-border font-mono text-[10px] text-amber-400">{children}</p>
@@ -28,10 +29,13 @@ export function ActiveRowNotice() {
   const t = useT();
   const rows = useLabelStore((s) => selectBatchInputs(s)?.dataset.rows.length ?? null);
   const activeRowIndex = useLabelStore((s) => s.dataset?.activeRowIndex ?? 0);
+  const perPrint = useLabelStore(selectRecordsPerPrint);
   if (rows === null) return null;
+  // The system way prints the row that holds the active record.
+  const span = printSpan(activeRowIndex, rows, perPrint);
   return (
     <NoticeLine>
-      {formatTemplate(t.zebraPrint.systemActiveRowOnlyFmt, { n: String(activeRowIndex + 1), rows: String(rows) })}
+      {formatTemplate(spansRecords(span) ? t.zebraPrint.systemActiveRowsOnlyFmt : t.zebraPrint.systemActiveRowOnlyFmt, { n: printSpanText(span), rows: String(rows) })}
     </NoticeLine>
   );
 }

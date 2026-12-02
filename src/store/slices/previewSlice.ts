@@ -89,8 +89,8 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
     // preview, so a stale value would render the wrong renderer.
     const provider = selectEffectivePreviewProvider(state);
     const objs = currentObjects(state);
-    const active = buildActiveRow(state.dataset, state.columnMapping);
     const pageLabel = currentPageLabel(state);
+    const active = buildActiveRow(state.dataset, state.columnMapping, pageLabel);
     const zpl = buildPreviewZpl(pageLabel, objs, printDocumentOf(state).variables, active, { blankSamples: true });
     // The printer target resolves before the cache lookup so the key can fold
     // the device in; an unconfigured target fails here, before 'loading'.

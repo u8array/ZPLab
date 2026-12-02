@@ -2749,6 +2749,31 @@ describe('dataset', () => {
     expect(state().dataset?.activeRowIndex).toBe(2);
   });
 
+  it('stepActivePrint moves by the records one print reads', () => {
+    state().loadDataset(sampleResult); // 3 rows
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(1);
+    state().setActiveRow(0);
+    state().setLabelConfig({ widthMm: 62, labelsAcross: { count: 2, gapMm: 2, separate: true } });
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().stepActivePrint(-1);
+    expect(state().dataset?.activeRowIndex).toBe(0);
+  });
+
+  it('stepActivePrint lands on the first record of a print from a record inside one', () => {
+    state().loadDataset(sampleResult); // 3 rows
+    state().setLabelConfig({ widthMm: 62, labelsAcross: { count: 2, gapMm: 2, separate: true } });
+    state().setActiveRow(1);
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().setActiveRow(1);
+    state().stepActivePrint(-1);
+    expect(state().dataset?.activeRowIndex).toBe(1);
+  });
+
   it('setActiveRow is a no-op when no CSV is loaded', () => {
     state().setActiveRow(5);
     expect(state().dataset).toBeNull();

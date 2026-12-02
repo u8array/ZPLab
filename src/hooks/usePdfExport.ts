@@ -2,6 +2,7 @@ import { useRef, useState, type RefObject } from "react";
 import { writePdf, type PdfPage } from "@zplab/core/lib/pdfWriter";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
+import { printStarts, recordsPerPrint } from "@zplab/core/lib/labelsAcross";
 import { currentObjects, selectBatchInputs, useLabelStore } from "../store/labelStore";
 import { currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { renderLabelMono, type RenderDeps, type RenderJob } from "../lib/labelImage";
@@ -112,10 +113,12 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
 
   const exportPdf = () => {
     const s = useLabelStore.getState();
-    const active = buildActiveRow(s.dataset, s.columnMapping);
     const { variables } = printDocumentOf(s);
     start(
-      s.pages.map((p) => ({ label: pageLabelConfig(s.label, p), objects: p.objects, variables, active })),
+      s.pages.map((p) => {
+        const label = pageLabelConfig(s.label, p);
+        return { label, objects: p.objects, variables, active: buildActiveRow(s.dataset, s.columnMapping, label) };
+      }),
       "label.pdf",
     );
   };
@@ -128,7 +131,7 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
     const objects = currentObjects(s);
     const { variables } = printDocumentOf(s);
     start(
-      batch.dataset.rows.map((_, i) => ({ label, objects, variables, active: buildActiveRow({ ...batch.dataset, activeRowIndex: i }, batch.mapping) })),
+      printStarts(batch.dataset.rows.length, recordsPerPrint(label)).map((first) => ({ label, objects, variables, active: buildActiveRow({ ...batch.dataset, activeRowIndex: first }, batch.mapping, label) })),
       "label-batch.pdf",
     );
   };

@@ -21,11 +21,11 @@ describe("canvasEncoder", () => {
   it("passes the print check's finding through", () => {
     const letters = ean("ABC");
     expect(printEncodeIssue(letters, 8)).not.toBeNull();
-    expect(canvasEncoder(6, 8)(letters, letters).error).toBe(printEncodeIssue(letters, 8));
+    expect(canvasEncoder(6, 8, [])(letters, letters).error).toBe(printEncodeIssue(letters, 8));
   });
 
   it("reports no finding for a value the print check encodes", () => {
     const digits = ean("5901234123457");
-    expect(canvasEncoder(6, 8)(digits, digits).error).toBeNull();
+    expect(canvasEncoder(6, 8, [])(digits, digits).error).toBeNull();
   });
 });

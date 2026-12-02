@@ -1,6 +1,7 @@
 import type { ImportFinding } from '@zplab/core/lib/importReport';
 import { type LabelObject, type Page, pageEmits, pageLabelConfig, pageHostCommands } from '@zplab/core/types/Group';
 import { boundColumnIndex } from '@zplab/core/lib/variableBinding';
+import { printStart, recordsPerPrint } from '@zplab/core/lib/labelsAcross';
 import { printDocument, printVariables } from '@zplab/core/lib/printValues';
 import { isDefaultHost, resolveHost, resolveApiKey } from '../lib/labelary';
 import { printReach } from '../lib/printReach';
@@ -223,6 +224,17 @@ export const selectBatchInputs = (
   );
   if (!hasLiveBinding) return null;
   return { dataset: dataset, mapping: columnMapping };
+};
+
+/** The records one print of the current page reads. */
+export const selectRecordsPerPrint = (s: LabelState): number => recordsPerPrint(currentPageLabel(s));
+
+/** The first record of the print before or after the one that holds the active record, null at either end. */
+export const selectPrintTarget = (s: LabelState, direction: -1 | 1): number | null => {
+  if (!s.dataset) return null;
+  const perPrint = selectRecordsPerPrint(s);
+  const target = printStart(s.dataset.activeRowIndex, perPrint) + direction * perPrint;
+  return target >= 0 && target < s.dataset.rows.length ? target : null;
 };
 
 /** Boolean form of {@link selectBatchInputs}. */

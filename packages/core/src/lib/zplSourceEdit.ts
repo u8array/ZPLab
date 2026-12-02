@@ -1,6 +1,6 @@
 import { LABEL_META_KEYS } from "./zplLabelMeta";
 import type { CachedImage } from "./imageCache";
-import { documentHasContent, importZplText, type ZplImportResult, mergeSetupUploads, replaceImportLabel } from "./zplImportService";
+import { documentHasContent, importIntoDesign, type ZplImportResult, mergeSetupUploads, replaceImportLabel } from "./zplImportService";
 import { repairPrinterProfile, SETUP_UPLOAD_FIELDS } from "../types/PrinterProfile";
 import type { ImportReport, UnbalancedFormat } from "./zplParser";
 import type { LabelConfig } from "../types/LabelConfig";
@@ -116,7 +116,7 @@ export function prepareSourceApply(input: SourceApplyInput): SourceApplyPlan {
 
   // Same dpmm path as the import modal: a ZPLab ^FX sidecar in the text wins,
   // foreign text inherits the open label's density.
-  const imported = importZplText(input.text, current.label.dpmm);
+  const imported = importIntoDesign(input.text, current.label);
   // The parser is the only ^CC-aware lexer, so the balance verdict is its: an
   // open format never prints, and its overlay would replay the broken bytes.
   if (imported.unbalanced) {
@@ -131,7 +131,7 @@ export function prepareSourceApply(input: SourceApplyInput): SourceApplyPlan {
   let printerProfile = { ...current.printerProfile, ...uploads.patch };
   // An empty baseline (authoring from scratch) has no keys to strip.
   if (input.baseline !== undefined && input.baseline !== '' && input.baseline !== input.text) {
-    const base = importZplText(input.baseline, current.label.dpmm);
+    const base = importIntoDesign(input.baseline, current.label);
     label = stripDeletedKeys(
       label,
       Object.keys(base.labelConfig),

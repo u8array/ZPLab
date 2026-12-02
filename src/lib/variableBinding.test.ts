@@ -32,7 +32,7 @@ const active = (
   headers: string[],
   row: string[],
   bindings: Record<string, string>,
-): ActiveRow => ({ headers, row, mapping: mapping(bindings) });
+): ActiveRow => ({ headers, records: [row], mapping: mapping(bindings) });
 
 describe('resolveVariableValue', () => {
   it('returns defaultValue when no active row', () => {
@@ -94,8 +94,10 @@ describe('resolveVariableValue', () => {
 });
 
 describe('buildActiveRow', () => {
+  const single = { widthMm: 50, heightMm: 30, dpmm: 8 };
+
   it('returns null when dataset is null', () => {
-    expect(buildActiveRow(null, mapping())).toBeNull();
+    expect(buildActiveRow(null, mapping(), single)).toBeNull();
   });
 
   it('returns null when mapping is null', () => {
@@ -103,6 +105,7 @@ describe('buildActiveRow', () => {
       buildActiveRow(
         { headers: ['sku'], rows: [['A1']], activeRowIndex: 0 },
         null,
+        single,
       ),
     ).toBeNull();
   });
@@ -112,6 +115,7 @@ describe('buildActiveRow', () => {
       buildActiveRow(
         { headers: ['sku'], rows: [], activeRowIndex: 0 },
         mapping(),
+        single,
       ),
     ).toBeNull();
   });
@@ -120,10 +124,11 @@ describe('buildActiveRow', () => {
     const result = buildActiveRow(
       { headers: ['sku', 'qty'], rows: [['A1', '10'], ['B2', '5']], activeRowIndex: 1 },
       mapping({ v1: 'sku' }),
+      single,
     );
     expect(result).toEqual({
       headers: ['sku', 'qty'],
-      row: ['B2', '5'],
+      records: [['B2', '5']],
       mapping: mapping({ v1: 'sku' }),
     });
   });

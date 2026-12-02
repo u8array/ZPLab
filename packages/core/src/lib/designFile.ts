@@ -4,6 +4,7 @@ import { DEFAULT_FONT_DEVICE, storedFormatPathSchema } from "./storagePath";
 import { JM_DENSITY_VALUES, STORED_FORMAT_DELIVERIES, labelConfigSchema, sanitizeRfidEpc, type JmDensity, type LabelConfig, type StoredFormatDelivery } from "../types/LabelConfig";
 import { labelObjectBaseSchema } from "../types/LabelObject";
 import { designIdSchema } from "./repeatCopyId";
+import { LABEL_MARK, unmarkedString } from "../types/LabelMark";
 import {
   variableSchema,
   columnMappingSchema,
@@ -56,6 +57,11 @@ export interface DesignFile {
 // A copy is told from a design object by its id, so a file whose object reads as a copy is refused.
 const designObjectSchema = labelObjectBaseSchema.extend({ id: designIdSchema });
 
+// A variable id of another label of a row is refused, its name is repaired on load.
+const designVariableSchema = variableSchema.extend({
+  id: unmarkedString(`A variable id must not end in ${LABEL_MARK} and a number, which names the variable of another label on a row.`),
+});
+
 // Two distinct shapes share the base fields:
 //   * leaves carry `props` and have no `children`,
 //   * groups carry `children` and have no `props` (their `type` is 'group').
@@ -100,7 +106,7 @@ const designFileSchema = z.object({
   schemaVersion: z.literal([3, 4, 5, 6]),
   label: labelConfigSchema,
   pages: z.array(pageSchema),
-  variables: z.array(variableSchema).optional(),
+  variables: z.array(designVariableSchema).optional(),
   csvMapping: columnMappingSchema.optional(),
   // Comfort metadata only: a malformed pointer drops instead of rejecting
   // the whole design (same policy as a broken overlay).

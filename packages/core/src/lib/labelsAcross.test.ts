@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { acrossGapForWidthMm, acrossLayoutDots, acrossWidthMm, labelsAcrossWithCount } from "./labelsAcross";
+import { acrossGapForWidthMm, acrossLayoutDots, acrossWidthMm, labelsAcrossWithCount, labelsReached, printSpan, printSpanText, printStarts, printsOf, recordsPerPrint } from "./labelsAcross";
 import { designAsPageLabel, type LabelConfig } from "../types/LabelConfig";
 import { labelRectsDots, offLabelPlacement, ownLabelRectDots } from "./objectBounds";
 
@@ -159,5 +159,34 @@ describe("ownLabelRectDots", () => {
 
   it("is the printable area without a row", () => {
     expect(ownLabelRectDots(liner(), { x: 300, y: 0, width: 20, height: 10 })).toEqual({ x: 0, y: 0, width: 752, height: 240 });
+  });
+});
+
+describe("the records of a print", () => {
+  const separate: LabelConfig = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+
+  it("reads one record for every label of a separate row, one otherwise", () => {
+    expect(recordsPerPrint(separate)).toBe(2);
+    expect(recordsPerPrint({ ...separate, labelsAcross: { count: 2, gapMm: 2 } })).toBe(1);
+    expect(recordsPerPrint({ ...separate, labelsAcross: { count: 1, gapMm: 2, separate: true } })).toBe(1);
+  });
+
+  it("groups the records by print, the last print may fall short", () => {
+    expect(printsOf(["a", "b", "c"], 2)).toEqual([["a", "b"], ["c"]]);
+    expect(printStarts(3, 2)).toEqual([0, 2]);
+    expect(printsOf([], 2)).toEqual([]);
+  });
+
+  it("numbers the first and last record of the print that holds a record", () => {
+    expect(printSpan(1, 3, 2)).toEqual({ first: 1, last: 2 });
+    expect(printSpan(2, 3, 2)).toEqual({ first: 3, last: 3 });
+    expect(printSpanText({ first: 1, last: 2 })).toBe("1–2");
+    expect(printSpanText({ first: 3, last: 3 })).toBe("3");
+  });
+
+  it("reaches the labels a short print fills", () => {
+    expect(labelsReached(separate, { records: ["c"] })).toBe(1);
+    expect(labelsReached(separate, { records: ["a", "b"] })).toBeUndefined();
+    expect(labelsReached(separate, null)).toBeUndefined();
   });
 });

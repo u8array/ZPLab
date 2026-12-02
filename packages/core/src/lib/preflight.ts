@@ -31,7 +31,8 @@ import { resolveTextMode } from "../registry/text";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
-import { designIdOf } from "./repeatCopyId";
+import { designIdOf, exportableCopies, isRepeatCopy } from "./repeatCopyId";
+import type { PrintedRow } from "./repeatCopies";
 import {
   PREFLIGHT_KINDS,
   PREFLIGHT_SEVERITIES,
@@ -575,13 +576,22 @@ export function copyFindingsBySource(copyFindings: readonly PreflightFinding[], 
   });
 }
 
-/** Where the leaves of repeat copies print off their labels. Their other findings repeat the source's.
- *  A copy nobody drew is measured by its source, as a footprint does not depend on the place. */
+/** Findings of the design's objects and of the copies on other labels of the row. */
+export function findingsByRaiser(findings: readonly PreflightFinding[]): { own: PreflightFinding[]; copies: PreflightFinding[] } {
+  const ofCopy = (f: PreflightFinding) => isRepeatCopy({ id: f.objectId });
+  return { own: findings.filter((f) => !ofCopy(f)), copies: findings.filter(ofCopy) };
+}
+
+/** Where the copies of repeating leaves print off their labels.
+ *  A copy nobody drew is measured by its source, an estimate where its label reads another record. */
 export function repeatCopyPlacementFindings(
-  copyLeaves: readonly LeafObject[],
-  ctx: ObjectBoundsCtx,
+  printed: PrintedRow,
+  given: ObjectBoundsCtx,
   unit: Unit,
 ): PreflightFinding[] {
+  const copyLeaves = exportableCopies(printed.objects);
+  // A copy resolves with the variables of its row alone.
+  const ctx = { ...given, variables: printed.variables };
   const known = ctx.measured;
   const measured = known && new Map(copyLeaves.flatMap((l) => {
     const footprint = known.get(l.id) ?? known.get(designIdOf(l.id));

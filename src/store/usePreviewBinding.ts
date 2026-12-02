@@ -1,4 +1,5 @@
-import { useLabelStore, selectRenderVariables, selectRenderPrintVariables, selectRenderDesignLabel, selectRenderColumnMapping, selectRenderDataset } from "./labelStore";
+import { useLabelStore, selectRenderVariables, selectRenderPrintVariables, selectRenderPageLabel, selectRenderColumnMapping, selectRenderDataset } from "./labelStore";
+import { variablesOnRow } from "@zplab/core/lib/labelsAcross";
 import {
   buildActiveRow,
   clockCtxFromLabel,
@@ -6,12 +7,13 @@ import {
   type ActiveRow,
   type ClockResolveCtx,
 } from "@zplab/core/lib/variableBinding";
-import type { Variable } from "@zplab/core/types/Variable";
+import type { PrintedVariable, Variable } from "@zplab/core/types/Variable";
 
 export interface PreviewBinding {
-  variables: readonly Variable[];
+  /** The variables a print of the page holds, with any typed value. */
+  variables: readonly PrintedVariable[];
   designVariables: readonly Variable[];
-  /** Active dataset row, or null without a dataset/mapping. */
+  /** The records the print holding the active one reads, or null without a dataset/mapping. */
   active: ActiveRow | null;
   /** Label-level ^SO2/^SO3 clock offsets. */
   clock: ClockResolveCtx;
@@ -26,11 +28,12 @@ export interface PreviewBinding {
  *  instead of assembling variables/dataset/clock ad hoc per call site. */
 export function usePreviewBinding(): PreviewBinding {
   const designVariables = useLabelStore(selectRenderVariables);
-  const variables = useLabelStore(selectRenderPrintVariables);
+  const typedVariables = useLabelStore(selectRenderPrintVariables);
   const dataset = useLabelStore(selectRenderDataset);
   const columnMapping = useLabelStore(selectRenderColumnMapping);
-  const label = useLabelStore(selectRenderDesignLabel);
-  const active = buildActiveRow(dataset, columnMapping);
+  const label = useLabelStore(selectRenderPageLabel);
+  const variables = variablesOnRow(label, typedVariables);
+  const active = buildActiveRow(dataset, columnMapping, label);
   const clock = clockCtxFromLabel(label);
   return {
     variables,

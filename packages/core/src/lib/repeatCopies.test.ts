@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { canDecoupleRepeats, decoupledRepeats, exportableCopies, inPrintOrder, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
-import { isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
+import { canDecoupleRepeats, decoupledRepeats, inPrintOrder, printedRow, repeatSwitch, repeatToggle, toggledRepeat, type RepeatCtx } from "./repeatCopies";
+import { exportableCopies, isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
 import { repeatCopyPlacementFindings, copyFindingsBySource } from "./preflight";
 import { objectBoundsDots } from "./objectBounds";
 import { markerOf } from "../types/Variable";
@@ -27,7 +27,7 @@ function imported(src = SRC): Page {
 const ctx: RepeatCtx = { label: designAsPageLabel(liner), variables: [] };
 
 /** The copies of an object's leaves, each leaf's own in label order. */
-const copiesOf = (obj: LabelObject, on: RepeatCtx): LeafObject[] => getAllLeaves(inPrintOrder([obj], on)).filter(isRepeatCopy);
+const copiesOf = (obj: LabelObject, on: RepeatCtx): LeafObject[] => getAllLeaves(inPrintOrder([obj], on).objects).filter(isRepeatCopy);
 
 const group = (children: LabelObject[], over: Partial<GroupObject> = {}): GroupObject => ({
   id: "g", type: "group", x: 0, y: 0, rotation: 0, children, repeat: true, ...over,
@@ -194,7 +194,7 @@ describe("the copies of a repeating object", () => {
     if (!note || !box) throw new Error("fixture");
     expect(fields(generateZPL(liner, [group([{ ...note, includeInExport: false }, box])]))).toEqual(["^FO20,80", "^FO276,80", "^FO532,80"]);
     const hidden = group(imported().objects, { includeInExport: false });
-    expect(exportableCopies(inPrintOrder([hidden], ctx))).toEqual([]);
+    expect(exportableCopies(inPrintOrder([hidden], ctx).objects)).toEqual([]);
   });
 
   it("has no copies of an empty group", () => {
@@ -213,30 +213,35 @@ describe("the copies of a repeating object", () => {
   });
 });
 
-describe("withRepeatCopies", () => {
+describe("printedRow", () => {
   it("returns the objects themselves when nothing repeats", () => {
     const { objects } = imported();
-    expect(withRepeatCopies(objects, ctx)).toBe(objects);
-    const onOneLabel = [group(objects)];
-    expect(withRepeatCopies(onOneLabel, { label: designAsPageLabel(single), variables: [] })).toBe(onOneLabel);
+    expect(printedRow(objects, ctx).objects).toBe(objects);
+  });
+
+  it("adds no copy on a single label and drops the mark", () => {
+    const onOneLabel = [group(imported().objects)];
+    const printed = printedRow(onOneLabel, { label: designAsPageLabel(single), variables: [] }).objects;
+    expect(getAllLeaves(printed)).toEqual(getAllLeaves(onOneLabel));
+    expect(printed.map((o) => o.repeat)).toEqual([undefined]);
   });
 
   it("adds nothing on a second pass", () => {
-    const once = withRepeatCopies([group(imported().objects)], ctx);
-    expect(withRepeatCopies(once, ctx)).toBe(once);
+    const once = printedRow([group(imported().objects)], ctx).objects;
+    expect(printedRow(once, ctx).objects).toBe(once);
   });
 
   it("puts each copy right behind the leaf it repeats, inside a group too", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
-    expect(withRepeatCopies([{ ...text, repeat: true }, box], ctx).map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
-    const [printed] = withRepeatCopies([group([text, box])], ctx);
+    expect(printedRow([{ ...text, repeat: true }, box], ctx).objects.map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
+    const [printed] = printedRow([group([text, box])], ctx).objects;
     expect(getAllLeaves([printed!]).map((l) => l.type)).toEqual(["text", "text", "text", "box", "box", "box"]);
   });
 
   it("leaves a repeating group below the top level alone", () => {
     const nested = [group([group(imported().objects, { id: "inner" })], { repeat: undefined })];
-    expect(withRepeatCopies(nested, ctx)).toBe(nested);
+    expect(printedRow(nested, ctx).objects).toBe(nested);
   });
 });
 
@@ -649,7 +654,7 @@ describe("a repeating object in the export", () => {
 
 describe("repeatCopyPlacementFindings", () => {
   const row = designAsPageLabel(liner);
-  const copyLeaves = (objects: LabelObject[]) => exportableCopies(inPrintOrder(objects, { label: row, variables: [] }));
+  const copyLeaves = (objects: LabelObject[]) => inPrintOrder(objects, { label: row, variables: [] });
 
   it("flags a copy that prints off its label", () => {
     expect(repeatCopyPlacementFindings(copyLeaves([group(imported().objects)]), { label: row, variables: [] }, "mm")).toEqual([]);

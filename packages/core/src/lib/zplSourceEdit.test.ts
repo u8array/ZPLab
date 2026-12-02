@@ -10,7 +10,8 @@ import { generateMultiPageZPL } from "./zplGenerator";
 import { replayRiskFindings } from "./importReport";
 import { documentReplies } from "./documentReplies";
 import type { LabelConfig } from "../types/LabelConfig";
-import type { Page } from "../types/Group";
+import type { LabelObject, Page } from "../types/Group";
+import { importZplText } from "./zplImportService";
 import type { PrinterProfile } from "../types/PrinterProfile";
 import type { Variable } from "../types/Variable";
 
@@ -358,5 +359,38 @@ describe("a buffer that only queries the printer", () => {
   it("keeps a bare stream of immediate commands", () => {
     expect(applied("~HS")).toEqual(["~HS"]);
     expect(applied("~HS\n~HM")).toEqual(["~HS", "~HM"]);
+  });
+});
+
+describe("a source edit on a row of separate labels", () => {
+  // Two labels of 240 dots, 16 dots apart.
+  const row: LabelConfig = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+  const sku: Variable = { id: "v-sku", name: "sku", fnNumber: 1, defaultValue: "DEF" };
+  const [leaf] = importZplText("^XA\n^FO20,30^A0N,30,30^FDx^FS\n^XZ", 8).pages[0]?.objects ?? [];
+  const pages = [{ objects: [{ ...leaf, dirty: undefined, repeat: true, props: { ...(leaf as { props: object }).props, content: "«sku»" } } as LabelObject] }];
+  const source = generateMultiPageZPL(row, pages, [sku]);
+  const slots = (zpl: string) => zpl.match(/\^FN\d+\^FD[^^]*/g) ?? [];
+  const apply = (text: string, label: LabelConfig = row) =>
+    prepareSourceApply({ text, baseline: source, current: { label, pages, variables: [sku], printerProfile: {}, columnMapping: null } });
+
+  it("prints the same slots after the source is applied unchanged, with nothing to report", () => {
+    const plan = apply(`${source}\n`);
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(slots(source)).toEqual(["^FN1^FDDEF", "^FN101^FDDEF"]);
+    expect(slots(generateMultiPageZPL(plan.next.label, plan.next.pages, plan.next.variables))).toEqual(slots(source));
+    expect(plan.report.findings).toEqual([]);
+  });
+
+  it("reports a value typed into a later label's slot, as the labels of a row share one default", () => {
+    const plan = apply(source.replace("^FN101^FDDEF", "^FN101^FDOTHER"));
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(plan.report.findings.map((f) => `${f.kind} ${f.command}`)).toEqual(["rowDefaultDropped ^FN101"]);
+  });
+
+  it("keeps the slot of a later label as a variable of its own where the design has no such row", () => {
+    const plan = apply(`${source}\n`, { ...row, labelsAcross: { count: 2, gapMm: 2 } });
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(plan.next.variables.map((v) => v.fnNumber)).toEqual([1, 2]);
+    expect(plan.report.findings.map((f) => `${f.kind} ${f.command}`)).toEqual(["rowSlotRenumbered ^FN101 → ^FN2"]);
   });
 });

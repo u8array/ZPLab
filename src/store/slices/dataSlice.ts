@@ -7,7 +7,7 @@ import {
   type Variable,
 } from '@zplab/core/types/Variable';
 import { typedEntry, type TypedValues } from '@zplab/core/lib/printValues';
-import { selectEditorFrozen, selectSourceEditing } from '../labelStore.selectors';
+import { selectEditorFrozen, selectPrintTarget, selectSourceEditing } from '../labelStore.selectors';
 import { rewriteTemplateMarkersMap } from '../labelStore.internals';
 import type { LabelState } from '../labelStore';
 
@@ -66,6 +66,8 @@ export interface DataSlice {
   /** Move the canvas preview to a different row. Out-of-range indices
    *  are silently clamped; no-op when no dataset is loaded. */
   setActiveRow: (index: number) => void;
+  /** Move the canvas preview to the print before or after the one it shows. A print reads a whole row where every label is its own. */
+  stepActivePrint: (direction: -1 | 1) => void;
   setColumnMapping: (mapping: ColumnMapping | null) => void;
   /** Mapping-modal Apply: one atomic, single-undo-step mutation of variables,
    *  dataset, mapping and active row. Undo tracks variables+mapping only (rows
@@ -141,6 +143,11 @@ export const createDataSlice: StateCreator<LabelState, [], [], DataSlice> = (set
       if (clamped === ds.activeRowIndex) return {};
       return { dataset: { ...ds, activeRowIndex: clamped } };
     }),
+
+  stepActivePrint: (direction) => {
+    const target = selectPrintTarget(get(), direction);
+    if (target !== null) get().setActiveRow(target);
+  },
 
   setColumnMapping: (mapping) => {
     // Preview/source asymmetry: see selectSourceEditing's doc.

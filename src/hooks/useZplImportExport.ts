@@ -68,7 +68,8 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
         await useLabelStore.getState().hydrateLabelaryApiKey();
       }
       const s = useLabelStore.getState();
-      const job = { label: currentPageLabel(s), objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+      const label = currentPageLabel(s);
+      const job = { label, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping, label) };
       image = await renderLabelImageUrl(renderer, job, {
         labelary: selectLabelaryEndpoint(s),
         printTarget: s.printTarget,

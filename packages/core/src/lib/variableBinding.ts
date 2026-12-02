@@ -1,6 +1,7 @@
 import type { LabelObject } from "../types/Group";
-import { markerOf, type ColumnMapping, type Variable } from "../types/Variable";
+import { baseVariableOf, bindingId, labelIndexOf, markerOf, type ColumnMapping, type PrintedVariable, type Variable } from "../types/Variable";
 import { resolveTemplateMarkers } from "./fnTemplate";
+import { printStart, recordsOfPrint, recordsPerPrint, type AcrossLabel } from "./labelsAcross";
 import { channelDatesFrom, hasClockMarkers, resolveClockMarkers } from "./fcTemplate";
 import { clockDatesThunk, resolveMarkerChain, type CtrlParity, type ClockResolveCtx } from "./markerResolve";
 
@@ -22,28 +23,29 @@ export type RenderMode = "preview" | "schema";
 
 /** Empty dataset cells render as empty (no defaultValue fallback). */
 export function resolveVariableValue(
-  variable: Variable,
+  variable: PrintedVariable,
   active: ActiveRow | null,
   mode: RenderMode = "preview",
 ): string {
-  if (mode === "schema") return markerOf(variable.name);
-  if (!active) return variable.defaultValue;
-  const header = active.mapping.bindings[variable.id];
-  if (header === undefined) return variable.defaultValue;
-  const idx = active.headers.indexOf(header);
-  if (idx === -1) return variable.defaultValue;
-  return active.row[idx] ?? "";
+  if (mode === "schema") return markerOf(baseVariableOf(variable).name);
+  return (active && boundCell(variable, active)) ?? variable.defaultValue;
+}
+
+/** The cell the variable's label reads, undefined where the variable is bound to no column. */
+function boundCell(variable: Pick<PrintedVariable, "id" | "source">, active: ActiveRow): string | undefined {
+  const idx = boundColumnIndex(variable, active, active.mapping);
+  return idx === -1 ? undefined : active.records[labelIndexOf(variable)]?.[idx] ?? "";
 }
 
 export type VariableSource = "bound" | "orphan" | "default";
 
 /** bound=header exists in the dataset, orphan=bound to missing header, default=unbound. */
 export function getVariableSource(
-  variable: Variable,
+  variable: Pick<PrintedVariable, "id" | "source">,
   dataset: { headers: readonly string[] } | null,
   columnMapping: ColumnMapping | null,
 ): VariableSource {
-  const header = columnMapping?.bindings[variable.id];
+  const header = columnMapping?.bindings[bindingId(variable)];
   if (header === undefined) return "default";
   if (!dataset) return "default";
   return dataset.headers.includes(header) ? "bound" : "orphan";
@@ -51,7 +53,7 @@ export function getVariableSource(
 
 /** False when: no dataset, schema mode, unbound, or orphan. */
 export function shouldShowFallbackTint(
-  variable: Variable | undefined,
+  variable: Pick<PrintedVariable, "id" | "source"> | undefined,
   dataset: { headers: readonly string[] } | null,
   columnMapping: ColumnMapping | null,
   mode: RenderMode,
@@ -65,7 +67,7 @@ export function shouldShowFallbackTint(
 /** Recurse leaves through applyBindingToObject; preserves group structure. */
 export function applyBindingToTree<T extends LabelObject>(
   objects: readonly T[],
-  variables: readonly Variable[],
+  variables: readonly PrintedVariable[],
   active: ActiveRow | null,
   mode: RenderMode = "preview",
   /** Shared clock context so every leaf sees the same instant and the
@@ -93,20 +95,22 @@ export function applyBindingToTree<T extends LabelObject>(
   });
 }
 
+/** The records one print of the page reads, by label: one each on a row of separate labels, one alone on any other page.
+ *  A print the dataset does not fill holds fewer than the row has labels. */
 export interface ActiveRow {
   headers: readonly string[];
-  row: readonly string[];
-  mapping: ColumnMapping;
+  records: readonly (readonly string[])[];
+  mapping: Pick<ColumnMapping, "bindings">;
 }
 
 /** Dataset column a variable is bound to, or -1 when unbound / the header is
  *  missing from the dataset. The one place for the binding→column lookup. */
 export function boundColumnIndex(
-  variable: Pick<Variable, "id">,
+  variable: Pick<PrintedVariable, "id" | "source">,
   dataset: { headers: readonly string[] } | null,
   columnMapping: Pick<ColumnMapping, "bindings"> | null,
 ): number {
-  const header = columnMapping?.bindings[variable.id];
+  const header = columnMapping?.bindings[bindingId(variable)];
   if (header === undefined || !dataset) return -1;
   return dataset.headers.indexOf(header);
 }
@@ -119,7 +123,7 @@ export function boundColumnIndex(
 export function resolveForRow(
   raw: string,
   rowIdx: number,
-  variables: readonly Variable[],
+  variables: readonly PrintedVariable[],
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null,
   columnMapping: ColumnMapping | null,
   now: Date = new Date(),
@@ -159,41 +163,39 @@ export function variableSubstitutions(
   return out;
 }
 
-/** Null when no dataset, no mapping, or active index out of bounds. */
-export function buildActiveRow(
-  dataset: {
-    headers: readonly string[];
-    rows: readonly (readonly string[])[];
-    activeRowIndex: number;
-  } | null,
-  columnMapping: ColumnMapping | null,
-): ActiveRow | null {
-  if (!dataset || !columnMapping) return null;
-  const row = dataset.rows[dataset.activeRowIndex];
-  if (!row) return null;
-  return { headers: dataset.headers, row, mapping: columnMapping };
+interface ActiveDataset {
+  headers: readonly string[];
+  rows: readonly (readonly string[])[];
+  activeRowIndex: number;
 }
 
-/** The active row's bound cell for `variable`, or undefined when there is no
- *  active row or the variable isn't bound to a present column (unbound / stale
- *  header). A present-but-empty cell yields ""; unlike resolveVariableValue this
- *  never folds in the default, so editor hints can pick their own fallback. */
+/** The records of the print of `label` that reads the active one, null without dataset, mapping or active record. */
+export function buildActiveRow(dataset: ActiveDataset | null, columnMapping: ColumnMapping | null, label: AcrossLabel): ActiveRow | null {
+  if (!dataset || !columnMapping || !dataset.rows[dataset.activeRowIndex]) return null;
+  const perPrint = recordsPerPrint(label);
+  const records = recordsOfPrint(dataset.rows, printStart(dataset.activeRowIndex, perPrint), perPrint);
+  return { headers: dataset.headers, records, mapping: columnMapping };
+}
+
+/** The active record alone, for a reader that shows the dataset and no print. */
+export function buildActiveRecord(dataset: ActiveDataset | null, columnMapping: ColumnMapping | null): ActiveRow | null {
+  const record = dataset?.rows[dataset.activeRowIndex];
+  return dataset && columnMapping && record ? { headers: dataset.headers, records: [record], mapping: columnMapping } : null;
+}
+
+/** The bound cell of the active record, undefined where no record is active or the variable reads no present column.
+ *  A present but empty cell yields "", and unlike resolveVariableValue no default is folded in, so editor hints pick their own. */
 export function activeCellValue(
   variable: Pick<Variable, "id">,
   active: ActiveRow | null,
 ): string | undefined {
-  if (!active) return undefined;
-  const header = active.mapping.bindings[variable.id];
-  if (header === undefined) return undefined;
-  const idx = active.headers.indexOf(header);
-  if (idx === -1) return undefined;
-  return active.row[idx] ?? "";
+  return active ? boundCell(variable, active) : undefined;
 }
 
 /** Identity-preserving: returns same ref when unbound or unchanged. */
 export function applyBindingToObject<T extends LabelObject>(
   obj: T,
-  variables: readonly Variable[],
+  variables: readonly PrintedVariable[],
   active: ActiveRow | null = null,
   mode: RenderMode = "preview",
   /** Lazy-initialised inside the clock branch. */

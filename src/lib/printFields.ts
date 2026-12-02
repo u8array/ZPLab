@@ -8,7 +8,8 @@ import type { PreflightFinding } from "@zplab/core/lib/preflight";
 import type { LeafObject } from "@zplab/core/registry";
 import { exportableLeaves, pageLabelConfig } from "@zplab/core/types/Group";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
-import type { Variable } from "@zplab/core/types/Variable";
+import { baseVariableOf, type Variable } from "@zplab/core/types/Variable";
+import { printedRow } from "@zplab/core/lib/repeatCopies";
 import type { LabelState } from "../store/labelStore";
 import { sendsZpl, type OutputRoute } from "./outputChoice";
 
@@ -36,21 +37,23 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
     : askedVariables(variables, written, dataset, columnMapping);
   if (asked.length === 0) return [];
   const askedIds = new Set(asked.map((v) => v.id));
-  const active = buildActiveRow(dataset, columnMapping);
   const found = new Map<string, PreflightFinding[]>();
   for (const page of written) {
     const pageLabel = pageLabelConfig(label, page);
     const dpmm = effectiveDpmm(pageLabel);
     // Only the slots of the format the printer holds take a typed value.
     const reached = sendsZpl(route) && recallOnlyPath(pageLabel) !== undefined ? new Set(storedFormatSlotLeaves(pageLabel, page.objects, variables).map((leaf) => leaf.id)) : null;
-    const leaves = exportableLeaves(page.objects).filter((leaf) => reached?.has(leaf.id) ?? true);
+    // Every label of a row prints its own record.
+    const row = printedRow(page.objects, { label: pageLabel, variables: printed });
+    const leaves = exportableLeaves(row.objects).filter((leaf) => reached?.has(leaf.id) ?? true);
     // Only a field of an asked variable shows a finding, so the encoder runs on that field alone.
-    const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, printed).some((v) => askedIds.has(v.id))).map((leaf) => leaf.id));
-    const findings = valueFindings(leaves, { variables: printed, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
+    const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, row.variables).some((v) => askedIds.has(baseVariableOf(v).id))).map((leaf) => leaf.id));
+    const active = buildActiveRow(dataset, columnMapping, pageLabel);
+    const findings = valueFindings(leaves, leaves, { variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));
-    for (const [id, own] of findingsByVariable(findings, leaves, printed)) {
+    for (const [id, own] of findingsByVariable(findings, leaves, row.variables)) {
       const seen = found.get(id) ?? [];
       for (const f of own) if (!seen.some((known) => sameFindingLine(known, f))) seen.push(f);
       found.set(id, seen);

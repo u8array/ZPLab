@@ -8,14 +8,16 @@ export interface ValueEnv extends EncodeEnv {
   columnMapping: ColumnMapping | null;
 }
 
-/** The findings a value can raise, from the marker values and the encode of the printed value. */
+/** The findings a value can raise, from the marker values and the encode of the printed value.
+ *  Marker findings check every record of the dataset, so the leaves of the design suffice. The encode reads `printed`. */
 export function valueFindings(
   leaves: readonly LeafObject[],
+  printed: readonly LeafObject[],
   env: ValueEnv,
   encode: (leaf: LeafObject, resolved: LeafObject) => EncodeVerdict,
 ): PreflightFinding[] {
   return [
     ...markerValueFindings(leaves, { variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping }),
-    ...barcodeEncodeFindingsCore(leaves, env, encode),
+    ...barcodeEncodeFindingsCore(printed, env, encode),
   ];
 }

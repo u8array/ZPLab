@@ -141,7 +141,7 @@ describe("check digit of the value that prints", () => {
        props: { content, height: 50, moduleWidth: 2, printInterpretation: true, rotation: "N" } } as LabelObject as LeafObject);
   const row = (value: string): EncodeEnv => ({
     variables: [{ id: "v", name: "code", fnNumber: 1, defaultValue: "5901234123457" }],
-    active: { headers: ["ean"], row: [value], mapping: { bindings: { v: "ean" }, headerSnapshot: ["ean"] } },
+    active: { headers: ["ean"], records: [[value]], mapping: { bindings: { v: "ean" } } },
   });
   const mismatch = [{ objectId: "e", kind: "checkDigitMismatch", severity: "warning", detail: "0 ≠ 7" }];
 

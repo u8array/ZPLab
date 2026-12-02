@@ -6,6 +6,21 @@ import { isGroup, type LabelObject } from '../types/Group';
 import { renameTemplateMarkers, substituteTemplateMarker } from './fnTemplate';
 import { getObjectStringContent } from './variableBinding';
 
+/** The leaf with `fn` applied to its `content`. */
+function withMappedContent<T extends LabelObject>(leaf: T, fn: (content: string) => string): T {
+  const content = getObjectStringContent(leaf);
+  if (content === undefined) return leaf;
+  const mapped = fn(content);
+  if (mapped === content) return leaf;
+  const props = (leaf as { props: object }).props;
+  return { ...leaf, props: { ...props, content: mapped } } as T;
+}
+
+/** One leaf with its markers renamed. */
+export function renameLeafMarkers<T extends LabelObject>(leaf: T, renames: ReadonlyMap<string, string>): T {
+  return renames.size === 0 ? leaf : withMappedContent(leaf, (content) => renameTemplateMarkers(content, renames));
+}
+
 /** Apply `fn` to every leaf's `content` in a subtree. Identity-preserving on
  *  no change, so downstream memoisation survives an edit that touched nothing. */
 function mapLeafContent(
@@ -20,13 +35,9 @@ function mapLeafContent(
       changed = true;
       return { ...obj, children: nextChildren };
     }
-    const content = getObjectStringContent(obj);
-    if (content === undefined) return obj;
-    const mapped = fn(content);
-    if (mapped === content) return obj;
-    changed = true;
-    const props = (obj as { props: object }).props;
-    return { ...obj, props: { ...props, content: mapped } } as LabelObject;
+    const mapped = withMappedContent(obj, fn);
+    if (mapped !== obj) changed = true;
+    return mapped;
   });
   return changed ? next : objects;
 }

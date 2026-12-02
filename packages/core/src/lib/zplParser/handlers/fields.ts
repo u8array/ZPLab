@@ -1,4 +1,4 @@
-import { FN_NUMBER_MAX, FN_NUMBER_MIN, isValidVariablePrompt } from "../../../types/Variable";
+import { isValidVariablePrompt, isWritableSlot } from "../../../types/Variable";
 import { applySerialToLeaf } from "../../../registry/serialField";
 import { getEntry, isGs1Active } from "../../../registry";
 import { classifyField } from "../../variableField";
@@ -392,7 +392,8 @@ export function createFieldHandlers(
     // ^FN{n}"prompt": declares the slot and its prompt for the next field's ^FD default.
     FN(p, rest) {
       const n = int(p[0]);
-      if (n < FN_NUMBER_MIN || n > FN_NUMBER_MAX) {
+      // A slot of a later label of a row is kept as written, as only the import knows the row.
+      if (!isWritableSlot(n)) {
         notePartial(s.result, "^FN");
         return;
       }
