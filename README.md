@@ -189,27 +189,10 @@ On desktop, **File → Settings… → App → MCP** starts a local MCP server, 
 | `Enter` in the command list | Insert the highlighted command |
 | `Esc` in the command list or the ZPL reference | Follow the cursor again |
 
-## Coverage
+## ZPL commands
 
 <!-- coverage:start (generated from the command catalog by scripts/gen-coverage.mjs; run `pnpm coverage:gen`) -->
-132 of the 225 ZPL II commands are modelled in the browser. 15 more work with a connected printer on desktop and server. 2 more are planned for every build. 55 need a connected printer and are planned for desktop and server. See per-command coverage: [docs/zpl-coverage.md](docs/zpl-coverage.md).
-
-| Area | Modelled |
-|---|---|
-| Layout & flow | 15 / 15 |
-| Templates & variables | 3 / 3 |
-| Barcodes | 29 / 29 |
-| Fields | 16 / 17 |
-| Serialisation | 2 / 2 |
-| Encoding & language | 3 / 3 |
-| Clock & time | 4 / 4 |
-| Identity & access | 2 / 2 |
-| Graphics | 10 / 14 |
-| Media & feed | 9 / 9 |
-| Text & fonts | 14 / 15 |
-| Print quality | 10 / 18 |
-| Configuration & persistence | 4 / 5 |
-| Hardware / Host comm / RFID / Network | 11 / 89 |
+The **ZPL** panel accepts every ZPL II command. A command that ZPLab does not recognise stays in the source and exports as written. [Working with ZPL](#working-with-zpl) lists when it is dropped. ZPLab recognises 132 of the 225 commands in every build. On desktop and server, ZPLab also recognises 15 more that need a connected printer. Another 57 are planned. See per-command coverage: [docs/zpl-coverage.md](docs/zpl-coverage.md).
 <!-- coverage:end -->
 
 ## Limitations
