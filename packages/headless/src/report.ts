@@ -213,9 +213,6 @@ function geometryFor(
   pages: PageLike[],
   label: LabelConfig,
   measured?: ObjectBoundsCtx["measured"],
-  /** Ids whose payload does not encode: their box is the sample content's, so
-   *  it must not claim to be the real one. */
-  unencodable?: ReadonlySet<string>,
   /** Ids measured from a marker's default rather than rendered: exact enough to
    *  judge placement, not exact enough to call itself measured. */
   estimated?: ReadonlySet<string>,
@@ -234,7 +231,7 @@ function geometryFor(
     const boxes = leafBoxesDots(leaves, { label: pageLabelConfig(label, page), measured }).map(
       (b) => ({
         ...b,
-        approx: b.approx || unencodable?.has(b.id) === true || estimated?.has(b.id) === true,
+        approx: b.approx || estimated?.has(b.id) === true,
       }),
     );
     const byId = new Map(leaves.map((leaf) => [leaf.id, leaf]));
@@ -405,10 +402,7 @@ function reportCore(
   const estimated = seedResolvedTextSizes(pages, label, probed);
   const warnings = perPage(pages, label, (objects, pageLabel, i) =>
     preflightOf(objects, pageLabel, i, variables, probed));
-  const unencodable = new Set(
-    warnings.filter((w) => w.kind === "renderFailed").map((w) => w.objectId),
-  );
-  return { probed, notes, estimated, warnings, unencodable };
+  return { probed, notes, estimated, warnings };
 }
 
 /** boundReport over a parsed design, with the app's footprints as the wire carries them. */
@@ -441,7 +435,7 @@ export function boundReport(
     return {
       warnings: core.warnings,
       ...(core.notes.length > 0 ? { notes: core.notes } : {}),
-      ...geometryFor(pages, label, core.probed, core.unencodable, core.estimated),
+      ...geometryFor(pages, label, core.probed, core.estimated),
     };
   });
 }

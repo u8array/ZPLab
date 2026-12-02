@@ -12,6 +12,7 @@ import {
   BARCODE_1D_TYPES,
   STACKED_2D_TYPES,
   getEntry,
+  moduleWidthPropOf,
   heightFollowsModule,
 } from "@zplab/core/registry";
 import type { LeafObject } from "@zplab/core/registry";
@@ -154,11 +155,6 @@ function supportsCenteredResize(type: string): boolean {
   return (
     BARCODE_1D_TYPES.has(type) || !!getEntry(type)?.uniformScaleProp || SHAPE_REFLOW_TYPES.has(type)
   );
-}
-
-/** The ^BY name is the default, and the registry invariant pins it for every 1D type. */
-function moduleWidthPropOf(type: string): string {
-  return getEntry(type)?.moduleWidthProp ?? "moduleWidth";
 }
 
 /** The registry types its entries as any, so the one read through the declared name holds the cast. */

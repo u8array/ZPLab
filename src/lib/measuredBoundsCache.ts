@@ -44,7 +44,8 @@ function footprintsEqual(a: MeasuredFootprint, b: MeasuredFootprint): boolean {
     a.barLeftDots === b.barLeftDots &&
     a.barTopDots === b.barTopDots &&
     a.uprightBarWDots === b.uprightBarWDots &&
-    a.uprightBarHDots === b.uprightBarHDots
+    a.uprightBarHDots === b.uprightBarHDots &&
+    a.sample === b.sample
   );
 }
 

@@ -738,6 +738,24 @@ describe("encode preflight", () => {
   });
 });
 
+describe("barcode quiet zone", () => {
+  const code = (x: number) =>
+    ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [{ type: "code128", x, y: 10, props: { content: "12345678", height: 60 } }] }))
+      .warnings.filter((w) => w.kind === "barcodeQuietZone");
+
+  it("warns for a Code 128 on the label edge", () => {
+    expect(code(0)).toHaveLength(1);
+    expect(code(40)).toHaveLength(0);
+  });
+
+  it("warns renderFailed instead of barcodeQuietZone when the content does not encode", () => {
+    const kinds = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [{ type: "code128", x: 0, y: 10, props: { content: "(99)\u{1F600}", gs1: true, height: 60 } }] }))
+      .warnings.map((w) => w.kind);
+    expect(kinds).toContain("renderFailed");
+    expect(kinds).not.toContain("barcodeQuietZone");
+  });
+});
+
 describe("agent-facing reporting", () => {
   const label = (objects: Parameters<typeof createDraft>[0]["objects"], variables?: Parameters<typeof createDraft>[0]["variables"]) =>
     createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects, ...(variables ? { variables } : {}) });

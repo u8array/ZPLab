@@ -4,6 +4,7 @@
 
 import type { LeafObject } from "../registry";
 import type { LabelObject } from "../types/Group";
+import type { MeasuredFootprint } from "./objectBounds";
 import { errorMessage } from "./errorMessage";
 import { clampCodablockColumns, CODABLOCK_PREVIEW_COLUMNS_MIN } from "../registry/codablock";
 import { EC_PERCENT_MIN, EC_PERCENT_MAX } from "../registry/aztec";
@@ -1072,7 +1073,7 @@ function measureDisplayWith(
   bwip: BwipEngine,
   obj: LeafObject,
   dpmm: number,
-): BarcodeDisplaySize | null {
+): (BarcodeDisplaySize & { sample: boolean }) | null {
   const blank = isBlankBarcodeContent(getObjectStringContent(obj));
   let target = obj;
   let dims = blank ? null : barcodeDimsPx(bwip, obj, dpmm, dpmm);
@@ -1084,7 +1085,7 @@ function measureDisplayWith(
     if (!dims) return null;
   }
   const dim = getDisplaySize(target, dims, dpmm, dpmm);
-  return dim.w > 0 && dim.h > 0 ? dim : null;
+  return dim.w > 0 && dim.h > 0 ? { ...dim, sample: target !== obj } : null;
 }
 
 /** Why the leaf's OWN content does not encode, or null when it does.
@@ -1151,15 +1152,7 @@ export function measureBarcodeBoundsWith(
   bwip: BwipEngine,
   obj: LeafObject,
   dpmm: number,
-): {
-  width: number;
-  height: number;
-  barHeightDots: number;
-  barLeftDots: number;
-  barTopDots: number;
-  uprightBarWDots: number;
-  uprightBarHDots: number;
-} | null {
+): MeasuredFootprint | null {
   const dim = measureDisplayWith(bwip, obj, dpmm);
   if (!dim) return null;
   const d = (px: number) => pxToDots(px, dpmm, dpmm);
@@ -1171,6 +1164,7 @@ export function measureBarcodeBoundsWith(
     barTopDots: d(dim.barTopPx),
     uprightBarWDots: d(dim.upright.barW),
     uprightBarHDots: d(dim.upright.barH),
+    ...(dim.sample ? { sample: true } : {}),
   };
 }
 

@@ -6,7 +6,7 @@ import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { serialFieldData, serialSeed, type SerialMode } from './serialField';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from './transformHelpers';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
-import { barTooShortFindings, moduleTooSmallPreflight } from '../lib/barcodeScannability';
+import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { classifyField } from '../lib/variableField';
 import { isLoneMarker } from '../types/Variable';
 import { code128Mode, planCode128Fd } from '../lib/code128Plan';
@@ -60,6 +60,8 @@ export interface Barcode1DCoreConfig<P extends Barcode1DProps = Barcode1DProps> 
   firmwareData?: (content: string) => string;
   /** See {@link ObjectTypeCore.valuePreflight}. */
   valuePreflight?: ObjectTypeCore<P>['valuePreflight'];
+  /** See {@link ObjectTypeCore.quietZoneModules}. */
+  quietZoneModules?: number;
   /** Transform stored content into the ^FD payload (e.g. UPC-E prepends
    *  the number-system digit the spec requires). Default: identity. */
   fdContent?: (content: string) => string;
@@ -178,11 +180,9 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     controlChars: config.controlChars,
     ctrlNeedsOwnEscape: config.ctrlFdEncode !== undefined,
 
-    preflight: (obj, ctx) => [
-      ...moduleTooSmallPreflight<P>('moduleWidth')(obj, ctx),
-      ...barTooShortFindings(obj.props.height, ctx),
-    ],
+    preflight: moduleTooSmallPreflight<P>('moduleWidth'),
     valuePreflight: config.valuePreflight,
+    quietZoneModules: config.quietZoneModules,
 
     // heightLocked symbologies disable the transformer entirely; others scale
     // bar height with sy and module width with sx (clamped in the helper).

@@ -13,10 +13,10 @@ import { objectRotation } from "./rotation";
 import { resolveTextMode, type TextMode } from "./textMode";
 import { stripZplParamChars } from "../lib/zplParams";
 
-/** ^FO/^FT take whole dots and the firmware drops a fraction, so every
- *  emitted origin rounds by this one rule (a drag can leave half a dot). */
+/** ^FO/^FT take whole dots. A ZD230 prints a fractional origin at the dot rounded half up, so this keeps that dot. */
 export function wholeDot(v: number): number {
-  return Math.round(v);
+  // Math.round gives -0 just below zero, and + 0 turns it into 0.
+  return Math.round(v) + 0;
 }
 
 /** Emit `^FT` or `^FO` depending on how the object was originally positioned.
@@ -48,20 +48,8 @@ export function fieldPosZ(obj: LabelObjectBase): string {
   return `${fieldPos(obj)}${z}`;
 }
 
-/** Graphic leaf types whose ^FO/^FT origin comes from {@link graphicAnchorCoords}.
- *  For box, ellipse and image the model x/y already is that top-left. A line's
- *  x/y is an endpoint, so its emitted origin is the bbox top-left instead.
- *  Single source shared by the generator's home-shift drop test and the
- *  preflight off-label check. */
-export const GRAPHIC_ANCHOR_TYPES: ReadonlySet<string> = new Set([
-  "box",
-  "ellipse",
-  "image",
-  "line",
-]);
-
 /** Emitted ^FO/^FT origin coords for a graphic of footprint w x h at top-left
- *  (x, y). `^FO` emits the top-left verbatim; `^FT` anchors a bottom corner
+ *  (x, y). `^FO` emits the top-left; `^FT` anchors a bottom corner
  *  (spec p.205): bottom-left, or bottom-right when right-justified. The numeric
  *  half of {@link graphicAnchor}, also reused by the preflight off-label check
  *  so what it tests can't drift from what the generator emits. */
@@ -73,13 +61,25 @@ export function graphicAnchorCoords(
   positionType: LabelObjectBase["positionType"],
   justify: LabelObjectBase["fieldJustify"],
 ): { x: number; y: number } {
-  if (positionType !== "FT") return { x: wholeDot(x), y: wholeDot(y) };
-  return { x: wholeDot(justify === "R" ? x + w : x), y: wholeDot(y + h) };
+  const a = graphicAnchorUnrounded(x, y, w, h, positionType, justify);
+  return { x: wholeDot(a.x), y: wholeDot(a.y) };
 }
 
-/** Anchor command for a graphic of footprint w x h at top-left (x, y). Shared by
- *  every graphic emitter (box/ellipse/image, and the ^GB or ^GD box of a line). */
-export function graphicAnchor(
+/** {@link graphicAnchorCoords} before the origin rounds to a whole dot. */
+export function graphicAnchorUnrounded(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  positionType: LabelObjectBase["positionType"],
+  justify: LabelObjectBase["fieldJustify"],
+): { x: number; y: number } {
+  if (positionType !== "FT") return { x, y };
+  return { x: justify === "R" ? x + w : x, y: y + h };
+}
+
+/** Anchor command for a graphic of footprint w x h at top-left (x, y). */
+function graphicAnchor(
   x: number,
   y: number,
   w: number,
@@ -92,9 +92,16 @@ export function graphicAnchor(
   return justify === "R" ? `^FT${a.x},${a.y},1` : `^FT${a.x},${a.y}`;
 }
 
-/** {@link graphicAnchor} for an object whose `x`/`y` is the footprint top-left. */
-export function graphicFieldPos(obj: LabelObjectBase, w: number, h: number): string {
-  return graphicAnchor(obj.x, obj.y, w, h, obj.positionType, obj.fieldJustify);
+/** The anchor box of a graphic whose x/y is its top-left and whose props carry its size. */
+export function sizedAnchorBox(obj: LabelObjectBase & { props: { width: number; height: number } }) {
+  return { x: obj.x, y: obj.y, width: obj.props.width, height: obj.props.height };
+}
+
+export function graphicBoxAnchor(
+  obj: LabelObjectBase,
+  box: { x: number; y: number; width: number; height: number },
+): string {
+  return graphicAnchor(box.x, box.y, box.width, box.height, obj.positionType, obj.fieldJustify);
 }
 
 /** Symmetric with parser's ^LR state flip at ^LRN. */
@@ -183,6 +190,20 @@ export function textZplAnchorCoords(
   x: number;
   y: number;
 } {
+  const a = textAnchorUnrounded(obj, label, variables);
+  return { cmd: a.cmd, x: wholeDot(a.x), y: wholeDot(a.y) };
+}
+
+/** {@link textZplAnchorCoords} before the origin rounds to a whole dot. */
+export function textAnchorUnrounded(
+  obj: TextLikeObjForFieldPos,
+  label?: DeviceFontLabel,
+  variables?: readonly Variable[],
+): {
+  cmd: "FO" | "FT";
+  x: number;
+  y: number;
+} {
   const cmd = obj.positionType === "FT" ? "FT" : "FO";
   const p = obj.props;
   const anchorFontId = resolveDeviceFontId(p.fontId, p.printerFontName, label ?? {});
@@ -209,7 +230,7 @@ export function textZplAnchorCoords(
     blockExtentDots,
     blockReadingWidthDots,
   );
-  return { cmd, x: wholeDot(a.x), y: wholeDot(a.y) };
+  return { cmd, x: a.x, y: a.y };
 }
 
 /** Converts EM top-left model coord to ZPL anchor (cap-top/baseline). */

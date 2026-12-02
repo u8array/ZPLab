@@ -226,9 +226,6 @@ export const labelConfigSchema = z.object({
   /** Design-time safe-area inset (mm) from every edge. Drives the align/pin
    *  reference rect and a canvas guide; optional so older designs stay valid. */
   safeAreaMm: z.number().min(0).optional(),
-  /** Design-time minimum bar height (mm) for 1D barcodes. Preflight warns on
-   *  shorter bars; unset or 0 checks nothing. */
-  minBarHeightMm: z.number().min(0).optional(),
   /** The liner carries this many labels side by side. The canvas draws them, the print does not read it. */
   labelsAcross: z
     .object({
@@ -402,7 +399,6 @@ export const LABEL_CONFIG_FIELDS = {
   // dot value, so it is neither a per-label override nor itself scaled.
   dpmm: { scope: 'design', emits: true, scales: 'never' },
   safeAreaMm: { scope: 'design', emits: false, scales: 'never' },
-  minBarHeightMm: { scope: 'design', emits: false, scales: 'never' },
   labelsAcross: { scope: 'design', emits: false, scales: 'never' },
   emit1dZJustify: { scope: 'design', emits: true, scales: 'never' },
   printQuantity: { scope: 'perLabel', emits: true, scales: 'never', perFormat: true },

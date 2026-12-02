@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import { wrapReverse, graphicFieldPos, ZPL_COLORS, type ZplColor } from './zplHelpers';
+import { wrapReverse, graphicBoxAnchor, sizedAnchorBox, ZPL_COLORS, type ZplColor } from './zplHelpers';
 import { commitWidthHeightTransform } from './transformHelpers';
 
 export interface BoxProps {
@@ -42,6 +42,8 @@ export const box: ObjectTypeCore<BoxProps> = {
 
   commitTransform: commitWidthHeightTransform,
 
+  anchorBox: sizedAnchorBox,
+
   toZPL: (obj) => {
     const p = obj.props;
     // Emit `thickness` verbatim so a ZPL round-trip is lossless. Only
@@ -53,7 +55,7 @@ export const box: ObjectTypeCore<BoxProps> = {
       : p.thickness;
     return wrapReverse(
       p.reverse,
-      `${graphicFieldPos(obj, p.width, p.height)}^GB${p.width},${p.height},${t},${p.color},${p.rounding}^FS`,
+      `${graphicBoxAnchor(obj, sizedAnchorBox(obj))}^GB${p.width},${p.height},${t},${p.color},${p.rounding}^FS`,
     );
   },
 };

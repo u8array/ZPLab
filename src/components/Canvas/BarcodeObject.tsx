@@ -216,8 +216,9 @@ export function BarcodeObject({
       barTopDots: footprintBarTopDots,
       uprightBarWDots,
       uprightBarHDots,
+      ...(showSample ? { sample: true } : {}),
     });
-  }, [obj.id, footprintWDots, footprintHDots, footprintBarHDots, footprintBarLeftDots, footprintBarTopDots, uprightBarWDots, uprightBarHDots]);
+  }, [obj.id, footprintWDots, footprintHDots, footprintBarHDots, footprintBarLeftDots, footprintBarTopDots, uprightBarWDots, uprightBarHDots, showSample]);
   useEffect(() => () => clearMeasuredBounds(obj.id), [obj.id]);
 
   // ^FT anchor (bar base, left edge) -> bbox top-left, rotation-aware: N shifts
