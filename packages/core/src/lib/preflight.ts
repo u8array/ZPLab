@@ -1,15 +1,16 @@
-import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   barBoxDots,
+  boundsAreApprox,
   inkRunsLeftOfAnchor,
   objectBoundsDots,
   offLabelPlacement,
   ownLabelRectDots,
   type ObjectBoundsCtx,
 } from "./objectBounds";
-import { QUIET_ZONE_MODULES, quietZoneFindings } from "./barcodeScannability";
+import { quietZoneFindings } from "./quietZone";
 import { objectRotation } from "../registry/rotation";
-import { emittedAnchorDots } from "./emittedAnchor";
+import { atEmittedOrigin, emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
 import { GS1_GS, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
@@ -353,7 +354,7 @@ export function markerValueFindings(
 /** Current preflight findings for a page's leaves. Pass the EXPORTABLE leaves
  *  (includeInExport, not editor visibility) so the warnings track what actually
  *  prints. Pure projection of the document, recomputed as geometry and measured
- *  footprints settle. Runs the geometry (off-label) producer plus each type's
+ *  footprints settle. Runs the geometry producer, off-label and quiet zone, plus each type's
  *  own `preflight` producer (block-too-narrow, barcode module too small). */
 export function computePreflight(
   leaves: readonly LeafObject[],
@@ -364,13 +365,15 @@ export function computePreflight(
   for (const leaf of leaves) {
     // An unregistered type has no emitter/bounds producer, so it prints
     // nothing; flag it and skip the checks that dereference the entry.
-    if (getEntry(leaf.type) === undefined) {
+    const entry = getEntry(leaf.type);
+    if (entry === undefined) {
       findings.push({ objectId: leaf.id, kind: "unknownType", severity: PREFLIGHT_SEVERITY.unknownType });
       continue;
     }
     const content = getObjectStringContent(leaf);
     const emitted = getObjectStringContent(asEmitted(leaf));
-    const box = objectBoundsDots(leaf, ctx);
+    const placed = atEmittedOrigin(leaf, ctx);
+    const box = objectBoundsDots(placed, ctx);
     const textProps = leaf.type === "text"
       ? (leaf.props as { fontId?: string; printerFontName?: string })
       : undefined;
@@ -384,7 +387,7 @@ export function computePreflight(
       leaf.type === "text" && emitted !== undefined && isPrintedBlank(emitted, deviceFontId);
     if (!blankText) {
       const placement = offLabelPlacement(
-        emittedAnchorDots(leaf, ctx, box),
+        emittedAnchorDots(leaf, ctx),
         box,
         ctx.label,
         inkRunsLeftOfAnchor(leaf),
@@ -393,17 +396,16 @@ export function computePreflight(
         placement === "outside" ? "offLabelOutside" : placement === "clipped" ? "offLabelClipped" : null;
       if (kind) {
         findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
-      } else if (QUIET_ZONE_MODULES[leaf.type] !== undefined) {
-        // Measured from the bars, not the HRI. Past an edge the off-label
-        // finding already says more, so only a code on its label is checked.
-        const moduleDots = (leaf.props as { moduleWidth?: number }).moduleWidth ?? 0;
-        const bars = barBoxDots(leaf, ctx);
-        const qz = quietZoneFindings(leaf.type, moduleDots, objectRotation(leaf.props), bars, ownLabelRectDots(ctx.label, bars));
+      } else if (entry.quietZoneModules !== undefined && !boundsAreApprox(leaf, ctx.measured)) {
+        const moduleDots = (leaf.props as object as Record<string, unknown>)[moduleWidthPropOf(leaf.type)];
+        const bars = barBoxDots(placed, ctx);
+        const rect = ownLabelRectDots(ctx.label, bars);
+        const qz = quietZoneFindings(bars, rect, objectRotation(leaf.props), entry.quietZoneModules, Number(moduleDots));
         for (const r of qz) findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
       }
     }
 
-    const produce = getEntry(leaf.type)?.preflight;
+    const produce = entry.preflight;
     if (produce) {
       for (const r of produce(leaf, { label: ctx.label, unit })) {
         findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
@@ -417,8 +419,7 @@ export function computePreflight(
       // GS1 fields carry a structural GS separator (0x1D) between chained AIs,
       // and a MaxiCode carrier message (modes 2/3 only; 5 is plain EEC data)
       // is GS-delimited by spec; intentional, not smuggled, so drop GS first.
-      const leafEntry = getEntry(leaf.type);
-      const gs1 = isGs1Active(leafEntry, leaf.props);
+      const gs1 = isGs1Active(entry, leaf.props);
       if (gs1StaticUnparsed(leaf.type, leaf.props, content)) {
         findings.push({
           objectId: leaf.id,
@@ -437,7 +438,7 @@ export function computePreflight(
       // gap: an unencodable byte without any C0 (e.g. DEL plus Ä) drops
       // silently; C0_RE keys the drop loss, DEL alone is routing, not loss.
       const p = leaf.props as { serial?: unknown };
-      if (usesPlainCode128Escape(leafEntry, leaf.props) && !p.serial) {
+      if (usesPlainCode128Escape(entry, leaf.props) && !p.serial) {
         const templateFd = hasTemplateMarkers(resolveControlMarkers(content));
         const plan = planCode128Fd(content, templateFd ? "template" : "whole");
         for (const loss of plan.losses) {

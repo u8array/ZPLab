@@ -4,7 +4,7 @@ import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
 import { getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
-import { fdField, fnDeclaration, stripZplCommandChars, GRAPHIC_ANCHOR_TYPES, wholeDot } from '../registry/zplHelpers';
+import { fdField, fnDeclaration, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
 import { isRecallableFormatPath, storageKey, storageRefMatchesPath } from './storagePath';
@@ -32,9 +32,10 @@ import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type Leaf
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
-import { objectBoundsDots, type ObjectBoundsCtx } from './objectBounds';
+import type { ObjectBoundsCtx } from './objectBounds';
+import { emittedAnchorDots } from './emittedAnchor';
 import { formatFontDownloadFromPath } from './customFonts';
-import { graphicUploadLine, imageEmitDims, storedGraphicShips, uploadKey, type ImageProps } from '../registry/image';
+import { graphicUploadLine, storedGraphicShips, uploadKey, type ImageProps } from '../registry/image';
 
 function formatDownloadObject(m: CustomFontMapping): string | undefined {
   if (!m.embedInZpl || !m.path) return undefined;
@@ -1003,38 +1004,14 @@ function shiftObjectsByHome(
   variables: readonly Variable[],
 ): LabelObject[] {
   if (homeX === 0 && homeY === 0 && top === 0) return objects;
-  const ctx: ObjectBoundsCtx = { label };
-  // Tested as emitted: an origin of -0.3 prints at 0.
-  const off = (v: number) => wholeDot(v) < 0;
+  const ctx: ObjectBoundsCtx = { label, variables };
   const shiftOrDrop = (obj: LabelObject): LabelObject[] => {
     if (isGroup(obj)) {
       return [{ ...obj, children: obj.children.flatMap(shiftOrDrop) }];
     }
-    const x = obj.x - homeX;
-    const y = obj.y - homeY - top;
-    // ^FT graphics anchor at a bottom corner, so test the emitted anchor
-    // (footprint bottom, right edge when justify R) rather than the top-left.
-    if (obj.positionType === 'FT' && GRAPHIC_ANCHOR_TYPES.has(obj.type)) {
-      const b = objectBoundsDots(obj, ctx);
-      let w = b.width;
-      let h = b.height;
-      // Image emit dims differ from the footprint (byte-padded width, aspect
-      // height, R/B axis swap), so key the drop check off imageEmitDims like
-      // toZPL. Other graphics emit their footprint verbatim.
-      if (obj.type === 'image') {
-        const d = imageEmitDims(obj.props);
-        w = d.width;
-        h = d.height;
-      }
-      const anchorX = (obj.fieldJustify === 'R' ? b.x + w : b.x) - homeX;
-      const anchorY = b.y + h - homeY - top;
-      return off(anchorX) || off(anchorY) ? [] : [{ ...obj, x, y }];
-    }
-    // Gated 1D-R emits its right anchor (x+w); drop-test that, like graphics.
-    const ax = printerAnchoredX(obj, label, variables);
-    if (ax !== null) return off(ax - homeX) || off(y) ? [] : [{ ...obj, x, y }];
-    // ^FT text emits at a baseline, so for it this top-left check is approximate.
-    return off(x) || off(y) ? [] : [{ ...obj, x, y }];
+    const shifted = { ...obj, x: obj.x - homeX, y: obj.y - homeY - top };
+    const anchor = emittedAnchorDots(shifted, ctx);
+    return anchor.x < 0 || anchor.y < 0 ? [] : [shifted];
   };
   return objects.flatMap(shiftOrDrop);
 }

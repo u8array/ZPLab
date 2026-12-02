@@ -1,7 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
 import { SETUP_UPLOAD_MAX_CHARS, type SetupGraphic } from '../types/PrinterProfile';
-import { graphicFieldPos } from './zplHelpers';
+import { graphicBoxAnchor } from './zplHelpers';
 import { getImage } from '../lib/imageCache';
 import { gfaFromRaster, rasterizeMono, scaledHeightDots } from '../lib/imageToZpl';
 import { formatStoragePath, parseStoragePath, uploadedGraphicPath, type StoragePath } from '../lib/storagePath';
@@ -46,10 +46,8 @@ export function imageEmitRotation(p: ImageProps): ZplRotation {
   return p.storedAs || p.rawGf ? 'N' : objectRotation(p);
 }
 
-/** Emitted (byte-padded) footprint of the image field, axes swapped on a baked
- *  R/B rotation. Shared by toZPL and the generator's home-shift drop check so
- *  the two can't disagree on the anchor footprint. */
-export function imageEmitDims(p: ImageProps): { width: number; height: number } {
+/** Emitted, byte-padded footprint of the image field, axes swapped on a baked R/B rotation. */
+function imageEmitDims(p: ImageProps): { width: number; height: number } {
   if (isImageRotatable(p) && isAxisSwapped(objectRotation(p))) {
     return { width: gfByteWidth(imageEmitHeight(p)), height: p.widthDots };
   }
@@ -410,6 +408,9 @@ export const IMAGE_PROP_SPECS: PropSpecs<ImageProps> = {
   storedAs: { type: 'object' },
 };
 
+// Right-justified ^FT keys its x off the byte-padded ^GF width.
+const imageAnchorBox = (obj: { x: number; y: number; props: ImageProps }) => ({ x: obj.x, y: obj.y, ...imageEmitDims(obj.props) });
+
 export const image: ObjectTypeCore<ImageProps> = {
   label: 'Image',
   icon: 'img',
@@ -493,14 +494,12 @@ export const image: ObjectTypeCore<ImageProps> = {
     };
   },
 
+  anchorBox: imageAnchorBox,
+
   toZPL: (obj) => {
     const p = obj.props;
     const cached = getImage(p.imageId);
-    // Right-justified ^FT keys its x off the byte-padded ^GF width.
-    // imageEmitDims applies the R/B axis swap for cached images and also feeds
-    // the home-shift drop check, so the two agree.
-    const d = imageEmitDims(p);
-    const anchor = graphicFieldPos(obj, d.width, d.height);
+    const anchor = graphicBoxAnchor(obj, imageAnchorBox(obj));
     // Opaque graphic: re-emit the original ^GF verbatim at the (possibly moved)
     // field position. The bytes were never decoded, so there's nothing to regen.
     // Guarded here rather than at the input boundary: this is the one place that

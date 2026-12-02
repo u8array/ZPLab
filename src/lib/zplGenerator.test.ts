@@ -17,8 +17,8 @@ const BASE_LABEL: LabelConfig = {
 describe('NON_EMITTING_CONFIG_KEYS tripwire', () => {
   // A config key wrongly listed as non-emitting would skip the overlay drop and
   // export stale config. Lock the membership and prove each member is invariant.
-  it('lists exactly safeAreaMm, labelsAcross and minBarHeightMm', () => {
-    expect([...NON_EMITTING_CONFIG_KEYS].sort()).toEqual(['labelsAcross', 'minBarHeightMm', 'safeAreaMm']);
+  it('lists exactly safeAreaMm and labelsAcross', () => {
+    expect([...NON_EMITTING_CONFIG_KEYS].sort()).toEqual(['labelsAcross', 'safeAreaMm']);
   });
 
   it('changing safeAreaMm does not change generated ZPL', () => {
@@ -27,14 +27,6 @@ describe('NON_EMITTING_CONFIG_KEYS tripwire', () => {
         props: { content: 'Hi', fontHeight: 30, fontWidth: 0, rotation: 'N', reverse: false } },
     ] as unknown as LabelObject[];
     expect(generateZPL({ ...BASE_LABEL, safeAreaMm: 7 }, objs)).toBe(generateZPL(BASE_LABEL, objs));
-  });
-
-  it('changing minBarHeightMm does not change generated ZPL', () => {
-    const objs = [
-      { id: 'a', type: 'text', x: 10, y: 10, rotation: 0,
-        props: { content: 'Hi', fontHeight: 30, fontWidth: 0, rotation: 'N', reverse: false } },
-    ] as unknown as LabelObject[];
-    expect(generateZPL({ ...BASE_LABEL, minBarHeightMm: 10 }, objs)).toBe(generateZPL(BASE_LABEL, objs));
   });
 
   it('changing labelsAcross does not change generated ZPL', () => {
@@ -2653,8 +2645,7 @@ describe('generateZPL — ^FT graphic anchors (bottom corner, spec p.205)', () =
 });
 
 describe('generateZPL — a fractional position emits a whole-dot origin', () => {
-  // A drag or a unit conversion can leave x/y at a half dot. ^FO/^FT take
-  // integers, so every object rounds its origin the way text already does.
+  // A position from an older file can carry a half dot.
   const at = (zpl: string, dx = 0.5, dy = 0.5) =>
     parseSingle(zpl, 8).objects.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })) as LabelObject[];
   const fractionalOrigins = (zpl: string) =>
@@ -2701,20 +2692,33 @@ describe('generateZPL — a fractional position emits a whole-dot origin', () =>
     const exact = generateZPL(BASE_LABEL, at(src, 0, 0));
     const zpl = generateZPL(BASE_LABEL, at(src));
     expect(fractionalOrigins(zpl)).toEqual([]);
-    // Half a dot rounds up, so the field lands one dot right and down of the whole-dot one.
+    // Half a dot rounds up, so the origin moves one dot right and down.
     const [, x0, y0] = defined(exact.match(/\^F[OT](-?\d+),(-?\d+)/));
-    expect(zpl).toContain(`${Number(x0) + 1},${Number(y0) + 1}`);
+    expect(zpl).toMatch(new RegExp(`\\^F[OT]${Number(x0) + 1},${Number(y0) + 1}\\b`));
   });
 
   it('a home offset keeps a field whose origin rounds to 0', () => {
-    // 9.7 - 10 = -0.3 emits as ^FO0, so the field is not off the home edge.
+    // 9.7 - 10 = -0.3 rounds to ^FO0, inside the home edge.
     const box = { id: 'b', type: 'box', x: 9.7, y: 20, rotation: 0,
       props: { width: 100, height: 50, thickness: 2, filled: false, color: 'B', rounding: 0 } };
     const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [box] as unknown as LabelObject[]);
     expect(zpl).toContain('^FO0,20^GB100,50,2,B,0^FS');
   });
 
-  it('a box and a text at the same fractional x print at the same x', () => {
+  it('a home offset drops a line whose box starts left of the home', () => {
+    const line = { id: 'l', type: 'line', x: 60, y: 50, rotation: 0,
+      props: { angle: 180, length: 200, thickness: 3, color: 'B' } };
+    const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [line] as unknown as LabelObject[]);
+    expect(zpl).not.toContain('^GB200');
+  });
+
+  it('a home offset keeps an ^FT text whose baseline stays on the label', () => {
+    const text = parseSingle('^XA^FT50,60^A0N,30,30^FDHi^FS^XZ', 8).objects as LabelObject[];
+    expect(defined(text[0]).y).toBeLessThan(45);
+    expect(generateZPL({ ...BASE_LABEL, labelHomeY: 45 }, text)).toContain('^FT50,15');
+  });
+
+  it('a box and a text at the same fractional x emit the same x', () => {
     const objects = at('^XA^FO100,50^GB200,100,3,B,0^FS^FO100,200^A0N,30,30^FDHi^FS^XZ');
     const xs = [...generateZPL(BASE_LABEL, objects).matchAll(/\^FO(-?[\d.]+),/g)].map((m) => m[1]);
     expect(xs).toEqual(['101', '101']);

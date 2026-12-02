@@ -32,6 +32,8 @@ export const code128CoreConfig: Barcode1DCoreConfig<Code128Props> = {
   ctrlFdEncode: code128ControlFd,
   fdPlainEscape: code128PlainFd,
   hri: { formatHri: formatCode128Hri },
+  // ISO/IEC 15417.
+  quietZoneModules: 10,
   zplCommand: (p) => {
     const interp = p.printInterpretation ? 'Y' : 'N';
     const check = p.checkDigit ? 'Y' : 'N';

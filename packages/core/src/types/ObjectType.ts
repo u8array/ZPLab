@@ -137,6 +137,10 @@ export interface ObjectTypeCore<P extends object = object> {
   ) => PreflightProducerResult[];
   /** Only for barcodes; checks the resolved content, the value that prints. */
   valuePreflight?: (content: string) => PreflightProducerResult[];
+  /** Only for barcodes. The modules the symbology needs clear between its bars and the label edge. */
+  quietZoneModules?: number;
+  /** Only for graphics. The footprint the ^FO/^FT anchors. */
+  anchorBox?: (obj: LabelObjectBase & { props: P }) => { x: number; y: number; width: number; height: number };
 }
 
 // The UI half (ObjectTypeUi, ObjectPanelsMap) lives in registry/panelTypes.ts:

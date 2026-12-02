@@ -23,9 +23,10 @@ export function snapToGrid(value: number, gridDots: number): number {
  * a multi-selection keeps its relative offsets.
  */
 export function gridSnapDelta(box: BoundingBoxDots, gridDots: number): { dx: number; dy: number } {
+  // An inch grid can fall between dots, and a position is stored in whole dots.
   return {
-    dx: snapToGrid(box.x, gridDots) - box.x,
-    dy: snapToGrid(box.y, gridDots) - box.y,
+    dx: Math.round(snapToGrid(box.x, gridDots) - box.x),
+    dy: Math.round(snapToGrid(box.y, gridDots) - box.y),
   };
 }
 
@@ -41,7 +42,8 @@ export function smartSnapDelta(
   lines?: SnapLines,
 ): { dx: number; dy: number; guides: SnapGuide[] } {
   const r = computeSnap(box, others, threshold, labelRect, labelRect, lines);
-  return { dx: r.x - box.x, dy: r.y - box.y, guides: r.guides };
+  // Centring an odd size against an even one lands on a half dot.
+  return { dx: Math.round(r.x - box.x), dy: Math.round(r.y - box.y), guides: r.guides };
 }
 
 /** Bar boxes, so a barcode's text cannot pull the symbol. */
