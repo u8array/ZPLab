@@ -256,6 +256,8 @@ export interface FieldState {
   pendingFD: string | null;
   /** First truncating ^FH escape in the pending data, judged at flush. */
   pendingHexControl: SpannedToken | null;
+  /** An ^RF or ^WT came since the last ^FS, so the field's ^FD is tag content. */
+  encodesTag: boolean;
   /** The opener token's span, null until ^FO/^FT; content since it is what a missing ^FS loses. */
   openedAt: SourceSpan | null;
   /** objects.length at the opener: graphics push at their command, so a discard truncates back to it. */
@@ -745,6 +747,7 @@ export function freshFieldState(): FieldState {
     fieldType: null,
     pendingFD: null,
     pendingHexControl: null,
+    encodesTag: false,
     openedAt: null,
     objBase: 0,
     bgAtOpen: null,

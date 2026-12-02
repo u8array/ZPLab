@@ -836,13 +836,21 @@ describe('parseZPL — ^IL image load', () => {
     expect(page.overlay?.openTail).toBeUndefined();
   });
 
-  it('keeps its own bytes while text without an opener stays unlinked', () => {
+  it('keeps its own bytes beside text without an opener', () => {
     const zpl = '^XA^ILR:A.GRF^A0N,20,20^FDx^FS^XZ';
     const r = parseSingle(zpl, 8, { captureOverlay: true });
     expect(r.objects.map((o) => o.type)).toEqual(['image', 'text']);
     const span = defined(r.objectSpans?.get(defined(r.objects[0]).id));
     expect(zpl.slice(span.start, span.end)).toBe('^ILR:A.GRF');
-    expect(r.objectSpans?.size).toBe(1);
+    const text = defined(r.objectSpans?.get(defined(r.objects[1]).id));
+    expect(zpl.slice(text.start, text.end)).toBe('^FDx^FS');
+  });
+
+  it('gives a box without an opener the ^FX run it took as its comment', () => {
+    const zpl = '^XA^FXnote^GB100,100,3^FS^XZ';
+    const r = parseSingle(zpl, 8, { captureOverlay: true });
+    const span = defined(r.objectSpans?.get(defined(r.objects[0]).id));
+    expect(zpl.slice(span.start, span.end)).toBe('^FXnote^GB100,100,3^FS');
   });
 
   it('owns the ^FX run it took as its comment, so a move re-emits the comment once', () => {
