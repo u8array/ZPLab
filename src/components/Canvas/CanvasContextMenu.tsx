@@ -17,6 +17,8 @@ import {
   ArrowDownTrayIcon,
   PlusIcon,
   Squares2X2Icon,
+  ViewColumnsIcon,
+  LinkSlashIcon,
 } from "@heroicons/react/16/solid";
 import { ContextMenu, type MenuAction, type MenuSection } from "../ui/ContextMenu";
 
@@ -35,6 +37,8 @@ const ICONS: Record<string, IconType> = {
   toBack: ChevronDoubleDownIcon,
   group: RectangleGroupIcon,
   ungroup: RectangleStackIcon,
+  repeat: ViewColumnsIcon,
+  decouple: LinkSlashIcon,
   copyZplSelected: CodeBracketIcon,
   copyZplLabel: CodeBracketIcon,
   copyImageSelected: PhotoIcon,

@@ -45,6 +45,14 @@ describe("what a reparse cannot carry over", () => {
     expect(d.excludedLost).toBe(1);
   });
 
+  it("counts a repeating object the reparse brings back without its mark", () => {
+    const before = [leaf("a", { repeat: true }), leaf("b")];
+    const after = [leaf("a2"), leaf("b2"), leaf("a3"), leaf("a4")];
+    const d = diffEditorState(snapshot([page(before)]), snapshot([page(after)]));
+    expect(d.repeatsLost).toBe(1);
+    expect(editorLossAxes(d)).toEqual([{ axis: "repeats", n: 1 }]);
+  });
+
   it("matches variables by ^FN slot: a gone slot is lost, a kept slot with a new name is renamed", () => {
     const d = diffEditorState(
       snapshot([page([])], [vari("v1", "LOT", 1), vari("v2", "SKU", 2)]),

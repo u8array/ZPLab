@@ -41,6 +41,14 @@ describe("sendZpl", () => {
     expect(zpl.match(/\^XFR:LBL\.ZPL/g)).toHaveLength(3);
   });
 
+  it("stores the copies of a repeating object behind their object", () => {
+    const box = { id: "b", type: "box", x: 20, y: 80, rotation: 0, repeat: true, props: { width: 50, height: 50, thickness: 2 } } as never;
+    const row = [{ ...pages[0]!, objects: [box, ...pages[0]!.objects] }];
+    const stored = () => (sendZpl(useLabelStore.getState()).match(/\^FO\d+,\d+/g) ?? []).map((f) => f.slice(3));
+    useLabelStore.setState({ label: { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } }, pages: row, dataset, columnMapping: { bindings: { v1: "sku" }, headerSnapshot: ["sku"] } });
+    expect(stored()).toEqual(["20,80", "276,80", "532,80", "10,15"]);
+  });
+
   it("asks the page's host commands once per job, in the first recall block", () => {
     useLabelStore.setState({ pages: [{ ...pages[0]!, hostCommands: ["~HS"] }], dataset, columnMapping: { bindings: { v1: "sku" }, headerSnapshot: ["sku"] } });
     const zpl = sendZpl(useLabelStore.getState());

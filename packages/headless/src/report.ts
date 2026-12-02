@@ -12,6 +12,8 @@ import { isBarcode, isRightAnchoredField } from "@zplab/core/lib/objectBounds";
 import { boxCornerRadii } from "@zplab/core/lib/shapeGeometry";
 import {
   computePreflight,
+  repeatCopyPlacementFindings,
+  copyFindingsBySource,
   gs1NormalizationFindings,
   templateFieldFindings,
   PREFLIGHT_KINDS,
@@ -30,6 +32,7 @@ import { isControlBody } from "@zplab/core/types/controlKey";
 import { markerRe } from "@zplab/core/types/Variable";
 import { CLOCK_BODY_RE } from "@zplab/core/types/clockMarker";
 import { clockBodyLength } from "@zplab/core/lib/fcTemplate";
+import { exportableCopies, inPrintOrder, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
 import {
   exportableLeaves,
   getAllLeaves,
@@ -83,6 +86,12 @@ const toWarning =
     ...(f.detail !== undefined ? { detail: f.detail } : {}),
   });
 
+/** Off-label copies of repeating objects under the id of the object they repeat. */
+function copyPlacementFindings(objects: LabelObject[], ctx: ObjectBoundsCtx & RepeatCtx, own: readonly PreflightFinding[]): PreflightFinding[] {
+  const copyLeaves = exportableCopies(inPrintOrder(objects, ctx));
+  return copyFindingsBySource(repeatCopyPlacementFindings(copyLeaves, ctx, "mm"), own);
+}
+
 function preflightOf(
   objects: LabelObject[],
   label: PageLabel,
@@ -92,8 +101,11 @@ function preflightOf(
 ): PreflightWarning[] {
   const leaves = exportableLeaves(objects);
   const warn = toWarning(pageIndex);
+  const ctx = { label, measured, variables };
+  const own = computePreflight(leaves, ctx, "mm");
   return [
-    ...computePreflight(leaves, { label, measured, variables }, "mm").map(warn),
+    ...own.map(warn),
+    ...copyPlacementFindings(objects, ctx, own).map(warn),
     // Not keyed on the probe, since a bad EAN measures fine and still fails to encode.
     ...valueFindings(
       leaves,

@@ -29,6 +29,8 @@ import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel 
 import type { ZplEmitContext } from '../types/ZplEmit';
 import type { Variable } from '../types/Variable';
 import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type LeafObject, type Page } from '../types/Group';
+import { pageWithRepeatCopies, withRepeatCopies } from './repeatCopies';
+import { repeatCopySource } from './repeatCopyId';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
@@ -49,6 +51,8 @@ function emitFieldBody(obj: LeafObject, emitCtx: ZplEmitContext): string {
   const zpl = getEntry(obj.type)?.toZPL(obj, emitCtx) ?? '';
   return obj.comment ? `^FX${stripZplCommandChars(obj.comment)}\n${zpl}` : zpl;
 }
+
+const endsField = (zpl: string): boolean => /\^FS\s*$/i.test(zpl);
 
 /** ^FO x/y maximum (spec p. 201). */
 const FO_MAX = 32000;
@@ -230,10 +234,12 @@ export interface EmitSpan {
  *  hidden/excluded/dropped leaves have none. */
 export function generateMultiPageZplWithMap(
   label: LabelConfig,
-  pages: Page[],
+  designPages: Page[],
   variables: readonly Variable[] = [],
   design: readonly Variable[] = variables,
 ): { text: string; spans: EmitSpan[]; blocks: SourceSpan[] } {
+  // Before any walk, so replay, upload ledger and regeneration share one object list.
+  const pages = designPages.map((p) => pageWithRepeatCopies(p, label, variables));
   let out = '';
   const spans: EmitSpan[] = [];
   const blocks: SourceSpan[] = [];
@@ -653,8 +659,16 @@ function emitPageBlock(
   // New objects are appended after all segments, so they must sit at the model
   // tail. If a segment-linked object follows a new one in model order, appending
   // would reorder it; fall back to full regeneration (model order).
+  // A copy prints right behind the segment of the leaf it repeats,
+  // unless that segment holds the end of its format, then it goes to the tail.
+  const insideFormat = new Set(overlay.segments.flatMap((s) => (s.kind === 'object' && !/\^XZ/i.test(s.text) ? [s.objectId] : [])));
+  const segmentBehind = (l: LabelObject): string | undefined => {
+    const source = repeatCopySource(l.id);
+    return source !== null && insideFormat.has(source) ? source : undefined;
+  };
   let sawNew = false;
   for (const l of exportable) {
+    if (segmentBehind(l) !== undefined) continue;
     if (!segmentIds.has(l.id)) sawNew = true;
     else if (sawNew) return regen();
   }
@@ -733,6 +747,14 @@ function emitPageBlock(
   // block's ^CW sits after the field. Aliasing is a whole-document
   // normalization that only the model generator needs.
   const dirtyShiftedById = new Map(dirtyShifted.map((o) => [o.id, o]));
+  const newFields = newShifted.filter((o): o is LeafObject => !isGroup(o));
+  const copiesBehind = new Map<string, LeafObject[]>();
+  const tailFields: LeafObject[] = [];
+  for (const field of newFields) {
+    const source = segmentBehind(field);
+    if (source === undefined) tailFields.push(field);
+    else copiesBehind.set(source, [...(copiesBehind.get(source) ?? []), field]);
+  }
 
   const out: string[] = [];
   let spans: ObjectSpan[] = [];
@@ -751,6 +773,8 @@ function emitPageBlock(
     if (headerLines.length > 0) push(`${headerLines.join(sep)}${sep}`);
   };
 
+  const generatedBody = (leaf: LeafObject): string => emitFieldBody(leaf, emitCtx).replaceAll('\n', sep);
+
   const replayedUploads: string[] = [];
   for (const [i, seg] of overlay.segments.entries()) {
     if (seg.kind !== 'object') {
@@ -764,33 +788,36 @@ function emitPageBlock(
     // object segment
     const live = exportableById.get(seg.objectId);
     if (!live) continue; // deleted or hidden
-    if (!live.dirty && !binarySegIds.has(seg.objectId)) {
-      const start = offset;
-      push(seg.text);
-      spans.push({ objectId: seg.objectId, start, end: offset });
-      continue;
-    }
-    emitHeaderOnce(); // template/clock header precedes the first regenerated field
+    const copies = copiesBehind.get(seg.objectId) ?? [];
+    const replays = !live.dirty && !binarySegIds.has(seg.objectId);
+    if (!replays || copies.length > 0) emitHeaderOnce(); // template/clock header precedes the first regenerated field
     const shifted = dirtyShiftedById.get(seg.objectId);
-    if (shifted && !isGroup(shifted)) {
+    let body: string | undefined;
+    if (replays) body = seg.text;
+    else if (shifted && !isGroup(shifted)) body = generatedBody(shifted);
+    if (body !== undefined) {
       const start = offset;
-      push(emitFieldBody(shifted, emitCtx).replaceAll('\n', sep));
+      push(body);
       spans.push({ objectId: seg.objectId, start, end: offset });
+      // A field that only the end of its format closed needs `^FS` before the copy behind it.
+      if (copies.length > 0 && !endsField(body)) push('^FS');
+    }
+    for (const copy of copies) {
+      push(sep);
+      const start = offset;
+      push(generatedBody(copy));
+      spans.push({ objectId: copy.id, start, end: offset });
     }
   }
 
   let result = out.join('');
 
-  if (newShifted.length > 0) {
+  if (tailFields.length > 0) {
     const entries: { objectId?: string; text: string }[] = [];
     if (!headerEmitted && headerLines.length > 0) {
       entries.push(...headerLines.map((text) => ({ text })));
     }
-    for (const o of newShifted) {
-      if (!isGroup(o)) {
-        entries.push({ objectId: o.id, text: emitFieldBody(o, emitCtx).replaceAll('\n', sep) });
-      }
-    }
+    for (const o of tailFields) entries.push({ objectId: o.id, text: generatedBody(o) });
     const block = entries.map((e) => e.text).join(sep);
     // New fields go inside the block, just before ^XZ. ZPL command letters are
     // case-insensitive; check the common uppercase form first, then a regex on
@@ -801,7 +828,7 @@ function emitPageBlock(
     const at = idx >= 0 ? idx : result.length + sep.length;
     // Appending straight behind a field ^XZ closed would make the printer drop it.
     // A regenerated or deleted tail already ends in ^FS, so the bytes decide, not the flag.
-    const lead = overlay.openTail && !/\^FS\s*$/i.test(result.slice(0, at)) ? `^FS${sep}` : '';
+    const lead = overlay.openTail && !endsField(result.slice(0, at)) ? `^FS${sep}` : '';
     const grown = lead.length + block.length + sep.length;
     spans = spans.flatMap((s) =>
       s.start >= at
@@ -869,11 +896,13 @@ export function storedFormatSlotLeaves(label: PageLabel, objects: LabelObject[],
  *  every slot once the printer holds it, since a stored ^FD seals its slot against the recall (ZD230). */
 function planRecalls(
   label: PageLabel,
-  objects: LabelObject[],
+  designObjects: LabelObject[],
   variables: readonly Variable[],
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] },
   columnMapping: { bindings: Record<string, string> },
 ): { template: PageBlock; path: string; recalls: RecallEntry[] } {
+  // The template stores the copies of a repeating object, so they donate like any leaf.
+  const objects = withRepeatCopies(designObjects, { label, variables });
   const identity = (s: string) => s;
   const recallOnly = recallOnlyPath(label) !== undefined;
   // Only leaves that emit an ^FN in the stored template may donate their
@@ -1029,7 +1058,7 @@ export function planFieldEmission(
   const homeX = label.labelHomeX ?? 0;
   const homeY = label.labelHomeY ?? 0;
   const top = label.labelTop ?? 0;
-  const shifted = shiftObjectsByHome(objects, homeX, homeY, top, label, variables);
+  const shifted = shiftObjectsByHome(withRepeatCopies(objects, { label, variables }), homeX, homeY, top, label, variables);
 
   const { headerLines, emitCtx } = planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots);
 

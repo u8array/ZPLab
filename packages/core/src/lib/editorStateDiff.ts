@@ -1,4 +1,4 @@
-import { isGroup, type LabelObject, type Page } from "../types/Group";
+import { isGroup, isRepeating, type LabelObject, type Page } from "../types/Group";
 import { matchVariablesByFn, type Variable } from "../types/Variable";
 
 /** Editor state a full-document reparse loses: ZPL has no wire form for any of it.
@@ -8,6 +8,8 @@ export interface EditorStateDiff {
   namesLost: number;
   lockedLost: number;
   hiddenLost: number;
+  /** Repeating objects whose copies came back as objects of their own. */
+  repeatsLost: number;
   /** Excluded nodes gone after the apply, subtree included. */
   excludedLost: number;
   /** Variables whose ^FN slot vanished from the stream entirely. */
@@ -18,7 +20,7 @@ export interface EditorStateDiff {
   mappingLost: number;
 }
 
-export type EditorLossAxis = 'groups' | 'names' | 'flags' | 'excluded' | 'variables' | 'mapping';
+export type EditorLossAxis = 'groups' | 'names' | 'flags' | 'repeats' | 'excluded' | 'variables' | 'mapping';
 
 /** The loss axes with a non-zero count, the ONE answer to "is this diff a
  *  loss" for both the confirmation gate and the displayed lines. `excluded`
@@ -28,6 +30,7 @@ export function editorLossAxes(d: EditorStateDiff): { axis: EditorLossAxis; n: n
     { axis: 'groups', n: d.groupsDissolved },
     { axis: 'names', n: d.namesLost },
     { axis: 'flags', n: d.lockedLost + d.hiddenLost },
+    { axis: 'repeats', n: d.repeatsLost },
     { axis: 'excluded', n: d.excludedLost },
     { axis: 'variables', n: d.variablesRenamed.length + d.variablesLost.length },
     { axis: 'mapping', n: d.mappingLost },
@@ -65,7 +68,7 @@ export function diffEditorState(
   // An excluded node drops its whole subtree (the exportableLeaves rule);
   // those nodes count on the excluded axis alone, never twice.
   const count = (pages: readonly Page[]) => {
-    const c = { groups: 0, names: 0, locked: 0, hidden: 0, excluded: 0 };
+    const c = { groups: 0, names: 0, locked: 0, hidden: 0, repeats: 0, excluded: 0 };
     const walk = (list: readonly Page["objects"][number][], underExcluded: boolean): void => {
       for (const o of list) {
         const dropped = underExcluded || o.includeInExport === false;
@@ -75,6 +78,7 @@ export function diffEditorState(
           if (o.name) c.names++;
           if (o.locked) c.locked++;
           if (o.visible === false) c.hidden++;
+          if (isRepeating(o)) c.repeats++;
         }
         if (isGroup(o)) walk(o.children, dropped);
       }
@@ -97,6 +101,7 @@ export function diffEditorState(
     namesLost: lostCount(before.names, after.names),
     lockedLost: lostCount(before.locked, after.locked),
     hiddenLost: lostCount(before.hidden, after.hidden),
+    repeatsLost: lostCount(before.repeats, after.repeats),
     excludedLost: lostCount(before.excluded, after.excluded),
     variablesLost,
     variablesRenamed,

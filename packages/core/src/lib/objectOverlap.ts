@@ -5,6 +5,7 @@
 import type { LeafObject } from "../registry";
 import {
   boundsAreApprox,
+  boxIntersection,
   objectBoundsDots,
   type BoundingBoxDots,
   type ObjectBoundsCtx,
@@ -43,14 +44,6 @@ export interface OverlapDots {
   approx: boolean;
 }
 
-function intersect(a: BoundingBoxDots, b: BoundingBoxDots): BoundingBoxDots | null {
-  const x = Math.max(a.x, b.x);
-  const y = Math.max(a.y, b.y);
-  const width = Math.min(a.x + a.width, b.x + b.width) - x;
-  const height = Math.min(a.y + a.height, b.y + b.height) - y;
-  return width > 0 && height > 0 ? { x, y, width, height } : null;
-}
-
 /** Overlap-count cap. The pairwise scan is O(n²); an unbounded result also
  *  bloats the agent payload. Past this the layout is degenerate anyway, so
  *  stop and let the caller flag truncation. */
@@ -71,7 +64,7 @@ export function computeOverlaps(
     for (let j = i + 1; j < boxes.length && out.length < cap; j++) {
       const bj = boxes[j];
       if (!bj) continue;
-      const rect = intersect(bi.box, bj.box);
+      const rect = boxIntersection(bi.box, bj.box);
       if (!rect || (keep && !keep(bi, bj))) continue;
       out.push({ a: bi.id, b: bj.id, ...rect, approx: bi.approx || bj.approx });
     }

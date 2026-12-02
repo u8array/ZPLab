@@ -135,6 +135,15 @@ describe("headless tools", () => {
     expect(dupSlot.ok).toBe(false);
   });
 
+  it("rejects an object id that reads as a repeat copy's, in a draft and in a patch", () => {
+    const posing = { ...textObject("a", "x"), id: "a~label1" };
+    const draft = createDraft({ widthMm: 50, heightMm: 30, dpmm: 8, objects: [posing] });
+    expect(draft.ok).toBe(false);
+    expect(JSON.stringify(draft)).toContain("~label");
+    const created = ok(createDraft({ widthMm: 50, heightMm: 30, dpmm: 8, objects: [] }));
+    expect(patchDesign(created.designFile, [{ op: "add", object: posing }]).ok).toBe(false);
+  });
+
   it("edits an existing design without rebuilding it", () => {
     const created = ok(createDraft({
       widthMm: 100, heightMm: 50, dpmm: 8,
@@ -533,6 +542,18 @@ describe("headless tools", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.errors[0]).toMatch(/object limit/);
+  });
+
+  it("reports a repeating group's box once, however many of its copies run off their labels", () => {
+    // Labels of 384 dots. The box and its copy both reach 116 dots over the right edge.
+    const box = { id: "b", type: "box", x: 300, y: 50, rotation: 0, props: { width: 200, height: 20, thickness: 2, filled: false, color: "B", rounding: 0 } };
+    const df = {
+      schemaVersion: 3,
+      label: { widthMm: 100, heightMm: 50, dpmm: 8, labelsAcross: { count: 2, gapMm: 4 } },
+      pages: [{ objects: [{ id: "g", type: "group", x: 0, y: 0, rotation: 0, repeat: true, children: [box] }] }],
+    };
+    expect(ok(validateDraft(df)).warnings.filter((w) => w.kind.startsWith("offLabel")).map((w) => w.objectId)).toEqual(["b"]);
+    expect(ok(exportZpl(df)).zpl.match(/\^GB/g)).toHaveLength(2);
   });
 
   it("reports an object in a gap between the labels of a row", () => {

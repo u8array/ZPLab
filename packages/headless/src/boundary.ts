@@ -25,6 +25,7 @@ import type { PropSpec } from "@zplab/core/types/propSpec";
 import { designSizeIssue } from "@zplab/core/lib/designLimits";
 import { getAllLeaves, walkObjects, type LabelObject } from "@zplab/core/types/Group";
 import { errorMessage } from "@zplab/core/lib/errorMessage";
+import { designIdSchema } from "@zplab/core/lib/repeatCopyId";
 import { DPMM_VALUES, isDpmm, type DeviceFontLabel, type Dpmm, type LabelConfig } from "@zplab/core/types/LabelConfig";
 import { storedFormatPathSchema } from "@zplab/core/lib/storagePath";
 import { variableSchema, type Variable, type VariableInput } from "@zplab/core/types/Variable";
@@ -59,7 +60,7 @@ export const objectInputSchema: z.ZodType<ObjectInput> = strictEntry({
   type: z.string(),
   x: z.number(),
   y: z.number(),
-  id: z.string().optional(),
+  id: designIdSchema.optional(),
   // Anchor semantics: FO = top-left origin, FT = typeset baseline; fieldJustify
   // right-aligns. Omitted keeps the model default (FO / left).
   positionType: z.enum(["FO", "FT"]).optional(),

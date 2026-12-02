@@ -28,7 +28,7 @@ import { computeAlignDeltas, computeDistribute, computeTidy } from "../../lib/al
 import type { AlignOp, DistributeAxis, AlignRef } from "../../lib/align";
 import { buildAlignSelection } from "../../lib/alignSelection";
 import { barBoxDots, objectBoundsDots, selectionUnionDots, isBarcode, type BoxOf } from "@zplab/core/lib/objectBounds";
-import { computePreflight, suppressPristineEmpty } from "@zplab/core/lib/preflight";
+import { computePreflight, repeatCopyPlacementFindings, copyFindingsBySource, suppressPristineEmpty } from "@zplab/core/lib/preflight";
 import { valueFindings } from "@zplab/core/lib/valueFindings";
 import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
@@ -43,6 +43,9 @@ import { safeAreaRectsDots } from "../../lib/safeArea";
 import { measuredBoundsMap, subscribeMeasuredBounds, getMeasuredSnapshot } from "../../lib/measuredBoundsCache";
 import { isEditableTarget, isModalOpen } from "../../lib/dom";
 import { KonvaObject } from "./KonvaObject";
+import { RepeatCopy } from "./RepeatCopy";
+import { canDecoupleRepeats, exportableCopies, inPrintOrder, repeatToggle } from "@zplab/core/lib/repeatCopies";
+import { designIdOf, isRepeatCopy, repeatCopySource } from "@zplab/core/lib/repeatCopyId";
 import { PreflightOverlay } from "./PreflightOverlay";
 import { RfidPositionGuide } from "./RfidPositionGuide";
 import { Grid } from "./Grid";
@@ -85,7 +88,7 @@ import { RulerGuideLines, RulerGuideMarks, RulerStrips } from "./RulerGuides";
 import { guideAtStage, guideSnapLinesStage, guideToStage, stageRulerGuides, type RulerGuideView, type StageRulerGuide } from "../../lib/rulerGuides";
 import { guideLineAtReading, guideReadingDots } from "./rulerGuideLayout";
 import { FloatingCanvasButton, RADIUS as BUTTON_RADIUS, type ButtonTone } from "./FloatingCanvasButton";
-import { ROTATE_ICON, TRASH_ICON, LOCK_ICON, UNLOCK_ICON, GROUP_ICON, UNGROUP_ICON, LINE_ICON, BOX_ICON } from "./canvasIcons";
+import { ROTATE_ICON, TRASH_ICON, LOCK_ICON, UNLOCK_ICON, GROUP_ICON, UNGROUP_ICON, LINE_ICON, BOX_ICON, REPEAT_ICON, DECOUPLE_ICON } from "./canvasIcons";
 import { isShapeToggleable, canToggleShapeMode, oppositeShapeMode, toggleShapeMode } from "../../lib/lineBoxConvert";
 import {
   getStepRotation,
@@ -285,6 +288,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     setSelectionLocked,
     groupSelection,
     ungroup,
+    toggleRepeat,
+    decoupleRepeats,
     copySelectedObjects,
     pasteObjectsAt,
     duplicateSelectedObjects,
@@ -700,6 +705,11 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const multiResizeProxyRef = useRef<Konva.Rect>(null);
   // Movable group sub-outlines share one drag offset.
   const subOutlineGroupRef = useRef<Konva.Group>(null);
+  const movingCopiesRef = useRef(new Set<Konva.Group>());
+  const trackMovingCopy = (node: Konva.Group) => {
+    movingCopiesRef.current.add(node);
+    return () => void movingCopiesRef.current.delete(node);
+  };
   const isMultiFrame = attachableIds.length > 1;
   // One selected group = solid frame (persistent); several picks = dashed (ad-hoc).
   const isMultiSelection = selectedIds.length > 1;
@@ -757,7 +767,11 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // validates in real time.
   const preflightSuppressed = previewCoversCanvas || isDragging;
   const preflightLeaves = preflightSuppressed ? [] : exportableLeaves(objects);
-  const preflightFindings = preflightSuppressed
+  // Drawn in print order, as the liner prints.
+  const drawnObjects = inPrintOrder(objects, frameCtx);
+  const drawnLeaves = visibleLeaves(drawnObjects);
+  const copyLeaves = preflightSuppressed ? [] : exportableCopies(drawnObjects);
+  const ownFindings = preflightSuppressed
     ? []
     : suppressPristineEmpty(
         [
@@ -766,15 +780,19 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
         ],
         pristineEmptyIds,
       );
+  const copyFindings = repeatCopyPlacementFindings(copyLeaves, frameCtx, unit);
+  // The list names an object once per kind.
+  const preflightFindings = [...ownFindings, ...copyFindingsBySource(copyFindings, ownFindings)];
   // Off-label marks pair each off-label finding with its on-screen bbox: a
   // clipped object gets a solid amber outline, a fully-outside one a dashed red
   // outline with a faint fill. Keyed on the off-label kind (not severity) so a
   // future non-off-label finding won't borrow the off-label treatment. A hidden
   // exported object has no on-canvas node (absent from visibleLeafById), so it
   // gets a badge entry but no outline.
-  const outOfBoundsMarks = preflightFindings.flatMap((f) => {
+  const visibleCopyById = new Map(drawnLeaves.filter(isRepeatCopy).map((l) => [l.id, l]));
+  const outOfBoundsMarks = [...ownFindings, ...copyFindings].flatMap((f) => {
     if (f.kind !== "offLabelOutside" && f.kind !== "offLabelClipped") return [];
-    const leaf = visibleLeafById.get(f.objectId);
+    const leaf = visibleLeafById.get(f.objectId) ?? visibleCopyById.get(f.objectId);
     if (!leaf) return [];
     const rect = toFramePx(objectBoundsDots(leaf, frameCtx));
     return rect ? [{ id: f.objectId, kind: f.kind, rect }] : [];
@@ -894,6 +912,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       }
       // Movable sub-outlines follow the drag (reset to 0 on end).
       subOutlineGroupRef.current?.position({ x: dx, y: dy });
+      for (const copy of movingCopiesRef.current) copy.position({ x: dx, y: dy });
       // Shared clamp/flip policy; measure the bar lazily since a drag that selects
       // a new object renders it only after selectObject (absent at drag start).
       const bar = actionBarRef.current;
@@ -1097,6 +1116,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // a loose object), so both buttons can show.
   const canGroup = selectedIds.length > 1 && canGroupSelection(objects, selectedIds);
   const canUngroup = canUngroupSelection(objects, selectedIds);
+  const repeatAction = repeatToggle(objects, selectedIds, label);
 
   // Contextual action bar. Rotate is a 90-degree step (ZPL only stores N/R/I/B,
   // so a button beats the free-rotation drag handle other tools use). Icons rest
@@ -1152,6 +1172,22 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       iconPath: UNGROUP_ICON,
       tone: "neutral",
       onClick: ungroup,
+    });
+  }
+  if (repeatAction) {
+    actionButtons.push({
+      key: "repeat",
+      iconPath: REPEAT_ICON,
+      tone: repeatAction.turnOn ? "neutral" : "active",
+      onClick: () => toggleRepeat(selectedIds),
+    });
+  }
+  if (canDecoupleRepeats(objects, selectedIds, label)) {
+    actionButtons.push({
+      key: "decouple",
+      iconPath: DECOUPLE_ICON,
+      tone: "neutral",
+      onClick: decoupleRepeats,
     });
   }
   if (selectedIds.length > 0) {
@@ -1233,7 +1269,9 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     let hitLeafId: string | null = null;
     let node: Konva.Node | null = e.target;
     while (node && node !== stage) {
-      const id = node.id?.();
+      const drawn = node.id?.();
+      // A copy of a repeating object opens the menu of that object.
+      const id = drawn && designIdOf(drawn);
       if (id && findObjectById(objects, id)) {
         hitLeafId = id;
         // Resolve a grouped child to its outermost group, like the drag handler.
@@ -1278,6 +1316,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       });
       void copyPngToClipboard(blob).catch(() => undefined);
     };
+    const repeatFor = repeatToggle(objects, sel, label);
     const dispatch = {
       copy: copySelectedObjects,
       cut: () => {
@@ -1290,6 +1329,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       reorder: reorderSelection,
       group: groupSelection,
       ungroup,
+      toggleRepeat: () => toggleRepeat(sel),
+      decouple: decoupleRepeats,
       toggleLock: () => setSelectionLocked(!isSelectionLocked(objects, sel)),
       addHere: (type: string, propsOverride?: object) => addObject(type, click, propsOverride),
       copyZplSelected: () => {
@@ -1331,6 +1372,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       hasSelection: sel.length > 0,
       canGroup: sel.length > 1 && canGroupSelection(objects, sel),
       canUngroup: canUngroupSelection(objects, sel),
+      repeatTurnsOn: repeatFor?.turnOn ?? null,
+      canDecouple: canDecoupleRepeats(objects, sel, label),
       canDelete: canDeleteSelection(objects, sel),
       locked: isSelectionLocked(objects, sel),
       hasClipboard: clipboard.length > 0,
@@ -1692,35 +1735,58 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
                   </>
                 )
               ) : (
-                renderedLeaves.map((obj) => (
-                  <KonvaObject
-                    key={obj.id}
-                    obj={obj}
-                    scale={scale}
-                    dpmm={effDpmm}
-                    offsetX={objectsOffsetX}
-                    offsetY={labelOffsetY}
-                    isSelected={attachableIds.includes(obj.id)}
-                    onOpenEditor={openEditor}
-                    onSelect={(add) => {
-                      // Click child -> select outermost group. Locked objects
-                      // are selectable so the action bar's unlock is reachable;
-                      // the lock guard still blocks any move/transform.
-                      const target = selectionTargetId(objects, obj.id);
-                      if (add) toggleSelectObject(target);
-                      else selectObject(target);
-                    }}
-                    onChange={(changes) => handleObjectChange(obj.id, changes)}
-                    snap={snap}
-                    dragHandlers={dragController.nodeDragHandlers}
-                    registerMover={dragController.registerMover}
-                    getOthersSnapshot={smartSnapActive ? getOthersSnapshot : undefined}
-                    labelRect={transformerSnapLabelRect}
-                    snapLines={guideSnapLines}
-                    setGuides={setGuides}
-                    snapBypassRef={snapBypassRef}
-                  />
-                ))
+                <>
+                  {drawnLeaves.map((obj) => {
+                    const sourceLeafId = repeatCopySource(obj.id);
+                    if (sourceLeafId !== null) {
+                      const sourceId = selectionTargetId(objects, sourceLeafId);
+                      return (
+                        <RepeatCopy
+                          key={obj.id}
+                          leaf={obj}
+                          scale={scale}
+                          dpmm={effDpmm}
+                          offsetX={objectsOffsetX}
+                          offsetY={labelOffsetY}
+                          movingRef={movableSelIds.includes(sourceLeafId) ? trackMovingCopy : undefined}
+                          onSelect={(add) => {
+                            if (add) toggleSelectObject(sourceId);
+                            else selectObject(sourceId);
+                          }}
+                        />
+                      );
+                    }
+                    return (
+                      <KonvaObject
+                        key={obj.id}
+                        obj={obj}
+                        scale={scale}
+                        dpmm={effDpmm}
+                        offsetX={objectsOffsetX}
+                        offsetY={labelOffsetY}
+                        isSelected={attachableIds.includes(obj.id)}
+                        onOpenEditor={openEditor}
+                        onSelect={(add) => {
+                          // Click child -> select outermost group. Locked objects
+                          // are selectable so the action bar's unlock is reachable;
+                          // the lock guard still blocks any move/transform.
+                          const target = selectionTargetId(objects, obj.id);
+                          if (add) toggleSelectObject(target);
+                          else selectObject(target);
+                        }}
+                        onChange={(changes) => handleObjectChange(obj.id, changes)}
+                        snap={snap}
+                        dragHandlers={dragController.nodeDragHandlers}
+                        registerMover={dragController.registerMover}
+                        getOthersSnapshot={smartSnapActive ? getOthersSnapshot : undefined}
+                        labelRect={transformerSnapLabelRect}
+                        snapLines={guideSnapLines}
+                        setGuides={setGuides}
+                        snapBypassRef={snapBypassRef}
+                      />
+                    );
+                  })}
+                </>
               )}
 
               {/* Off-label preflight, two severities: clipped = solid amber

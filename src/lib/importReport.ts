@@ -133,6 +133,7 @@ const EDITOR_LOSS_KEY: Record<EditorLossAxis, keyof ReportStrings> = {
   groups: 'editorLossGroupsFmt',
   names: 'editorLossNamesFmt',
   flags: 'editorLossFlagsFmt',
+  repeats: 'editorLossRepeatsFmt',
   excluded: 'editorLossExcludedFmt',
   variables: 'editorLossVariablesFmt',
   mapping: 'editorLossMappingFmt',

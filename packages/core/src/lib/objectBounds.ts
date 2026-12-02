@@ -470,6 +470,15 @@ export function labelRectsDots(label: PageLabel): BoundingBoxDots[] {
   return labels ? labels.map((l) => ({ ...liner, x: liner.x + l.x, width: l.width })) : [liner];
 }
 
+/** The area two boxes share, null where they share no dot. */
+export function boxIntersection(a: BoundingBoxDots, b: BoundingBoxDots): BoundingBoxDots | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const width = Math.min(a.x + a.width, b.x + b.width) - x;
+  const height = Math.min(a.y + a.height, b.y + b.height) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
 /** The one of them a box belongs to: the label its centre lies on, else the nearest. */
 export function ownLabelRectDots(label: PageLabel, box: BoundingBoxDots): BoundingBoxDots {
   const centre = box.x + box.width / 2;
