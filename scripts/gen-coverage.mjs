@@ -15,49 +15,10 @@ const README = join(ROOT, 'README.md');
 const SRC_ROOTS = [join(ROOT, 'src'), join(ROOT, 'packages', 'core', 'src')];
 const MARK = { yes: '[x]', planned: '[~]', no: '[ ]' };
 const CAPABILITY_LABEL = { web: 'Web', desktop: 'Desktop', server: 'Server' };
-/** README shows one figure per area: web-modelled commands, which the desktop build always covers too. */
-const README_COLUMN = 'web';
-
-// README row order and how each maps onto catalog sections; a row without a label
-// takes its single section's name. The hardware bucket collapses four sections.
-const README_ROWS = [
-  { sections: ['Layout & flow'] },
-  { sections: ['Templates & variables'] },
-  { sections: ['Barcodes'] },
-  { sections: ['Fields'] },
-  { sections: ['Serialisation'] },
-  { sections: ['Encoding & language'] },
-  { sections: ['Clock & time'] },
-  { sections: ['Identity & access'] },
-  { sections: ['Graphics'] },
-  { sections: ['Media & feed'] },
-  { sections: ['Text & fonts'] },
-  { sections: ['Print quality'] },
-  { sections: ['Configuration & persistence'] },
-  {
-    label: 'Hardware / Host comm / RFID / Network',
-    sections: ['Hardware control & calibration', 'Host communication', 'RFID', 'Network'],
-  },
-];
 
 function fail(msg) {
   console.error(msg);
   process.exit(1);
-}
-
-/** Every catalog section claimed by exactly one README row, and every claimed section present. */
-function assertMappingComplete(catalog) {
-  const claims = new Map();
-  for (const row of README_ROWS) for (const s of row.sections) claims.set(s, (claims.get(s) ?? 0) + 1);
-  const errors = README_ROWS.filter((row) => row.sections.length > 1 && !row.label).map((row) => `README row over ${row.sections.join(', ')} needs a label`);
-  for (const { name } of catalog.sections) {
-    const n = claims.get(name) ?? 0;
-    if (n !== 1) errors.push(`catalog section "${name}" is claimed by ${n} README rows`);
-  }
-  for (const s of claims.keys()) {
-    if (!catalog.sections.some((sec) => sec.name === s)) errors.push(`README_ROWS references "${s}", absent from the catalog`);
-  }
-  if (errors.length) fail('Coverage mapping is out of date:\n  ' + errors.join('\n  '));
 }
 
 const capabilityHeader = (lead) => [`| ${lead} | ${CAPABILITIES.map((cap) => CAPABILITY_LABEL[cap]).join(' | ')} |`, `|${lead.split('|').map(() => '---').join('|')}|${CAPABILITIES.map(() => ':-:').join('|')}|`];
@@ -79,30 +40,22 @@ function renderDocTables(catalog) {
 
 const count = (entries, cap, level) => entries.filter((e) => e.support[cap] === level).length;
 
-/** Compact README summary; the per-area table below carries the web figure only. */
+/** README summary of what the source keeps and what ZPLab reads of it. */
 function readmeIntro(commands) {
   const total = commands.length;
   const web = count(commands, 'web', 'yes');
   const desktopExtra = count(commands, 'desktop', 'yes') - web;
-  const everyPlanned = commands.filter((e) => CAPABILITIES.every((cap) => e.support[cap] === 'planned')).length;
-  const printerPlanned = commands.filter((e) => e.support.web === 'no' && e.support.desktop === 'planned').length;
+  const planned = commands.filter((e) => e.support.desktop === 'planned').length;
   const printerBuilds = commands.every((e) => e.support.server === e.support.desktop) ? 'desktop and server' : 'desktop';
-  const modelled = desktopExtra
-    ? `${web} of the ${total} ZPL II commands are modelled in the browser. ${desktopExtra} more work with a connected printer on ${printerBuilds}.`
-    : `${web} of the ${total} ZPL II commands are modelled in both the web and desktop builds.`;
-  const planned = [
-    everyPlanned ? `${everyPlanned} more are planned for every build.` : '',
-    printerPlanned ? `${printerPlanned} need a connected printer and are planned for ${printerBuilds}.` : '',
-  ];
-  return [modelled, ...planned, 'See per-command coverage: [docs/zpl-coverage.md](docs/zpl-coverage.md).'].filter(Boolean).join(' ');
-}
-
-function renderReadmeBlock(catalog) {
-  const rows = README_ROWS.map((row) => {
-    const entries = catalog.commands.filter((e) => row.sections.includes(e.section));
-    return `| ${row.label ?? row.sections[0]} | ${count(entries, README_COLUMN, 'yes')} / ${entries.length} |`;
-  });
-  return [readmeIntro(catalog.commands), '', '| Area | Modelled |', '|---|---|', ...rows, ''].join('\n');
+  return [
+    'The **ZPL** panel accepts every ZPL II command.',
+    'A command that ZPLab does not recognise stays in the source and exports as written.',
+    '[Working with ZPL](#working-with-zpl) lists when it is dropped.',
+    `ZPLab recognises ${web} of the ${total} commands in every build.`,
+    desktopExtra ? `On ${printerBuilds}, ZPLab also recognises ${desktopExtra} more that need a connected printer.` : '',
+    planned ? `Another ${planned} are planned.` : '',
+    'See per-command coverage: [docs/zpl-coverage.md](docs/zpl-coverage.md).',
+  ].filter(Boolean).join(' ');
 }
 
 /** Replace the lines between the coverage markers of `text`; both marker lines stay. */
@@ -140,12 +93,11 @@ try {
 } catch (err) {
   fail(err instanceof Error ? err.message : String(err));
 }
-assertMappingComplete(catalog);
 // A Windows checkout carries CRLF; git normalises on commit, so compare on LF.
 const lf = (s) => s.replace(/\r\n?/g, '\n');
 const targets = [
   { file: DOC, current: lf(readFileSync(DOC, 'utf8')), block: renderDocTables(catalog) },
-  { file: README, current: lf(readFileSync(README, 'utf8')), block: renderReadmeBlock(catalog) },
+  { file: README, current: lf(readFileSync(README, 'utf8')), block: `${readmeIntro(catalog.commands)}\n` },
 ].map((target) => ({ ...target, next: spliceCoverageBlock(target.current, target.block, target.file) }));
 
 codeCrossCheck(catalog);
