@@ -425,6 +425,8 @@ const hu = {
     labelsAcrossGap: 'Címkék közti rés',
     labelsAcrossWidth: 'Címke szélessége',
     labelsAcrossTooNarrow: 'A címkék nem férnek el a szélességben.',
+    labelsAcrossSeparate: 'Minden címke saját értékeket kap',
+    labelsAcrossSeparateHint: 'Az ismétlődő számláló címkéről címkére tovább számol. Kikapcsolva az egész sor ugyanazt az értéket nyomtatja.',
     emitZJustify: 'Nyomtató oldali vonalkód-rögzítés',
     emitZJustifyHint: 'Jobbra rögzített 1D vonalkódokat küld a ZPL igazítási paraméterével, hogy a nyomtató a sorozatszámok és a változó adatok jobb szélét fixen tartsa. V50.14 vagy újabb firmware szükséges; a régebbi nyomtatók rosszul helyeznék el ezeket a vonalkódokat.',
     printQuantity: 'Nyomtatási mennyiség',

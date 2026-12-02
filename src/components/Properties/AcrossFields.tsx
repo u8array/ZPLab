@@ -2,7 +2,10 @@ import { LABELS_ACROSS_MAX, type LabelConfig } from "@zplab/core/types/LabelConf
 import { acrossGapForWidthMm, acrossWidthMm, labelsAcrossWithCount } from "@zplab/core/lib/labelsAcross";
 import { mmToUnit, unitLabel, unitStep, unitToMm, type Unit } from "@zplab/core/lib/units";
 import { useT } from "../../hooks/useT";
+import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { fieldGridCols, fieldGridCell } from "../ui/formStyles";
+import { Tooltip } from "../ui/Tooltip";
+import { labelCls } from "./styles";
 import { NumberInput } from "./NumberInput";
 
 interface Props {
@@ -53,6 +56,22 @@ export function AcrossFields({ label, onUpdate, unit }: Props) {
         </div>
       )}
       {active && widthMm === null && <p className="text-[10px] leading-snug text-error">{t.label.labelsAcrossTooNarrow}</p>}
+      {active && (
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-accent"
+            checked={active.separate ?? false}
+            onChange={(e) => onUpdate({ labelsAcross: { ...active, separate: e.target.checked || undefined } })}
+          />
+          <span className={labelCls}>
+            {t.label.labelsAcrossSeparate}
+            <Tooltip content={t.label.labelsAcrossSeparateHint}>
+              <InformationCircleIcon className="w-3.5 h-3.5 ml-1 inline-block align-text-bottom text-muted cursor-help" />
+            </Tooltip>
+          </span>
+        </label>
+      )}
     </div>
   );
 }

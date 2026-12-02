@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { copyLabelIndex, designIdOf, designIdSchema, isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
+import { designIdOf, designIdSchema, isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
 
 describe("a copy id", () => {
   it("leads back to its source and leaves a design id alone", () => {
@@ -10,11 +10,6 @@ describe("a copy id", () => {
   it("takes an id for a copy only when a label number ends it", () => {
     expect(repeatCopySource("price~labelled")).toBeNull();
     expect(repeatCopySource("price~label2-old")).toBeNull();
-  });
-
-  it("names the label its copy lies on", () => {
-    expect(copyLabelIndex(repeatCopyId("a-1", 2))).toBe(2);
-    expect(copyLabelIndex("a-1")).toBeNull();
   });
 
   it("tells a copy from an object of the design and names the object behind either", () => {

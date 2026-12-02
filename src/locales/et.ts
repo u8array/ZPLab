@@ -425,6 +425,8 @@ const et = {
     labelsAcrossGap: 'Vahe siltide vahel',
     labelsAcrossWidth: 'Sildi laius',
     labelsAcrossTooNarrow: 'Sildid ei mahu laiusesse.',
+    labelsAcrossSeparate: 'Iga silt saab oma väärtused',
+    labelsAcrossSeparateHint: 'Korduv loendur loendab sildilt sildile edasi. Väljalülitatuna prindib kogu rida sama väärtuse.',
     emitZJustify: 'Triipkoodi ankurdamine printeri poolel',
     emitZJustifyHint: 'Väljastab paremale ankurdatud 1D-triipkoodid ZPL joondusparameetriga, et printer hoiaks parema serva seerianumbrite ja muutuvate andmete jaoks paigal. Nõuab püsivara V50.14 või uuemat; vanemad printerid paigutaksid need triipkoodid valesti.',
     printQuantity: 'Trükikogus',

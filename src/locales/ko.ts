@@ -425,6 +425,8 @@ const ko = {
     labelsAcrossGap: '라벨 간격',
     labelsAcrossWidth: '라벨 너비',
     labelsAcrossTooNarrow: '라벨이 너비에 맞지 않습니다.',
+    labelsAcrossSeparate: '라벨마다 고유한 값 사용',
+    labelsAcrossSeparateHint: '반복 카운터가 라벨마다 이어서 계수합니다. 끄면 행 전체가 같은 값을 인쇄합니다.',
     emitZJustify: '프린터 측 바코드 고정',
     emitZJustifyHint: 'ZPL 정렬 매개변수를 사용하여 오른쪽으로 고정된 1D 바코드를 출력하여, 프린터가 일련번호와 가변 데이터의 오른쪽 가장자리를 고정 유지하도록 합니다. 펌웨어 V50.14 이상이 필요하며, 이전 프린터에서는 바코드 위치가 잘못될 수 있습니다.',
     printQuantity: '인쇄 수량',

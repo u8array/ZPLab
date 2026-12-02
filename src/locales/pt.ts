@@ -425,6 +425,8 @@ const pt = {
     labelsAcrossGap: 'Espaço entre etiquetas',
     labelsAcrossWidth: 'Largura da etiqueta',
     labelsAcrossTooNarrow: 'As etiquetas não cabem na largura.',
+    labelsAcrossSeparate: 'Cada etiqueta recebe os seus próprios valores',
+    labelsAcrossSeparateHint: 'Um contador repetido continua a contar de etiqueta em etiqueta. Desativado, toda a fila imprime o mesmo valor.',
     emitZJustify: 'Ancoragem do código de barras no lado da impressora',
     emitZJustifyHint: 'Emite códigos de barras 1D ancorados à direita com o parâmetro de justificação ZPL para que a impressora mantenha a borda direita fixa para números de série e dados variáveis. Requer firmware V50.14 ou mais recente; impressoras mais antigas posicionariam mal esses códigos de barras.',
     printQuantity: 'Quantidade de impressão',

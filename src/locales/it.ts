@@ -425,6 +425,8 @@ const it = {
     labelsAcrossGap: 'Spazio tra le etichette',
     labelsAcrossWidth: 'Larghezza etichetta',
     labelsAcrossTooNarrow: 'Le etichette non entrano nella larghezza.',
+    labelsAcrossSeparate: 'Ogni etichetta riceve i propri valori',
+    labelsAcrossSeparateHint: 'Un contatore ripetuto continua a contare da un’etichetta all’altra. Disattivato, tutta la fila stampa lo stesso valore.',
     emitZJustify: 'Ancoraggio del codice a barre lato stampante',
     emitZJustifyHint: 'Emette codici a barre 1D ancorati a destra con il parametro di giustificazione ZPL affinché la stampante mantenga fisso il bordo destro per numeri di serie e dati variabili. Richiede firmware V50.14 o successivo; le stampanti più vecchie posizionerebbero male questi codici a barre.',
     printQuantity: 'Quantità di stampa',

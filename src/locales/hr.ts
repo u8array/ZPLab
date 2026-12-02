@@ -425,6 +425,8 @@ const hr = {
     labelsAcrossGap: 'Razmak između naljepnica',
     labelsAcrossWidth: 'Širina naljepnice',
     labelsAcrossTooNarrow: 'Naljepnice ne stanu u širinu.',
+    labelsAcrossSeparate: 'Svaka naljepnica dobiva vlastite vrijednosti',
+    labelsAcrossSeparateHint: 'Ponavljajući brojač nastavlja brojati od naljepnice do naljepnice. Isključeno, cijeli red ispisuje istu vrijednost.',
     emitZJustify: 'Sidrenje crtičnog koda na strani pisača',
     emitZJustifyHint: 'Generira 1D crtične kodove usidrene s desne strane pomoću ZPL parametra poravnanja, kako bi pisač zadržao desni rub fiksnim za serijske brojeve i promjenjive podatke. Zahtijeva firmver V50.14 ili noviji; stariji pisači bi te crtične kodove pogrešno postavili.',
     printQuantity: 'Količina ispisa',

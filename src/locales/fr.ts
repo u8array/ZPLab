@@ -425,6 +425,8 @@ const fr = {
     labelsAcrossGap: 'Espace entre les étiquettes',
     labelsAcrossWidth: 'Largeur d\'étiquette',
     labelsAcrossTooNarrow: 'Les étiquettes ne tiennent pas dans la largeur.',
+    labelsAcrossSeparate: 'Chaque étiquette reçoit ses propres valeurs',
+    labelsAcrossSeparateHint: 'Un compteur répété continue de compter d’une étiquette à l’autre. Désactivé, toute la rangée imprime la même valeur.',
     emitZJustify: 'Ancrage du code-barres côté imprimante',
     emitZJustifyHint: "Émettre des codes-barres 1D ancrés à droite avec le paramètre de justification ZPL afin que l'imprimante conserve le bord droit fixe pour les numéros de série et les données variables. Nécessite le firmware V50.14 ou plus récent ; les imprimantes plus anciennes positionneraient mal ces codes-barres.",
     printQuantity: 'Quantité d\'impression',

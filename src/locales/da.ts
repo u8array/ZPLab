@@ -425,6 +425,8 @@ const da = {
     labelsAcrossGap: 'Mellemrum mellem etiketter',
     labelsAcrossWidth: 'Etiketbredde',
     labelsAcrossTooNarrow: 'Etiketterne passer ikke i bredden.',
+    labelsAcrossSeparate: 'Hver etiket får sine egne værdier',
+    labelsAcrossSeparateHint: 'En gentaget tæller tæller videre fra etiket til etiket. Når indstillingen er slået fra, udskriver hele rækken samme værdi.',
     emitZJustify: 'Printersidet stregkodefastgørelse',
     emitZJustifyHint: 'Udsender højreforankrede 1D-stregkoder med ZPL-justeringsparameteren, så printeren holder højrekanten fast for serienumre og variable data. Kræver firmware V50.14 eller nyere; ældre printere ville placere disse stregkoder forkert.',
     printQuantity: 'Udskriftsmængde',

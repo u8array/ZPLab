@@ -7,7 +7,7 @@ type AcrossLabel = Pick<LabelConfig, "widthMm" | "dpmm" | "jmDensity" | "labelsA
 
 const ACROSS_DEFAULT_GAP_MM = 2;
 
-/** The setting at a new count. A count of 1 keeps the gap, so typing through it loses nothing. */
+/** The setting at a new count. A count of 1 keeps the rest of the setting, so typing through it loses nothing. */
 export function labelsAcrossWithCount(across: LabelsAcross | undefined, count: number): LabelsAcross {
   return { gapMm: ACROSS_DEFAULT_GAP_MM, ...across, count: Math.round(count) };
 }

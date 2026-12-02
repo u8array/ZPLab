@@ -68,7 +68,7 @@ interface SerialCharClass {
   radix: number;
 }
 
-/** How ^SF counts a seed character. The seed is filtered to `0-9A-Za-z`, so no `%`-skip positions arise. */
+/** How the printer counts a seed character. The seed is filtered to `0-9A-Za-z`, so no `%`-skip positions arise. */
 function serialCharClass(c: string): SerialCharClass {
   if (/[0-9]/.test(c)) return { mask: "d", zero: 48, radix: 10 };
   return /[a-z]/.test(c) ? { mask: "a", zero: 97, radix: 26 } : { mask: "A", zero: 65, radix: 26 };
@@ -76,9 +76,9 @@ function serialCharClass(c: string): SerialCharClass {
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
-/** Adds to an ^SF string the way the printer does: every character counts in its own radix
+/** Adds to a serial string the way the printer does: every character counts in its own radix
  *  and carries to the left (`AAdddd`: BL9999 -> BM0000). A carry past the first character is lost. */
-function sfAdd(text: string, delta: number): string {
+function serialAdd(text: string, delta: number): string {
   const chars = [...text];
   let carry = delta;
   for (let i = chars.length - 1; i >= 0 && carry !== 0; i--) {
@@ -97,7 +97,7 @@ const sfZero = (text: string) => [...text].map((c) => String.fromCharCode(serial
 function sfIncrement(seed: string, increment: number): string {
   if (seed === "") return String(increment);
   const zero = sfZero(seed);
-  const aligned = sfAdd(zero, increment);
+  const aligned = serialAdd(zero, increment);
   const lead = [...aligned].findIndex((c, i) => c !== zero[i]);
   return lead === -1 ? aligned.slice(-1) : aligned.slice(lead);
 }
@@ -141,4 +141,23 @@ export function serialFieldData(content: string, serial: SerialMode): string {
     return `^FD${safe}^SF${mask},${sfIncrement(safe, serial.increment)}^FS`;
   }
   return `^SN${safe},${serial.increment},Y^FS`;
+}
+
+// ^SN indexes the last run of digits, at most its twelve right-most.
+const SN_INDEXED = /\d{1,12}(?=\D*$)/;
+
+/** Whether a seed has a character the printer counts from. */
+const countsFrom = (seed: string, serial: SerialMode): boolean =>
+  seed !== "" && (serial.zplMode === "SF" || SN_INDEXED.test(seed));
+
+/** The seed a number of counts ahead, with the carry lost where the printer has no digit for it. */
+const seedAhead = (seed: string, serial: SerialMode, counts: number): string =>
+  serial.zplMode === "SF" ? serialAdd(seed, counts) : seed.replace(SN_INDEXED, (indexed) => serialAdd(indexed, counts));
+
+/** The props of a counter on one label of a row, counting on from the first label and stepping by the whole row.
+ *  The props themselves where the printer counts nothing from the seed or the step is zero. */
+export function rowSerialProps<P extends object>(props: P, seed: string | undefined, labelIndex: number, labelCount: number): P {
+  const { serial } = props as { serial?: SerialMode };
+  if (seed === undefined || !serial || serial.increment === 0 || labelCount < 2 || !countsFrom(seed, serial)) return props;
+  return { ...props, content: seedAhead(seed, serial, labelIndex * serial.increment), serial: { ...serial, increment: serial.increment * labelCount } };
 }

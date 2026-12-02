@@ -70,6 +70,17 @@ async function copyRects(page: Page): Promise<Rect[]> {
   });
 }
 
+/** The text each drawn copy shows. */
+async function copyTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    interface CopyGroup {
+      find: (s: string) => { text: () => string }[];
+    }
+    const stage = (window as unknown as { Konva?: { stages: { find: (s: string) => CopyGroup[] }[] } }).Konva?.stages[0];
+    return stage?.find('.repeat-copy').flatMap((g) => g.find('Text').map((n) => n.text())) ?? [];
+  });
+}
+
 test('a repeating group shows and prints on every label, and decouples into groups', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'File', exact: true })).toBeVisible();
@@ -194,4 +205,28 @@ test('a copy is drawn right behind its object and below an object added later', 
   });
   expect(drawOrder).toEqual(['object', 'copy', 'copy', 'object']);
   expect(pageErrors).toEqual([]);
+});
+
+test('a repeating counter counts on from label to label once every label is its own', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeVisible();
+  await page.getByText('Labels across', { exact: true }).locator('xpath=following::input[1]').fill('3');
+  await expect.poll(async () => (await gapWidths(page)).length).toBe(2);
+
+  await page.getByText('Text', { exact: true }).first().dblclick();
+  await page.getByRole('button', { name: 'Expand' }).click();
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Repeat on every label' }).check();
+  await page.getByRole('checkbox', { name: 'Serial mode' }).check();
+  await page.getByRole('textbox', { name: 'Start value' }).fill('007');
+  await expect.poll(async () => (await zpl(page)).match(/\^SN\d+,\d+/g)).toEqual(['^SN007,1', '^SN007,1', '^SN007,1']);
+
+  // Click the empty canvas to deselect, so the label settings show.
+  const box = await page.locator('.konvajs-content').boundingBox();
+  if (!box) throw new Error('no canvas');
+  await page.mouse.click(box.x + 4, box.y + 4);
+  await page.getByRole('checkbox', { name: 'Each label takes its own values' }).check();
+  await expect.poll(async () => (await zpl(page)).match(/\^SN\d+,\d+/g)).toEqual(['^SN007,3', '^SN008,3', '^SN009,3']);
+  await expect.poll(() => copyTexts(page)).toEqual(['008', '009']);
+  expect(pageErrors, pageErrors.map((e) => e.message).join('\n')).toHaveLength(0);
 });

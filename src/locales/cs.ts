@@ -425,6 +425,8 @@ const cs = {
     labelsAcrossGap: 'Mezera mezi etiketami',
     labelsAcrossWidth: 'Šířka etikety',
     labelsAcrossTooNarrow: 'Etikety se nevejdou do šířky.',
+    labelsAcrossSeparate: 'Každá etiketa dostane vlastní hodnoty',
+    labelsAcrossSeparateHint: 'Opakované počítadlo počítá dál od etikety k etiketě. Vypnuto, celá řada tiskne stejnou hodnotu.',
     emitZJustify: 'Ukotvení čárového kódu na straně tiskárny',
     emitZJustifyHint: 'Odešle vpravo ukotvené 1D čárové kódy s parametrem zarovnání ZPL, aby tiskárna udržela pravý okraj pevný pro sériová čísla a proměnná data. Vyžaduje firmware V50.14 nebo novější; starší tiskárny by tyto čárové kódy umístily špatně.',
     printQuantity: 'Počet výtisků',

@@ -44,6 +44,7 @@ import { code49 } from './code49';
 import { maxicode } from './maxicode';
 import { tlc39 } from './tlc39';
 import { symbol } from './symbol';
+import { rowSerialProps } from './serialField';
 
 // Graphic shape primitives (no `props.rotation`): box/ellipse/line. They
 // quarter-turn via geometry (w/h swap, or a line's angle), unlike image which
@@ -171,6 +172,18 @@ export function gs1StaticUnparsed(type: string, props: object, content: string):
 export function objectResolvesCtrl(obj: { type: string; props?: object }): boolean {
   const entry = getEntry(obj.type);
   return entry?.controlChars === true && !isGs1Active(entry, obj.props);
+}
+
+/** The start value of a counter whose type offers one, as the emitter writes it.
+ *  Written back as content it comes out the same, as only a type that offers no counter reshapes its seed. */
+function rowSeedOf(leaf: LeafObject): string | undefined {
+  const entry = getEntry(leaf.type);
+  return entry?.serialisable === true ? entry.serialSeedOf?.(leaf.props) : undefined;
+}
+
+/** The props of a leaf on one label of a row, a counter counting on from the first label. */
+export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: number): LeafObject["props"] {
+  return rowSerialProps(leaf.props, rowSeedOf(leaf), labelIndex, labelCount);
 }
 
 /** fdFieldFor's single-bind transform for a leaf's own entry, so recall and emit agree.

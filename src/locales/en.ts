@@ -425,6 +425,8 @@ const en = {
     labelsAcrossGap: 'Gap between labels',
     labelsAcrossWidth: 'Label width',
     labelsAcrossTooNarrow: 'The labels do not fit the width.',
+    labelsAcrossSeparate: 'Each label takes its own values',
+    labelsAcrossSeparateHint: 'A repeating counter counts on from label to label. When off, the whole row prints the same value.',
     emitZJustify: 'Printer-side barcode anchoring',
     emitZJustifyHint: 'Emit right-anchored 1D barcodes with the ZPL justification parameter so the printer keeps the right edge fixed for serial numbers and variable data. Requires firmware V50.14 or newer; older printers would misplace these barcodes.',
     printQuantity: 'Print quantity',

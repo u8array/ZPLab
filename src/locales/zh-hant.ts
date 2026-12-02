@@ -425,6 +425,8 @@ const zhHant = {
     labelsAcrossGap: '標籤間距',
     labelsAcrossWidth: '標籤寬度',
     labelsAcrossTooNarrow: '標籤超出了寬度。',
+    labelsAcrossSeparate: '每個標籤使用各自的值',
+    labelsAcrossSeparateHint: '重複的計數器在標籤之間繼續計數。關閉時整列列印相同的值。',
     emitZJustify: '印表機端條碼錨定',
     emitZJustifyHint: '使用 ZPL 對齊參數發出右對齊的一維條碼，讓印表機在列印序號和可變資料時保持右邊緣固定。需要 V50.14 或更新的韌體；較舊的印表機會錯誤定位這些條碼。',
     printQuantity: '列印數量',

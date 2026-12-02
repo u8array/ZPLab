@@ -18,8 +18,9 @@ function mount(initial: LabelConfig = liner) {
     return <AcrossFields label={label} unit="mm" onUpdate={(patch) => setLabel((l) => ({ ...l, ...patch }))} />;
   }
   const { container } = render(<Spy />);
-  const [count, gap, width] = [...container.querySelectorAll("input")];
-  return { count, gap, width, gapMm: () => current.labelsAcross?.gapMm };
+  const [count, gap, width] = [...container.querySelectorAll<HTMLInputElement>("input:not([type=checkbox])")];
+  const separate = container.querySelector<HTMLInputElement>("input[type=checkbox]");
+  return { count, gap, width, separate, across: () => current.labelsAcross };
 }
 
 const type = (input: HTMLInputElement | undefined, value: string) => {
@@ -35,27 +36,41 @@ describe("AcrossFields", () => {
     expect(gap).toBeUndefined();
   });
 
+  it("offers no separate labels on a single label", () => {
+    expect(mount({ ...liner, labelsAcross: undefined }).separate).toBeNull();
+  });
+
+  it("stores that every label of the row is a label of its own, and drops it again", () => {
+    const { separate, across } = mount();
+    if (!separate) throw new Error("no checkbox");
+    expect(separate.checked).toBe(false);
+    fireEvent.click(separate);
+    expect(across()).toEqual({ count: 3, gapMm: 2, separate: true });
+    fireEvent.click(separate);
+    expect(across()?.separate).toBeUndefined();
+  });
+
   it("stores the gap a typed width needs", () => {
-    const { gap, width, gapMm } = mount();
+    const { gap, width, across } = mount();
     expect(width?.value).toBe("30");
     type(width, "28");
-    expect(gapMm()).toBe(5);
+    expect(across()?.gapMm).toBe(5);
     expect(gap?.value).toBe("5");
   });
 
   it("keeps the gap when the width is cleared or set to 0", () => {
-    const { width, gapMm } = mount();
+    const { width, across } = mount();
     type(width, "");
-    expect(gapMm()).toBe(2);
+    expect(across()?.gapMm).toBe(2);
     expect(width?.value).toBe("30");
     type(width, "0");
-    expect(gapMm()).toBe(2);
+    expect(across()?.gapMm).toBe(2);
   });
 
   it("closes the gap for a width the liner cannot hold and shows the width that fits", () => {
-    const { width, gapMm } = mount();
+    const { width, across } = mount();
     type(width, "40");
-    expect(gapMm()).toBe(0);
+    expect(across()?.gapMm).toBe(0);
     expect(width?.value).toBe("31.3");
   });
 });

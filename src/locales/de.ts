@@ -425,6 +425,8 @@ const de = {
     labelsAcrossGap: 'Lücke zwischen Etiketten',
     labelsAcrossWidth: 'Etikettenbreite',
     labelsAcrossTooNarrow: 'Die Etiketten passen nicht in die Breite.',
+    labelsAcrossSeparate: 'Jedes Etikett bekommt eigene Werte',
+    labelsAcrossSeparateHint: 'Ein wiederholter Zähler zählt von Etikett zu Etikett weiter. Ist die Option aus, druckt die ganze Reihe denselben Wert.',
     emitZJustify: 'Druckerseitige Barcode-Verankerung',
     emitZJustifyHint: 'Rechtsverankerte 1D-Barcodes mit dem ZPL-Ausrichtungsparameter ausgeben, damit der Drucker die rechte Kante für Seriennummern und variable Daten fixiert hält. Erfordert Firmware V50.14 oder neuer; ältere Drucker platzieren diese Barcodes sonst falsch.',
     printQuantity: 'Druckanzahl',

@@ -425,6 +425,8 @@ const zhHans = {
     labelsAcrossGap: '标签间距',
     labelsAcrossWidth: '标签宽度',
     labelsAcrossTooNarrow: '标签超出了宽度。',
+    labelsAcrossSeparate: '每个标签使用各自的值',
+    labelsAcrossSeparateHint: '重复的计数器在标签之间继续计数。关闭时整行打印相同的值。',
     emitZJustify: '打印机端条码锚定',
     emitZJustifyHint: '使用 ZPL 对齐参数发出右对齐的一维条码，使打印机在打印序列号和可变数据时保持右边缘固定。需要 V50.14 或更新的固件；较旧的打印机会错误定位这些条码。',
     printQuantity: '打印数量',

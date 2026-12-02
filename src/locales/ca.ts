@@ -421,6 +421,8 @@ const ca = {
     labelsAcrossGap: 'Espai entre etiquetes',
     labelsAcrossWidth: 'Amplada de l’etiqueta',
     labelsAcrossTooNarrow: 'Les etiquetes no caben a l’amplada.',
+    labelsAcrossSeparate: 'Cada etiqueta rep els seus valors',
+    labelsAcrossSeparateHint: 'Un comptador repetit continua comptant d’etiqueta en etiqueta. Desactivat, tota la fila imprimeix el mateix valor.',
     emitZJustify: 'Ancoratge de codis de barres a la impressora',
     emitZJustifyHint: 'Emet els codis de barres 1D ancorats a la dreta amb el paràmetre de justificació ZPL perquè la impressora mantingui fixa la vora dreta per a números de sèrie i dades variables. Requereix microprogramari V50.14 o posterior; les impressores anteriors col·locarien malament aquests codis.',
     printQuantity: 'Quantitat a imprimir',

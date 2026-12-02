@@ -425,6 +425,8 @@ const sl = {
     labelsAcrossGap: 'Razmik med etiketami',
     labelsAcrossWidth: 'Širina etikete',
     labelsAcrossTooNarrow: 'Etikete se ne prilegajo širini.',
+    labelsAcrossSeparate: 'Vsaka etiketa dobi svoje vrednosti',
+    labelsAcrossSeparateHint: 'Ponavljajoči se števec šteje naprej od etikete do etikete. Izklopljeno, cela vrsta natisne isto vrednost.',
     emitZJustify: 'Sidranje črtne kode na strani tiskalnika',
     emitZJustifyHint: 'Odda desno usidrane 1D črtne kode s parametrom poravnave ZPL, tako da tiskalnik ohranja desni rob nespremenjen za serijske številke in spremenljive podatke. Zahteva strojno programsko opremo V50.14 ali novejšo; starejši tiskalniki bi te črtne kode postavili napačno.',
     printQuantity: 'Količina tiskanja',

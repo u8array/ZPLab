@@ -425,6 +425,8 @@ const nl = {
     labelsAcrossGap: 'Ruimte tussen etiketten',
     labelsAcrossWidth: 'Etiketbreedte',
     labelsAcrossTooNarrow: 'De etiketten passen niet in de breedte.',
+    labelsAcrossSeparate: 'Elk etiket krijgt eigen waarden',
+    labelsAcrossSeparateHint: 'Een herhaalde teller telt door van etiket naar etiket. Indien uitgeschakeld, drukt de hele rij dezelfde waarde af.',
     emitZJustify: 'Barcode-verankering aan printerzijde',
     emitZJustifyHint: 'Genereer rechts verankerde 1D-barcodes met de ZPL-uitlijningsparameter, zodat de printer de rechterrand vast houdt voor serienummers en variabele gegevens. Vereist firmware V50.14 of nieuwer; oudere printers plaatsen deze barcodes anders verkeerd.',
     printQuantity: 'Afdrukoplage',

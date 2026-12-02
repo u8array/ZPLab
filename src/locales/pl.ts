@@ -425,6 +425,8 @@ const pl = {
     labelsAcrossGap: 'Odstęp między etykietami',
     labelsAcrossWidth: 'Szerokość etykiety',
     labelsAcrossTooNarrow: 'Etykiety nie mieszczą się w szerokości.',
+    labelsAcrossSeparate: 'Każda etykieta otrzymuje własne wartości',
+    labelsAcrossSeparateHint: 'Powtarzany licznik liczy dalej od etykiety do etykiety. Wyłączone, cały rząd drukuje tę samą wartość.',
     emitZJustify: 'Zakotwiczenie kodu kreskowego po stronie drukarki',
     emitZJustifyHint: 'Generuje kody kreskowe 1D zakotwiczone do prawej krawędzi za pomocą parametru justowania ZPL, dzięki czemu drukarka utrzymuje stałą prawą krawędź dla numerów seryjnych i danych zmiennych. Wymaga oprogramowania sprzętowego V50.14 lub nowszego; starsze drukarki błędnie umieszczałyby te kody kreskowe.',
     printQuantity: 'Ilość wydruków',

@@ -425,6 +425,8 @@ const tr = {
     labelsAcrossGap: 'Etiketler arası boşluk',
     labelsAcrossWidth: 'Etiket genişliği',
     labelsAcrossTooNarrow: 'Etiketler genişliğe sığmıyor.',
+    labelsAcrossSeparate: 'Her etiket kendi değerlerini alır',
+    labelsAcrossSeparateHint: 'Tekrarlanan sayaç etiketten etikete saymaya devam eder. Kapalıyken tüm sıra aynı değeri yazdırır.',
     emitZJustify: 'Yazıcı taraflı barkod sabitleme',
     emitZJustifyHint: 'Yazıcının seri numaraları ve değişken veriler için sağ kenarı sabit tutması amacıyla ZPL hizalama parametresiyle sağa sabitlenmiş 1D barkodlar üretir. V50.14 veya daha yeni bir aygıt yazılımı gerektirir; eski yazıcılar bu barkodları yanlış konumlandırır.',
     printQuantity: 'Baskı miktarı',

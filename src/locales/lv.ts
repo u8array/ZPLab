@@ -425,6 +425,8 @@ const lv = {
     labelsAcrossGap: 'Atstarpe starp etiķetēm',
     labelsAcrossWidth: 'Etiķetes platums',
     labelsAcrossTooNarrow: 'Etiķetes neietilpst platumā.',
+    labelsAcrossSeparate: 'Katra etiķete saņem savas vērtības',
+    labelsAcrossSeparateHint: 'Atkārtots skaitītājs turpina skaitīt no etiķetes uz etiķeti. Izslēgts, visa rinda drukā vienu un to pašu vērtību.',
     emitZJustify: 'Svītrkoda enkurošana printera pusē',
     emitZJustifyHint: 'Izvada pa labi enkurotus 1D svītrkodus ar ZPL līdzināšanas parametru, lai printeris saglabātu fiksētu labo malu sērijas numuriem un mainīgajiem datiem. Nepieciešams V50.14 vai jaunāks aparātprogrammatūras variants; vecāki printeri šos svītrkodus izvietotu nepareizi.',
     printQuantity: 'Drukāšanas daudzums',

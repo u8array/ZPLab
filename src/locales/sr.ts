@@ -425,6 +425,8 @@ const sr = {
     labelsAcrossGap: 'Размак између налепница',
     labelsAcrossWidth: 'Ширина налепнице',
     labelsAcrossTooNarrow: 'Налепнице не стају у ширину.',
+    labelsAcrossSeparate: 'Свака налепница добија своје вредности',
+    labelsAcrossSeparateHint: 'Понављајући бројач наставља да броји од налепнице до налепнице. Искључено, цео ред штампа исту вредност.',
     emitZJustify: 'Usidravanje bar koda na strani štampača',
     emitZJustifyHint: 'Emituje 1D bar kodove usidrene s desne strane pomoću ZPL parametra za poravnanje, tako da štampač zadržava desnu ivicu fiksnom za serijske brojeve i promenljive podatke. Zahteva firmver V50.14 ili noviji; stariji štampači bi ove bar kodove pogrešno pozicionirali.',
     printQuantity: 'Количина штампе',

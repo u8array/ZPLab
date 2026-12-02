@@ -6,7 +6,8 @@ import { boxIntersection, labelRectsDots, objectBoundsDots, type BoundingBoxDots
 import { measuredBoundsDots } from "./printerAnchor";
 import { resolveForMeasure } from "./barcodeDims";
 import { clockCtxFromLabel } from "./variableBinding";
-import { copyLabelIndex, isRepeatCopy, repeatCopyId } from "./repeatCopyId";
+import { isRepeatCopy, repeatCopyId } from "./repeatCopyId";
+import { propsOnRow } from "../registry";
 
 /** The page and the variables its fields resolve with. */
 export type RepeatCtx = Required<Pick<ObjectBoundsCtx, "label" | "variables">>;
@@ -35,25 +36,45 @@ function homeIndex(leaf: LeafObject, labels: readonly BoundingBoxDots[], ctx: Re
   return reached === -1 ? labels.length - 1 : reached;
 }
 
-/** The copies of a leaf on the other labels of the row, in label order. */
-function leafCopies(leaf: LeafObject, ctx: RepeatCtx): LeafObject[] {
+/** Turns a leaf into the leaf the label at `labelIndex` of the row holds. */
+type ForLabel = (leaf: LeafObject, labelIndex: number, labelCount: number, ctx: RepeatCtx) => LeafObject;
+
+/** The leaf with its counter at the value of the label at `labelIndex`, where every label of the row is its own. */
+const withRowValue: ForLabel = (leaf, labelIndex, labelCount, ctx) => {
+  if (!ctx.label.labelsAcross?.separate) return leaf;
+  const props = propsOnRow(leaf, labelIndex, labelCount);
+  return props === leaf.props ? leaf : ({ ...leaf, props } as LeafObject);
+};
+
+/** Marked where the value moved, so an imported page emits the field instead of replaying its bytes. */
+const asPrintedOn: ForLabel = (leaf, labelIndex, labelCount, ctx) => {
+  const valued = withRowValue(leaf, labelIndex, labelCount, ctx);
+  return valued === leaf ? leaf : { ...valued, dirty: true };
+};
+
+/** A leaf on every label of the row: itself on the label it counts from, then its copies in label order. */
+function leafOnRow(leaf: LeafObject, ctx: RepeatCtx, forLabel: ForLabel): LeafObject[] {
   const labels = labelRectsDots(ctx.label);
   const home = homeIndex(leaf, labels, ctx);
   const own = labels[home];
-  if (!own) return [];
-  return labels.flatMap((r, k) => (k === home ? [] : [withoutRepeat(cloneTree(leaf, r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))]));
+  if (!own) return [leaf];
+  const copies = labels.flatMap((r, k) => {
+    if (k === home) return [];
+    return [withoutRepeat(cloneTree(forLabel(leaf, k, labels.length, ctx), r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))];
+  });
+  return [forLabel(leaf, home, labels.length, ctx), ...copies];
 }
 
 /** The object with every leaf followed by its copies, each copy right behind its leaf. */
-function withLeafCopies(obj: LabelObject, ctx: RepeatCtx): LabelObject[] {
-  if (!isGroup(obj)) return [obj, ...leafCopies(obj, ctx)];
-  return [{ ...obj, children: obj.children.flatMap((c) => withLeafCopies(c, ctx)) }];
+function withLeafCopies(obj: LabelObject, ctx: RepeatCtx, forLabel: ForLabel): LabelObject[] {
+  if (!isGroup(obj)) return leafOnRow(obj, ctx, forLabel);
+  return [{ ...obj, children: obj.children.flatMap((c) => withLeafCopies(c, ctx, forLabel)) }];
 }
 
 /** The objects with the copies of every repeating one. */
 export function inPrintOrder(objects: LabelObject[], ctx: RepeatCtx): LabelObject[] {
   if (!hasRow(ctx.label) || !objects.some(isRepeating)) return objects;
-  return objects.flatMap((o) => (isRepeating(o) ? withLeafCopies(o, ctx) : [o]));
+  return objects.flatMap((o) => (isRepeating(o) ? withLeafCopies(o, ctx, asPrintedOn) : [o]));
 }
 
 /** The copies among printed objects that go out, none of a hidden or excluded object. */
@@ -146,9 +167,14 @@ export function decoupledRepeats(objects: LabelObject[], ids: readonly string[],
   return objects.flatMap((o) => {
     if (!targets.includes(o.id)) return [o];
     const plain = withoutRepeat(o);
-    const printed = withLeafCopies(plain, ctx);
+    // The store marks the leaves the decouple changes, so the objects carry no mark of the print.
+    const printed = withLeafCopies(plain, ctx, withRowValue);
     const leaves = getAllLeaves(printed);
-    const labelOf = new Map(leaves.map((l) => [l.id, copyLabelIndex(l.id) ?? homeIndex(l, labels, ctx)]));
+    // A leaf of the design is measured as stored, as the value it prints on the row may change its box.
+    const labelOf = new Map(getAllLeaves([plain]).flatMap((l) => {
+      const home = homeIndex(l, labels, ctx);
+      return labels.map((_, k): [string, number] => [k === home ? l.id : repeatCopyId(l.id, k), k]);
+    }));
     if (!isGroup(plain) || !splitKeepsPrint(leaves, labelOf, ctx)) return printed.map((p) => withCopyIds(p, newId));
     const perLabel = labels.flatMap((_, k) => printed.flatMap((p) => onLabel(p, k, labelOf, newId)));
     // A group without a leaf prints nowhere, so only its mark goes.

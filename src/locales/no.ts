@@ -425,6 +425,8 @@ const no = {
     labelsAcrossGap: 'Mellomrom mellom etiketter',
     labelsAcrossWidth: 'Etikettbredde',
     labelsAcrossTooNarrow: 'Etikettene passer ikke i bredden.',
+    labelsAcrossSeparate: 'Hver etikett får sine egne verdier',
+    labelsAcrossSeparateHint: 'En gjentatt teller teller videre fra etikett til etikett. Når alternativet er slått av, skriver hele raden ut samme verdi.',
     emitZJustify: 'Skriverbasert strekkodeforankring',
     emitZJustifyHint: 'Sender ut høyreforankrede 1D-strekkoder med ZPL-justeringsparameteren, slik at skriveren holder høyrekanten fast for serienumre og variable data. Krever fastvare V50.14 eller nyere; eldre skrivere ville plassert disse strekkodene feil.',
     printQuantity: 'Utskriftsmengde',

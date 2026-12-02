@@ -425,6 +425,8 @@ const ro = {
     labelsAcrossGap: 'Spațiu între etichete',
     labelsAcrossWidth: 'Lățimea etichetei',
     labelsAcrossTooNarrow: 'Etichetele nu încap în lățime.',
+    labelsAcrossSeparate: 'Fiecare etichetă primește propriile valori',
+    labelsAcrossSeparateHint: 'Un contor repetat continuă numărarea de la o etichetă la alta. Dezactivat, tot rândul tipărește aceeași valoare.',
     emitZJustify: 'Ancorarea codului de bare pe partea imprimantei',
     emitZJustifyHint: 'Emite coduri de bare 1D ancorate la dreapta cu parametrul de aliniere ZPL, astfel încât imprimanta să mențină marginea dreaptă fixă pentru numere de serie și date variabile. Necesită firmware V50.14 sau mai nou; imprimantele mai vechi ar poziționa greșit aceste coduri de bare.',
     printQuantity: 'Cantitate imprimare',

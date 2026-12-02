@@ -425,6 +425,8 @@ const ja = {
     labelsAcrossGap: 'ラベル間の間隔',
     labelsAcrossWidth: 'ラベルの幅',
     labelsAcrossTooNarrow: 'ラベルが幅に収まりません。',
+    labelsAcrossSeparate: '各ラベルに個別の値を割り当てる',
+    labelsAcrossSeparateHint: '繰り返しカウンターはラベルごとに続けてカウントします。オフの場合、行全体が同じ値を印刷します。',
     emitZJustify: 'プリンター側でのバーコード位置固定',
     emitZJustifyHint: 'ZPLの位置揃えパラメータを使用して右端固定の1Dバーコードを出力し、シリアル番号や可変データでプリンターが右端を固定したまま印字できるようにします。ファームウェアV50.14以降が必要です。古いプリンターではバーコードの位置がずれます。',
     printQuantity: '印刷枚数',

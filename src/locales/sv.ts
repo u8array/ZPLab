@@ -425,6 +425,8 @@ const sv = {
     labelsAcrossGap: 'Mellanrum mellan etiketter',
     labelsAcrossWidth: 'Etikettbredd',
     labelsAcrossTooNarrow: 'Etiketterna ryms inte i bredden.',
+    labelsAcrossSeparate: 'Varje etikett får egna värden',
+    labelsAcrossSeparateHint: 'En upprepad räknare räknar vidare från etikett till etikett. När alternativet är avstängt skriver hela raden ut samma värde.',
     emitZJustify: 'Skrivarsidig streckkodsförankring',
     emitZJustifyHint: 'Skickar högerförankrade 1D-streckkoder med ZPL:s justeringsparameter så att skrivaren håller högerkanten fast för serienummer och variabel data. Kräver firmware V50.14 eller nyare; äldre skrivare skulle placera dessa streckkoder fel.',
     printQuantity: 'Utskriftsmängd',

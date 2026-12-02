@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { getEntry } from "@zplab/core/registry";
-import { serialDisablePatch, serialEnablePatch, serialFieldData, sfIncrementValue, SERIAL_DEFAULT, type SerialMode } from "@zplab/core/registry/serialField";
+import { getEntry, ObjectRegistry, propsOnRow, type LeafObject } from "@zplab/core/registry";
+import { rowSerialProps, serialDisablePatch, serialEnablePatch, serialFieldData, sfIncrementValue, SERIAL_DEFAULT, type SerialMode } from "@zplab/core/registry/serialField";
+import { generateZPL } from "@zplab/core/lib/zplGenerator";
+import type { LabelObject } from "@zplab/core/types/Group";
 
 describe("serialisable capability (matches what the emitter actually emits)", () => {
   it("is set for text and free-data 1D symbologies", () => {
@@ -114,5 +116,80 @@ describe("sfIncrementValue", () => {
     expect(sfIncrementValue("AB", "AA", "A")).toBe(0);
     expect(sfIncrementValue("AA", "AA", "1")).toBe(0);
     expect(sfIncrementValue("q", "a", "T")).toBe(0);
+  });
+});
+
+const SN: SerialMode = { increment: 1, zplMode: "SN" };
+const SF: SerialMode = { increment: 1, zplMode: "SF" };
+
+const field = (type: string, props: object) => ({ type, props: { content: "012345", ...props } });
+
+/** The start values of a counter on a row of three labels. */
+const row = (seed: string, serial: SerialMode) =>
+  [0, 1, 2].map((labelIndex) => rowSerialProps({ content: seed, serial }, seed, labelIndex, 3).content);
+
+describe("rowSerialProps", () => {
+  it.each<[string, string, SerialMode, string[]]>([
+    ["counts on from label to label", "007", SN, ["007", "008", "009"]],
+    ["counts by the field's own step", "007", { ...SN, increment: 2 }, ["007", "009", "011"]],
+    ["counts the digits ahead of trailing letters", "AB098CD", SN, ["AB098CD", "AB099CD", "AB100CD"]],
+    ["counts only the last run of digits", "12AB34", SN, ["12AB34", "12AB35", "12AB36"]],
+    ["counts the twelve right-most digits of a longer run", "9999999999999", SN, ["9999999999999", "9000000000000", "9000000000001"]],
+    ["drops the carry at the width of the start value", "99", SN, ["99", "00", "01"]],
+    ["counts down", "100", { ...SN, increment: -1 }, ["100", "099", "098"]],
+    ["wraps below zero at the width of the start value", "1", { ...SN, increment: -1 }, ["1", "0", "9"]],
+    ["carries into letters as ^SF does", "AZ9", SF, ["AZ9", "BA0", "BA1"]],
+    ["keeps the case of an ^SF letter", "aZ9", SF, ["aZ9", "bA0", "bA1"]],
+  ])("%s", (_title, content, serial, starts) => {
+    expect(row(content, serial)).toEqual(starts);
+  });
+
+  it("steps every label by the whole row", () => {
+    expect(rowSerialProps({ content: "007", serial: { ...SN, increment: 2 } }, "007", 1, 3).serial).toEqual({ ...SN, increment: 6 });
+  });
+
+  it.each<[string, { content: string; serial?: SerialMode }]>([
+    ["an ^SN start value without a digit", { content: "AB", serial: SN }],
+    ["an empty ^SN start value", { content: "", serial: SN }],
+    ["an empty ^SF start value", { content: "", serial: SF }],
+    ["a step of zero", { content: "007", serial: { ...SN, increment: 0 } }],
+    ["props without a counter", { content: "007" }],
+  ])("returns the same props for %s", (_title, props) => {
+    expect(rowSerialProps(props, props.content, 1, 3)).toBe(props);
+  });
+
+  it("returns the same props on a liner with one label", () => {
+    const props = { content: "007", serial: SN };
+    expect(rowSerialProps(props, "007", 0, 1)).toBe(props);
+  });
+
+  it("returns the same props for a field that writes no seed", () => {
+    const props = { content: "007", serial: SN };
+    expect(rowSerialProps(props, undefined, 1, 3)).toBe(props);
+  });
+});
+
+describe("propsOnRow", () => {
+  const leaf = (type: string, props: object) => ({ id: type, x: 0, y: 0, rotation: 0, ...field(type, props) }) as LeafObject;
+
+  it("counts on the start value the emitter writes", () => {
+    expect(propsOnRow(leaf("text", { content: "A-12", serial: SN }), 1, 3)).toMatchObject({ content: "A13", serial: { ...SN, increment: 3 } });
+  });
+
+  it("returns the same props for a UPC-E, a field in GS1 mode and a 2D type", () => {
+    for (const fixed of [leaf("upce", { content: "123", serial: SN }), leaf("code128", { serial: SN, gs1: true }), leaf("qrcode", { serial: SN })]) {
+      expect(propsOnRow(fixed, 1, 3), fixed.type).toBe(fixed.props);
+    }
+  });
+});
+
+describe("a type that offers a counter", () => {
+  it("writes its start value as the seed filter leaves it", () => {
+    const offering = Object.entries(ObjectRegistry).filter(([, entry]) => entry.serialisable);
+    for (const [type, entry] of offering) {
+      const props = { ...entry.defaultProps, content: "A1-2", serial: SN };
+      const zpl = generateZPL({ widthMm: 100, heightMm: 50, dpmm: 8 }, [{ id: type, type, x: 10, y: 10, rotation: 0, props } as LabelObject]);
+      expect(zpl, type).toContain(serialFieldData("A1-2", SN));
+    }
   });
 });
