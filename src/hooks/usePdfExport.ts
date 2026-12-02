@@ -3,7 +3,6 @@ import { writePdf, type PdfPage } from "@zplab/core/lib/pdfWriter";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { currentObjects, selectBatchInputs, useLabelStore } from "../store/labelStore";
-import { writesCurrentPageOnly } from "../lib/outputPages";
 import { currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { renderLabelMono, type RenderDeps, type RenderJob } from "../lib/labelImage";
 import { isTransientLabelaryError } from "../lib/labelary";
@@ -13,6 +12,7 @@ import { errorMessage } from "../lib/errorMessage";
 import { previewProviderLabel } from "../lib/previewProviderLabel";
 import type { PreviewProvider } from "../store/slices/uiSlice";
 import type { LabelCanvasHandle } from "../components/Canvas/LabelCanvas";
+import { sceneCapture } from "../components/Canvas/canvasCapture";
 import type { Translations } from "../locales";
 import { useT } from "./useT";
 
@@ -96,7 +96,7 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
       deps: {
         labelary: selectLabelaryEndpoint(useLabelStore.getState()),
         printTarget: useLabelStore.getState().printTarget,
-        captureCanvas: async (dots) => (await canvasRef.current?.captureLabelDots(dots)) ?? null,
+        captureCanvas: sceneCapture(canvasRef),
       },
       cancelled: () => cancelled.current,
       onProgress: setProgress,
@@ -114,9 +114,8 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
     const s = useLabelStore.getState();
     const active = buildActiveRow(s.dataset, s.columnMapping);
     const { variables } = printDocumentOf(s);
-    const pages = writesCurrentPageOnly(s, { kind: "file", format: "pdf", scope: "design" }) ? [s.pages[s.currentPageIndex]] : s.pages;
     start(
-      pages.flatMap((p) => (p ? [{ label: pageLabelConfig(s.label, p), objects: p.objects, variables, active }] : [])),
+      s.pages.map((p) => ({ label: pageLabelConfig(s.label, p), objects: p.objects, variables, active })),
       "label.pdf",
     );
   };

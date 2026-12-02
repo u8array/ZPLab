@@ -17,6 +17,7 @@ import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { renderLabelImageUrl } from "../lib/labelImage";
 import { errorMessage } from "../lib/errorMessage";
 import type { LabelCanvasHandle } from "../components/Canvas/LabelCanvas";
+import { queueCapture, sceneCapture } from "../components/Canvas/canvasCapture";
 
 export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
   // Reactive: only what the UI rendering needs (menu enable +
@@ -53,7 +54,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
 
   // The canvas capture the context menu saves, so both image exports hold the same pixels.
   const handleExportPng = () => {
-    void saveLabelImage(canvasRef.current?.captureLabel() ?? Promise.resolve(null), "label.png");
+    void saveLabelImage(queueCapture(() => canvasRef.current?.captureLabel() ?? Promise.resolve(null)), "label.png");
   };
 
   // Prints the current page as the preview renderer draws it, with the active row substituted.
@@ -71,7 +72,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
       image = await renderLabelImageUrl(renderer, job, {
         labelary: selectLabelaryEndpoint(s),
         printTarget: s.printTarget,
-        captureCanvas: async (dots) => (await canvasRef.current?.captureLabelDots(dots)) ?? null,
+        captureCanvas: sceneCapture(canvasRef),
       });
     } catch (e) {
       setUserError(renderer === "labelary" ? labelaryErrorMessage(e) : errorMessage(e), { retryExport: renderer === "labelary" });

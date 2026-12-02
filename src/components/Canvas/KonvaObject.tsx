@@ -17,13 +17,12 @@ import { reverseShapeStyle } from "./reverseShapeStyle";
 import { useColorScheme, CANVAS_WARNING } from "../../hooks/useColorScheme";
 import { useLabelStore, selectRenderDesignLabel, selectRenderColumnMapping, selectRenderDataset } from "../../store/labelStore";
 import { applyBindingToObject } from "@zplab/core/lib/variableBinding";
-import { usePreviewBinding } from "../../store/usePreviewBinding";
 import { withPreviewProps } from "../../lib/previewProps";
 import { ZPL_FONT_HEIGHT_TO_CSS_RATIO } from "@zplab/core/lib/labelGeometry/textPositionTransforms";
 import { getTextRenderMetrics } from "@zplab/core/lib/labelGeometry/textRenderMetrics";
 import { editHandlers, selectionHandlers, shapeHitProps, useBlankFieldWarns, PLACEHOLDER_DASH, PLACEHOLDER_STROKE_PX, type KonvaObjectProps } from "./konvaObjectProps";
 import { CAPTURE_CHROME, CAPTURE_SELECTION } from "../../lib/canvasImage";
-import { useDrawnRenderMode } from "./canvasCapture";
+import { useCaptureScene, useDrawnBinding, useDrawnRenderMode } from "./canvasCapture";
 import { setMeasuredBounds, clearMeasuredBounds } from "../../lib/measuredBoundsCache";
 import { DEFAULT_GS_SYMBOL_META, GS_SYMBOLS, symbolCodeOf } from "@zplab/core/registry/symbol";
 import { GS_SYMBOL_PATHS, GS_VECTOR_CODES, type GsVectorCode } from "../../registry/gsSymbolPaths";
@@ -467,7 +466,7 @@ const BARCODE_TYPES = new Set([
 export function KonvaObject(props_: Props) {
   const preview = useLabelStore((s) => (s.propsPreview?.id === props_.obj.id ? s.propsPreview.props : undefined));
   const previewed = withPreviewProps(props_.obj, preview);
-  const { variables, active, clock } = usePreviewBinding();
+  const { variables, active, clock } = useDrawnBinding();
   // Render dataset and mapping, like the binding above: the tint must classify the same
   // document the canvas is showing (a shadow remaps onto fresh variable ids).
   const dataset = useLabelStore(selectRenderDataset);
@@ -540,7 +539,8 @@ function KonvaObjectInner({
   const draggable = useNodeDraggable(obj);
   // Pass label so metrics resolves uploaded-TTF previews. ZPL emit/parse
   // call without `label` so round-trip stays PrintLab-based.
-  const label = useLabelStore(selectRenderDesignLabel);
+  const designLabel = useLabelStore(selectRenderDesignLabel);
+  const label = useCaptureScene()?.label ?? designLabel;
   const blockDragMode = useLabelStore((s) => s.blockDragMode);
   const emptyPlaceholderColor = useBlankFieldWarns(obj.id) ? CANVAS_WARNING : colors.accent;
   // obj.x/y is the EM-bbox top-left; ZPL anchor delta is applied only

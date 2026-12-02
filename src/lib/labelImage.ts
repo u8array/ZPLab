@@ -20,15 +20,15 @@ export interface RenderJob {
 export interface RenderDeps {
   labelary: { host: string; apiKey?: string };
   printTarget: PrintTarget;
-  /** The canvas as drawn, at one pixel per dot. Only the current page can be captured. */
-  captureCanvas: (dots: { width: number; height: number }) => Promise<Blob | null>;
+  /** Captures the job as the canvas draws it, at one pixel per dot. */
+  captureCanvas: (job: RenderJob, dots: { width: number; height: number }) => Promise<Blob | null>;
 }
 
 /** The label as the renderer draws it, as the 1-bit raster a PDF page carries. */
 export async function renderLabelMono(renderer: PreviewProvider, job: RenderJob, deps: RenderDeps): Promise<MonoRaster> {
   const dots = labelDots(job.label);
   if (renderer === "printer") return monoFromPrinterBitmap(await printerBitmap(job, deps), dots);
-  const url = renderer === "none" ? await captureUrl(deps, dots) : await fetchPreview(previewZpl(job), job.label, deps.labelary.host, deps.labelary.apiKey);
+  const url = renderer === "none" ? await captureUrl(deps, job, dots) : await fetchPreview(previewZpl(job), job.label, deps.labelary.host, deps.labelary.apiKey);
   try {
     return await monoFromImageUrl(url, dots);
   } finally {
@@ -39,7 +39,7 @@ export async function renderLabelMono(renderer: PreviewProvider, job: RenderJob,
 /** The label as the renderer draws it, as an image URL for a print window. */
 export async function renderLabelImageUrl(renderer: PreviewProvider, job: RenderJob, deps: RenderDeps): Promise<string> {
   const dots = labelDots(job.label);
-  if (renderer === "none") return captureUrl(deps, dots);
+  if (renderer === "none") return captureUrl(deps, job, dots);
   if (renderer === "labelary") return fetchPreview(previewZpl(job), job.label, deps.labelary.host, deps.labelary.apiKey);
   const url = rasterToDataUrl(monoFromPrinterBitmap(await printerBitmap(job, deps), dots));
   if (!url) throw new Error("could not decode the printer preview");
@@ -48,8 +48,8 @@ export async function renderLabelImageUrl(renderer: PreviewProvider, job: Render
 
 const previewZpl = (job: RenderJob): string => buildPreviewZpl(job.label, job.objects, job.variables, job.active);
 
-async function captureUrl(deps: RenderDeps, dots: { width: number; height: number }): Promise<string> {
-  const blob = await deps.captureCanvas(dots);
+async function captureUrl(deps: RenderDeps, job: RenderJob, dots: { width: number; height: number }): Promise<string> {
+  const blob = await deps.captureCanvas(job, dots);
   if (!blob) throw new Error("could not capture the canvas");
   return URL.createObjectURL(blob);
 }

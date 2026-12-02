@@ -13,7 +13,6 @@ const FLAGS: MenuFlags = {
   batchRowCount: 0,
   connectDataWizard: false,
   canBatchPdf: true,
-  multiPage: false,
   canUndo: true,
   canRedo: false,
   includeQuit: true,

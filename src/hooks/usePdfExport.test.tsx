@@ -63,7 +63,7 @@ describe("usePdfExport", () => {
     expect(result.current.progress).toBeNull();
   });
 
-  it("captures only the page on screen when no renderer draws the others", async () => {
+  it("has the canvas draw every page when no renderer is set", async () => {
     useLabelStore.setState({ previewProvider: "none" });
     renderLabelMono.mockResolvedValue(raster);
     const { result } = renderHook(() => usePdfExport({ current: null }));
@@ -71,8 +71,7 @@ describe("usePdfExport", () => {
       result.current.exportPdf();
     });
     await flush();
-    expect(renderLabelMono).toHaveBeenCalledTimes(1);
-    expect(renderLabelMono.mock.calls[0]![1]).toEqual(expect.objectContaining({ objects: [expect.objectContaining({ id: "b" })] }));
+    expect(renderLabelMono.mock.calls.map((call) => (call[1] as { objects: { id: string }[] }).objects.map((o) => o.id))).toEqual([["a"], ["b"]]);
   });
 
   it("writes no file when a page fails or the export is cancelled, and reports the failed page", async () => {

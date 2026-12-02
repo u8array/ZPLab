@@ -12,13 +12,13 @@ vi.mock("./labelary", async (importOriginal) => ({ ...(await importOriginal<type
 vi.mock("./printerPreview", async (importOriginal) => ({ ...(await importOriginal<typeof PrinterPreview>()), fetchPrinterPreview }));
 vi.mock("./labelRaster", async (importOriginal) => ({ ...(await importOriginal<typeof LabelRaster>()), monoFromImageUrl }));
 
-import { renderLabelImageUrl, renderLabelMono } from "./labelImage";
+import { renderLabelImageUrl, renderLabelMono, type RenderDeps } from "./labelImage";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { DEFAULT_PRINT_TARGET } from "./printTarget";
 
 const job = { label: pageLabelConfig({ widthMm: 4, heightMm: 1, dpmm: 8 }, {}), objects: [], variables: [], active: null };
 const printTarget = { ...DEFAULT_PRINT_TARGET, host: "172.17.17.175" };
-const deps = { labelary: { host: "https://api.labelary.com" }, printTarget, captureCanvas: vi.fn(async () => new Blob(["png"])) };
+const deps = { labelary: { host: "https://api.labelary.com" }, printTarget, captureCanvas: vi.fn<RenderDeps["captureCanvas"]>(async () => new Blob(["png"])) };
 
 describe("labelImage", () => {
   it("brings every renderer to the label's dot raster and hands a print window the same image", async () => {
@@ -28,7 +28,7 @@ describe("labelImage", () => {
     expect(fetchPreview).toHaveBeenCalledWith(expect.stringContaining("^XA"), job.label, "https://api.labelary.com", undefined);
     expect(monoFromImageUrl).toHaveBeenLastCalledWith("blob:labelary", { width: 32, height: 8 });
     await renderLabelMono("none", job, deps);
-    expect(deps.captureCanvas).toHaveBeenCalledWith({ width: 32, height: 8 });
+    expect(deps.captureCanvas).toHaveBeenCalledWith(job, { width: 32, height: 8 });
     expect(monoFromImageUrl).toHaveBeenLastCalledWith("blob:canvas", { width: 32, height: 8 });
     expect(await renderLabelImageUrl("none", job, deps)).toBe("blob:canvas");
     vi.unstubAllGlobals();

@@ -106,7 +106,6 @@ export function AppShell() {
   const dismissReplacedDesign = useLabelStore((s) => s.dismissReplacedDesign);
   const sourceEditDirty = useLabelStore(selectSourceEditDirty);
   const renderer = useLabelStore(selectEffectivePreviewProvider);
-  const pageCount = useLabelStore((s) => s.pages.length);
   const appUpdate = useLabelStore((s) => s.appUpdate);
   const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
   const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
@@ -209,7 +208,6 @@ export function AppShell() {
     batchRowCount,
     connectDataWizard: isDesktopShell,
     canBatchPdf: renderer !== "none",
-    multiPage: pageCount > 1,
     canUndo,
     canRedo,
     // On macOS quit lives in the app submenu (Cmd+Q), not the File section.
