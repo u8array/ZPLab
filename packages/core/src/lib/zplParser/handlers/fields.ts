@@ -99,6 +99,7 @@ export function createFieldHandlers(
     if (s.field.pendingFD !== null) consumeOneShotArms(s);
     else if (s.field.fnArmedSinceOpener) dropArmedSlot(s);
     s.field.pendingFD = null;
+    s.field.encodesTag = false;
     // The dropped field's own comment stays in its bytes; only the trailing run rides on.
     s.comment.pending = trailingRun?.text || undefined;
   };
