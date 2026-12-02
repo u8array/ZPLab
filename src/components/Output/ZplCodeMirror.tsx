@@ -70,12 +70,12 @@ const theme = EditorView.theme({
   '.cm-line': { padding: '0 12px' },
   '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'inherit', opacity: '0.4' },
   '.cm-activeLine': { backgroundColor: 'transparent' },
-  '.cm-zplSelectedLine': {
-    backgroundColor: 'color-mix(in srgb, var(--color-accent) 10%, transparent)',
-  },
-  // The bar keeps the selection tint above readable inside the page's block.
   '.cm-zplPageLine': {
-    boxShadow: 'inset 2px 0 0 color-mix(in srgb, var(--color-accent) 50%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--color-accent) 5%, transparent)',
+  },
+  // After the page block, so the selection tint overrides the page tint on a shared line.
+  '.cm-zplSelectedLine': {
+    backgroundColor: 'color-mix(in srgb, var(--color-accent) 14%, transparent)',
   },
   // An outline, not a fill: the glyphs are accent-coloured themselves, and a fill would
   // paint over the selection layer and the lint underline on the same token.

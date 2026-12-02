@@ -725,6 +725,32 @@ describe("ZplCodeMirror sidecar lines", () => {
     expect(container.querySelectorAll(".cm-line").length).toBe(6);
   });
 
+  it.each([
+    ["a hidden sidecar line", ["^XA", sidecar, "^PW560", "^XZ"].join("\n"), 2, 1],
+    ["a hidden sidecar on the first line", [sidecar, "^XA", "^PW560", "^XZ"].join("\n"), 1, 0],
+    ["two hidden sidecar lines", ["^XA", sidecar, sidecar, "^PW560", "^XZ"].join("\n"), 3, 1],
+    ["a hidden CRLF sidecar line", ["^XA", sidecar, "^PW560", "^XZ"].join("\r\n"), 2, 1],
+  ])("keeps the line marks of the line after %s", (_name, doc, line, shown) => {
+    const { container } = render(
+      <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" hideSidecars pageLines={{ first: 0, last: line + 1 }} highlightLines={new Set([line])} />,
+    );
+    const after = [...container.querySelectorAll(".cm-line")][shown];
+    expect(after?.classList.contains("cm-zplPageLine")).toBe(true);
+    expect(after?.classList.contains("cm-zplSelectedLine")).toBe(true);
+  });
+
+  it.each([["without", ""], ["with", "\n"]])("shows no empty line for a sidecar on the last line %s a break", (_name, tail) => {
+    const { container } = mount(["^XA", "^XZ", sidecar].join("\n") + tail);
+    expect(container.querySelectorAll(".cm-line").length).toBe(2);
+    expect(gutter(container)).toEqual(["1", "2"]);
+  });
+
+  it("keeps the empty line after a hidden sidecar line", () => {
+    const { container } = mount(["^XA", sidecar, "", "^XZ"].join("\n"));
+    expect([...container.querySelectorAll(".cm-line")].map((line) => line.textContent)).toEqual(["^XA", "", "^XZ"]);
+    expect(gutter(container)).toEqual(["1", "2", "3"]);
+  });
+
   it("hides a CRLF sidecar line and its break", () => {
     const { container } = mount(value.replace(/\n/g, "\r\n"));
     expect(container.querySelectorAll(".cm-line").length).toBe(5);

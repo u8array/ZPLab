@@ -21,7 +21,8 @@ function scan(state: EditorState, from: number, to: number): Range<Decoration>[]
     const start = from + r.start;
     const end = from + r.end;
     const wholeLine = doc.lineAt(start).from === start && (end === doc.length || doc.lineAt(end).from === end);
-    return Decoration.replace(wholeLine ? { block: true } : {}).range(start, end);
+    // An inclusive end drops the next line's marks, but at the doc end it hides the empty last line.
+    return Decoration.replace(wholeLine ? { block: true, inclusiveEnd: end === doc.length } : {}).range(start, end);
   });
 }
 
