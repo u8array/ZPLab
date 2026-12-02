@@ -1,7 +1,8 @@
 // Single decision tree for encode findings, shared by editor and MCP sidecar so the two reports cannot drift.
 
-import { ctrlParityFor, getEntry, gs1StaticUnparsed, type LeafObject } from "../registry";
+import { asEmitted, ctrlParityFor, getEntry, gs1StaticUnparsed, type LeafObject } from "../registry";
 import { maxicodeScmOwnedByPreflight, type MaxicodeProps } from "../registry/maxicode";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { isBarcode } from "./objectBounds";
 import { PREFLIGHT_SEVERITY, type PreflightFinding } from "./preflight";
 import type { Variable } from "../types/Variable";
@@ -28,7 +29,7 @@ export interface EncodeVerdict {
 /** Preview-resolved leaf for the encoder (identity-preserving when unbound). */
 export function resolveForEncode(leaf: LeafObject, env: EncodeEnv): LeafObject {
   return applyBindingToObject(
-    leaf,
+    asEmitted(leaf),
     env.variables,
     env.active,
     // Always the resolved values: a schema render substitutes placeholders,
@@ -55,11 +56,11 @@ export function barcodeEncodeFindingsCore(
     if (!isBarcode(leaf)) continue;
     const resolved = resolveForEncode(leaf, env);
     const printed = getObjectStringContent(resolved) ?? "";
-    if (printed.trim() === "") {
+    if (isBlankBarcodeContent(printed)) {
       // A literal-blank field is already owned by computePreflight's
-      // emptyContent (raw content ""); a BARCODE whose marker resolves empty
+      // emptyContent (see asEmitted); a BARCODE whose marker resolves empty
       // is raw-nonempty there, yet renders as sample bars, so surface it here.
-      if ((getObjectStringContent(leaf) ?? "").trim() !== "") {
+      if (!isBlankBarcodeContent(getObjectStringContent(asEmitted(leaf)))) {
         findings.push({ objectId: leaf.id, kind: "emptyContent", severity: PREFLIGHT_SEVERITY.emptyContent });
       }
       continue;

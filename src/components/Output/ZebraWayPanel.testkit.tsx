@@ -11,7 +11,6 @@ const FACTS: OutputFacts = {
   sourceEditing: false,
   canBatchExport: false,
   canBatchPdf: true,
-  multiPage: false,
   batchRowCount: 0,
 };
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emittedAnchorDots } from "@zplab/core/lib/emittedAnchor";
+import { generateZPL } from "@zplab/core/lib/zplGenerator";
 import type { ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { PageLabel } from "@zplab/core/types/LabelConfig";
@@ -61,5 +62,40 @@ describe("emittedAnchorDots", () => {
       positionType: "FO",
     });
     expect(emittedAnchorDots(txt, ctx).x).toBe(-118);
+  });
+});
+
+describe("emittedAnchorDots for a fractional model coord", () => {
+  it("reports the whole dot the generator emits for a barcode", () => {
+    const bc = leaf(
+      "code128",
+      60.5,
+      80.5,
+      { content: "X", height: 100, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
+      { positionType: "FT" },
+    );
+    expect(emittedAnchorDots(bc, ctx)).toEqual({ x: 61, y: 81 });
+  });
+
+  it("reports the whole dot the generator emits for a box", () => {
+    const box = leaf("box", 10.5, 20.5, { width: 100, height: 50, thickness: 2, filled: false, color: "B", rounding: 0 });
+    expect(emittedAnchorDots(box, ctx)).toEqual({ x: 11, y: 21 });
+  });
+});
+
+describe("emittedAnchorDots for a line", () => {
+  // A fractional end shows whether both sides read the same ^GB or ^GD box.
+  it.each([
+    [100.5, 50, 270],
+    [-0.5, 400, 270],
+    [56.1, 100, 135],
+    [50, 300.5, -180],
+    [200, 100, 135, { positionType: "FT", fieldJustify: "R" }],
+    [200, 100, 0, { positionType: "FT", fieldJustify: "R" }],
+  ])("at %s,%s and %s degrees is the origin the generator emits", (x, y, angle, extra: object = {}) => {
+    const line = leaf("line", x, y, { angle, length: 80, thickness: 3, color: "B" }, extra);
+    const emitted = /\^F[OT](-?\d+),(-?\d+)/.exec(generateZPL(label, [line]))?.slice(1).map(Number);
+    const anchor = emittedAnchorDots(line, ctx);
+    expect([anchor.x, anchor.y]).toEqual(emitted);
   });
 });

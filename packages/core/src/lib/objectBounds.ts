@@ -14,8 +14,7 @@ import type { LabelObject } from "../types/Group";
 import { getAllLeaves, isGroup } from "../types/Group";
 import type { LeafObject } from "../registry";
 import { gfaHeaderDims, headerByteSource, type ImageProps } from "../registry/image";
-import { BARCODE_1D_TYPES, STACKED_2D_TYPES, getEntry } from "../registry";
-import { GRAPHIC_ANCHOR_TYPES } from "../registry/zplHelpers";
+import { BARCODE_1D_TYPES, GRAPHIC_ANCHOR_TYPES, STACKED_2D_TYPES, getEntry } from "../registry";
 import type { PageLabel } from "../types/LabelConfig";
 import { resolveDeviceFontId } from "./customFonts";
 import type { Variable } from "../types/Variable";
@@ -65,6 +64,8 @@ export interface MeasuredFootprint {
    *  the ^FT origin (bar base, left edge) rotates with the field. */
   uprightBarWDots?: number;
   uprightBarHDots?: number;
+  /** Measured from the symbology's sample, not the field's own content. */
+  sample?: boolean;
 }
 
 /** Swap width/height for the quarter-turn rotations. Mirrors how every
@@ -206,13 +207,13 @@ function imageHeaderBounds(p: ImageProps): { width: number; height: number } | n
 
 /** True when objectBoundsDots estimates this leaf headlessly: barcode registry
  *  footprint, single-line-text font estimate, image-without-heightDots square
- *  guess. Everything else, and any leaf with a `measured` footprint (render
- *  read-back), is exact. */
+ *  guess. Everything else, and any leaf with a `measured` footprint that is not a sample, is exact. */
 export function boundsAreApprox(
   obj: LabelObject,
   measured?: ObjectBoundsCtx["measured"],
 ): boolean {
-  if (measured?.has(obj.id)) return false;
+  const m = measured?.get(obj.id);
+  if (m && !m.sample) return false;
   if (isBarcode(obj)) return true;
   if (obj.type === "image") {
     return obj.props.heightDots === undefined && imageHeaderBounds(obj.props) === null;
@@ -476,9 +477,8 @@ export function ownLabelRectDots(label: PageLabel, box: BoundingBoxDots): Boundi
   return labelRectsDots(label).reduce((own, r) => (off(r) < off(own) ? r : own));
 }
 
-/** Half-dot tolerance for the off-label edge checks so an object resting exactly
- *  on an edge isn't flagged. */
-const EDGE_EPS = 0.5;
+/** Half-dot tolerance for the edge checks so an object resting exactly on an edge isn't flagged. */
+export const EDGE_EPS = 0.5;
 
 export type OffLabel = "clipped" | "outside";
 

@@ -135,7 +135,7 @@ export function sfIncrementValue(content: string, mask: string, increment: strin
  *  and increment `b`; supports alphanumeric rollover. The seed is re-filtered to
  *  alphanumerics so it can't smuggle ^/~ or commas into the parameter list. */
 export function serialFieldData(content: string, serial: SerialMode): string {
-  const safe = filterContent(content, serialSpec);
+  const safe = serialSeed(content);
   if (serial.zplMode === "SF") {
     const mask = [...safe].map((c) => serialCharClass(c).mask).join("");
     return `^FD${safe}^SF${mask},${sfIncrement(safe, serial.increment)}^FS`;

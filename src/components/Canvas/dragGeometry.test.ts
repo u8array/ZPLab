@@ -51,6 +51,10 @@ describe("gridSnapDelta", () => {
   it("returns zero delta when the grid is off", () => {
     expect(gridSnapDelta(box(11, 13), 0)).toEqual({ dx: 0, dy: 0 });
   });
+
+  it("moves by whole dots on a grid that falls between dots", () => {
+    expect(gridSnapDelta(box(11, 20), 12.7)).toEqual({ dx: 2, dy: 5 });
+  });
 });
 
 describe("smartSnapDelta", () => {
@@ -70,6 +74,11 @@ describe("smartSnapDelta", () => {
     const others = [rect("a", 100, 100)];
     const res = smartSnapDelta(dragged, others, undefined, 6);
     expect(res).toEqual({ dx: 0, dy: 0, guides: [] });
+  });
+
+  it("moves by whole dots when centring an even width on an odd one", () => {
+    const { dx } = smartSnapDelta(rect("sel", 122, 100, 10), [rect("a", 100, 100, 51)], undefined, 6);
+    expect(dx).toBe(-1);
   });
 
   it("snaps to the label center", () => {

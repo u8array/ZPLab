@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { spanCoveredLines } from "./emitSpanHighlight";
+import { spanCoveredLines, spanLineRange } from "./emitSpanHighlight";
 import { generateMultiPageZplWithMap } from "@zplab/core/lib/zplGenerator";
 import type { LabelConfig } from "@zplab/core/types/LabelConfig";
 import type { LabelObject, Page } from "@zplab/core/types/Group";
@@ -10,6 +10,26 @@ const text = (id: string, content: string, y = 10): LabelObject =>
     id, type: "text", x: 10, y, rotation: 0,
     props: { content, fontHeight: 30, fontWidth: 0, rotation: "N" },
   }) as never;
+
+describe("spanLineRange", () => {
+  it("gives each page the lines from its first to its ^XZ", () => {
+    const pages: Page[] = [{ objects: [text("a", "Alpha")] }, { objects: [text("b", "Beta")] }];
+    const out = generateMultiPageZplWithMap(label, pages);
+    const lines = out.text.split("\n");
+    const ranges = out.blocks.map((block) => spanLineRange(out.text, block));
+    expect(ranges.map((r) => lines[r.last])).toEqual(["^XZ", "^XZ"]);
+    expect(ranges.map((r) => lines.slice(r.first, r.last + 1).some((l) => l.includes("Beta")))).toEqual([false, true]);
+    expect(ranges[1]!.first).toBe(ranges[0]!.last + 1);
+  });
+
+  it.each([
+    ["a separator of two line breaks", "^XA\n^XZ\n\n^XA\n^XZ", { start: 0, end: 9 }, { first: 0, last: 1 }],
+    ["CRLF line breaks", "^XA\r\n^XZ\r\n^XA\r\n^XZ", { start: 10, end: 20 }, { first: 2, last: 3 }],
+    ["lines ahead of the ^XA", "~SD15\n^XA\n^XZ\n~SD20\n^XA\n^XZ", { start: 14, end: 28 }, { first: 3, last: 5 }],
+  ])("ends on the ^XZ with %s", (_case, source, block, lines) => {
+    expect(spanLineRange(source, block)).toEqual(lines);
+  });
+});
 
 describe("spanCoveredLines", () => {
   it("marks exactly the lines the selected object's span touches", () => {

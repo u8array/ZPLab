@@ -43,7 +43,6 @@ export interface OutputFacts {
   canBatchPdf: boolean;
   /** Named on the batch action, so the dialog commits the user to as many pages as the menu does. */
   batchRowCount: number;
-  multiPage: boolean;
 }
 
 /** A config-only overlay stream is a legitimate setup job, so the printer ways stay open where nothing

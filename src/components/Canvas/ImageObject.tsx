@@ -11,6 +11,7 @@ import { monoPreviewCanvas, rasterPreviewCanvas } from "@zplab/core/lib/imageToZ
 import { useColorScheme } from "../../hooks/useColorScheme";
 import { selectionHandlers, type KonvaObjectProps } from "./konvaObjectProps";
 import { CAPTURE_CHROME, CAPTURE_SELECTION } from "../../lib/canvasImage";
+import { holdCapture } from "./canvasCapture";
 import { setMeasuredBounds, clearMeasuredBounds } from "../../lib/measuredBoundsCache";
 import { rotatedGroupTransform } from "./rotatedGroupTransform";
 import { isAxisSwapped, objectRotation } from "@zplab/core/registry/rotation";
@@ -59,6 +60,7 @@ export function ImageObject({
   const cached = getImage(p.imageId);
 
   const [htmlImg, setHtmlImg] = useState<HTMLImageElement | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string>();
   // Reset the cached HTMLImageElement during render when the source changes,
   // instead of inside an effect. The "set state during render on prop change"
   // pattern is the official React workaround for what would otherwise be a
@@ -78,11 +80,15 @@ export function ImageObject({
       })
       .catch(() => {
         // A bitmap that fails to decode just doesn't render (as before).
+        if (active) setFailedUrl(cached.dataUrl);
       });
     return () => {
       active = false;
     };
   }, [cached]);
+
+  const decoding = cached !== undefined && !htmlImg && failedUrl !== cached.dataUrl;
+  useEffect(() => (decoding ? holdCapture() : undefined), [decoding]);
 
   // Whether this instance turns, which is not the same question as the rotation
   // its bytes resolve at (imageEmitRotation).

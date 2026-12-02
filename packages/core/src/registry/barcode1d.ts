@@ -3,7 +3,7 @@ import type { LabelObjectBase, ObjectGroup } from '../types/LabelObject';
 import type { ObjectTypeCore } from '../types/ObjectType';
 import type { HriBehavior } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
-import { serialFieldData, type SerialMode } from './serialField';
+import { serialFieldData, serialSeed, type SerialMode } from './serialField';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from './transformHelpers';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
@@ -60,6 +60,8 @@ export interface Barcode1DCoreConfig<P extends Barcode1DProps = Barcode1DProps> 
   firmwareData?: (content: string) => string;
   /** See {@link ObjectTypeCore.valuePreflight}. */
   valuePreflight?: ObjectTypeCore<P>['valuePreflight'];
+  /** See {@link ObjectTypeCore.quietZoneModules}. */
+  quietZoneModules?: number;
   /** Transform stored content into the ^FD payload (e.g. UPC-E prepends
    *  the number-system digit the spec requires). Default: identity. */
   fdContent?: (content: string) => string;
@@ -138,6 +140,16 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
         }
       : undefined;
 
+  // GS1 excluded (legacy models may carry both flags): the alnum seed
+  // filter would eat the >8 FNC1 and merge AI values. Serial seeds skip
+  // fdPlainEscape (an injected `>0` would leave a stray 0 in the ^SF
+  // mask) and a template seed skips the base transform too.
+  const serialSeedOf = (p: P): string | undefined => {
+    if (!p.serial || gs1On(p)) return undefined;
+    const base = hasTemplateMarkers(p.content) && !isLoneMarker(p.content) ? undefined : config.fdContent;
+    return serialSeed(base?.(p.content) ?? p.content);
+  };
+
   // Single source for the palette command icon: derive the `^Bx` prefix from
   // the same zplCommand the generator uses, so there's no second literal.
   const zplCmd = config.zplCommand(defaultProps).match(/^\^[A-Z0-9]{2}/)?.[0];
@@ -150,6 +162,7 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     bindable: true,
     // EAN/UPC opt out (fixed-length check digit); every other 1D serializes cleanly.
     serialisable: config.serialisable ?? true,
+    serialSeedOf,
     propSpecs: config.propSpecs,
     defaultProps,
     placeholderContent: config.placeholderContent,
@@ -169,6 +182,7 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
 
     preflight: moduleTooSmallPreflight<P>('moduleWidth'),
     valuePreflight: config.valuePreflight,
+    quietZoneModules: config.quietZoneModules,
 
     // heightLocked symbologies disable the transformer entirely; others scale
     // bar height with sy and module width with sx (clamped in the helper).
@@ -237,18 +251,9 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
           fdTransformOnce = undefined;
         }
       }
-      const fieldData = obj.props.serial && !gs1
-        // GS1 excluded (legacy models may carry both flags): the alnum seed
-        // filter would eat the >8 FNC1 and merge AI values. Serial seeds skip
-        // fdPlainEscape (an injected `>0` would leave a stray 0 in the ^SF
-        // mask) and a template seed skips the base transform too.
-        ? serialFieldData(
-            // No gs1 arm: the serial path is gated on !gs1 above.
-            (hasTemplateMarkers(p.content) && !isLoneMarker(p.content)
-              ? undefined
-              : config.fdContent
-            )?.(p.content) ?? p.content,
-            obj.props.serial)
+      const seed = serialSeedOf(p);
+      const fieldData = seed !== undefined && p.serial
+        ? serialFieldData(seed, p.serial)
         : fdFieldFor(content, ctx, fdTransformOnce, undefined,
             // Chips resolve only outside GS1 mode (a raw byte would corrupt
             // the element-string payload).

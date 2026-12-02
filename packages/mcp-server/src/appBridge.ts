@@ -17,6 +17,7 @@ const measuredFootprintSchema = z.object({
   barTopDots: z.number().optional(),
   uprightBarWDots: z.number().optional(),
   uprightBarHDots: z.number().optional(),
+  sample: z.boolean().optional(),
 }) satisfies z.ZodType<MeasuredFootprint>;
 void (measuredFootprintSchema.shape satisfies Record<keyof MeasuredFootprint, unknown>);
 

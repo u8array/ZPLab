@@ -581,6 +581,44 @@ describe("ZplCodeMirror payload folding", () => {
     expect(dispatches).not.toHaveBeenCalled();
   });
 
+  it("marks the lines of the page's block and scrolls only on a page switch", () => {
+    const doc = "^XA\n^FDone^FS\n^XZ\n^XA\n^FDtwo^FS\n^XZ";
+    const editor = (page: number, lines: { first: number; last: number } | null, selected: number[] = []) => (
+      <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" insertPage={page} pageLines={lines} highlightLines={new Set(selected)} />
+    );
+    const { container, rerender } = render(editor(0, { first: 0, last: 2 }));
+    const marked = () => [...container.querySelectorAll(".cm-zplPageLine")].map((line) => line.textContent);
+    expect(marked()).toEqual(["^XA", "^FDone^FS", "^XZ"]);
+    const view = EditorView.findFromDOM(container as HTMLElement)!;
+    const dispatches = vi.spyOn(view, "dispatch");
+    // A page switch sends the mark and the scroll together and any other change sends the mark alone.
+    const effects = () => dispatches.mock.calls.map((call) => ((call[0] as { effects?: unknown[] }).effects ?? []).length);
+    // A fresh object with the same lines stands for a model change while the page stays.
+    rerender(editor(0, { first: 0, last: 2 }));
+    expect(dispatches).not.toHaveBeenCalled();
+    // An edit above or inside the block moves the range without a page switch.
+    rerender(editor(0, { first: 0, last: 1 }));
+    expect(marked()).toEqual(["^XA", "^FDone^FS"]);
+    expect(effects()).toEqual([1]);
+    rerender(editor(1, { first: 3, last: 5 }));
+    expect(marked()).toEqual(["^XA", "^FDtwo^FS", "^XZ"]);
+    expect(effects()).toEqual([1, 2]);
+    // The scroll target runs from the block's end to its start.
+    const target = (dispatches.mock.calls[1]![0] as unknown as { effects: { value: { range: { anchor: number; head: number } } }[] }).effects[1]!.value.range;
+    expect([target.head, target.anchor]).toEqual([doc.indexOf("^XA", 1), doc.length]);
+    rerender(editor(1, null));
+    expect(marked()).toEqual([]);
+    // A switch while nothing is marked scrolls once the block is shown again.
+    dispatches.mockClear();
+    rerender(editor(0, null));
+    rerender(editor(0, { first: 0, last: 2 }));
+    expect(effects()).toEqual([2]);
+    // A selection that arrives with the switch keeps its own scroll.
+    dispatches.mockClear();
+    rerender(editor(1, { first: 3, last: 5 }, [4]));
+    expect(effects()).toEqual([2, 1]);
+  });
+
   it("re-folds a blob after a prop-driven document replace", async () => {
     // The full-doc sync drops fold ranges; the typed-in-a-blob protection
     // must not stop the re-fold (the replaced range contains overlong lines).

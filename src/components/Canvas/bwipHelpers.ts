@@ -7,6 +7,7 @@ import { errorMessage } from "../../lib/errorMessage";
 import { type LeafObject } from "@zplab/core/registry";
 import { dotsToPx, pxToDots } from "@zplab/core/lib/coordinates";
 import { getObjectStringContent } from "@zplab/core/lib/variableBinding";
+import { isBlankBarcodeContent } from "@zplab/core/registry/contentSpec";
 import { placeholderContentFor, samplePropsFor } from "@zplab/core/registry/placeholderContent";
 import { EAN_TEXT_ZONE_DOTS, EAN_UPC_TYPES } from "@zplab/core/lib/bwipConstants";
 import {
@@ -165,7 +166,7 @@ export function measureBarcodeFootprintDots(
   scale: number,
   dpmm: number,
 ): { w: number; h: number } | null {
-  const blank = (getObjectStringContent(obj) ?? "").trim() === "";
+  const blank = isBlankBarcodeContent(getObjectStringContent(obj));
   let target = obj;
   let canvas = blank ? null : renderBarcodeCanvas(obj, scale, dpmm).canvas;
   if (!canvas) {

@@ -1,13 +1,20 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import type Konva from "konva";
 import type { CanvasConfig } from "konva/lib/Node";
 import { KonvaRenderer } from "react-konva";
-import type { RenderMode } from "@zplab/core/lib/variableBinding";
+import { clockCtxFromLabel, type RenderMode } from "@zplab/core/lib/variableBinding";
+import type { RenderJob } from "../../lib/labelImage";
+import type { LabelCanvasHandle } from "./LabelCanvas";
+import { usePreviewBinding, type PreviewBinding } from "../../store/usePreviewBinding";
 import { CAPTURE_CHROME, CAPTURE_SELECTION, guardedRegion, type Rect } from "../../lib/canvasImage";
 import { measuredBoundsMap, type MeasuredFootprint } from "../../lib/measuredBoundsCache";
 
 // Not in the store: the store saves the session on every write.
 let capturing = false;
+let scene: RenderJob | null = null;
+let queue: Promise<void> = Promise.resolve();
+let holds = 0;
+const released = new Set<() => void>();
 const listeners = new Set<() => void>();
 
 function subscribe(fn: () => void): () => void {
@@ -17,13 +24,82 @@ function subscribe(fn: () => void): () => void {
   };
 }
 
-function setCapturing(on: boolean): void {
+function publish(change: () => void): void {
   // The canvas tree has its own renderer, so flushSync from react-dom does not reach it.
   KonvaRenderer.flushSyncFromReconciler(() => {
-    capturing = on;
+    change();
     for (const fn of listeners) fn();
   });
 }
+
+function setCapturing(on: boolean): void {
+  publish(() => {
+    capturing = on;
+  });
+}
+
+/** The page the canvas draws for a capture. */
+export function useCaptureScene(): RenderJob | null {
+  return useSyncExternalStore(subscribe, () => scene);
+}
+
+/** The scene's values during a capture of one, the view's otherwise. */
+export function useDrawnBinding(): Pick<PreviewBinding, "variables" | "active" | "clock"> {
+  const view = usePreviewBinding();
+  const drawn = useCaptureScene();
+  return drawn ? { variables: drawn.variables, active: drawn.active, clock: clockCtxFromLabel(drawn.label) } : view;
+}
+
+/** Runs a capture after the ones before it, so two captures never share a scene. */
+export function queueCapture<T>(capture: () => Promise<T>): Promise<T> {
+  const run = queue.then(capture);
+  // The queue keeps only that the run finished, not its result, so the last Blob is not pinned until the next capture.
+  queue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+/** Keeps a capture waiting until the returned release runs. */
+export function holdCapture(): () => void {
+  holds++;
+  return () => {
+    holds--;
+    if (holds > 0) return;
+    for (const fn of released) fn();
+    released.clear();
+  };
+}
+
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const allReleased = (): Promise<void> => (holds === 0 ? Promise.resolve() : new Promise((resolve) => released.add(resolve)));
+const fontsLoading = (): boolean => "fonts" in document && document.fonts.status === "loading";
+
+async function sceneDrawn(): Promise<void> {
+  do {
+    // A decode or font load lands one task before the canvas draws it.
+    await nextTask();
+    await allReleased();
+    if ("fonts" in document) await document.fonts.ready;
+  } while (holds > 0 || fontsLoading());
+  await nextTask();
+}
+
+/** Captures a scene the canvas draws and returns the shot as a Blob. */
+export const sceneCapture =
+  (canvasRef: RefObject<Pick<LabelCanvasHandle, "captureLabelDots"> | null>) =>
+  (next: RenderJob, dots: { width: number; height: number }): Promise<Blob | null> =>
+    queueCapture(async () => {
+      publish(() => {
+        scene = next;
+      });
+      try {
+        await sceneDrawn();
+        return (await canvasRef.current?.captureLabelDots(dots)) ?? null;
+      } finally {
+        publish(() => {
+          scene = null;
+        });
+      }
+    });
 
 /** The render mode the canvas draws for a bound field: values during a capture, the view otherwise. */
 export function useDrawnRenderMode(view: RenderMode): RenderMode {

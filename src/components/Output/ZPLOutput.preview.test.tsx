@@ -34,6 +34,16 @@ describe("ZPLOutput preview button", () => {
     const canvas = render(<ZPLOutput onResizeMouseDown={() => undefined} />);
     expect(canvas.queryByRole("button", { name: en.output.previewHeading })).toBeNull();
   });
+
+  it("declines the notice by switching to the canvas and hides the preview", () => {
+    useLabelStore.setState({ previewProvider: "labelary", labelaryHost: "", labelaryNoticeAcknowledged: false });
+    const r = render(<ZPLOutput onResizeMouseDown={() => undefined} />);
+    fireEvent.click(r.getByRole("button", { name: en.output.previewHeading }));
+    fireEvent.click(r.getByText(en.output.previewNoticeDecline));
+    expect(useLabelStore.getState()).toMatchObject({ previewProvider: "none", previewMode: { status: "idle" } });
+    expect(r.queryByRole("button", { name: en.output.previewHeading })).toBeNull();
+    expect(r.queryByText(en.output.previewNoticeTitle)).toBeNull();
+  });
 });
 
 describe("ZPLOutput output button", () => {

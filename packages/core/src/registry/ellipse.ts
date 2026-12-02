@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import { graphicFieldPos, wrapReverse, ZPL_COLORS, type ZplColor } from './zplHelpers';
+import { graphicBoxAnchor, sizedAnchorBox, wrapReverse, ZPL_COLORS, type ZplColor } from './zplHelpers';
 import { commitWidthHeightTransform } from './transformHelpers';
 
 export interface EllipseProps {
@@ -59,6 +59,8 @@ export const ellipse: ObjectTypeCore<EllipseProps> = {
     return commitWidthHeightTransform(obj, ctx);
   },
 
+  anchorBox: sizedAnchorBox,
+
   toZPL: (obj) => {
     const p = obj.props;
     const thick = p.filled ? Math.min(p.width, p.height) : p.thickness;
@@ -69,6 +71,6 @@ export const ellipse: ObjectTypeCore<EllipseProps> = {
       p.width === p.height
         ? `^GC${p.width},${thick},${p.color}`
         : `^GE${p.width},${p.height},${thick},${p.color}`;
-    return wrapReverse(p.reverse, `${graphicFieldPos(obj, p.width, p.height)}${cmd}^FS`);
+    return wrapReverse(p.reverse, `${graphicBoxAnchor(obj, sizedAnchorBox(obj))}${cmd}^FS`);
   },
 };

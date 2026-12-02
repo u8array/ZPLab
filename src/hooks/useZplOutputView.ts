@@ -2,7 +2,7 @@ import { expandSelection } from "@zplab/core/types/Group";
 import { generateMultiPageZplWithMap } from "@zplab/core/lib/zplGenerator";
 import { sourceEditGate } from "@zplab/core/lib/zplSourceEdit";
 import { useLabelStore, useCurrentObjects, selectDocumentEmits } from "../store/labelStore";
-import { spanCoveredLines } from "../lib/emitSpanHighlight";
+import { spanCoveredLines, spanLineRange } from "../lib/emitSpanHighlight";
 import { isPureCrlf } from "../lib/sourceOffsets";
 import { deliveryNotices, printerImpactNotices } from "../lib/exportImpact";
 import { usePrinterImpact } from "./usePrinterImpact";
@@ -27,7 +27,7 @@ export function useZplOutputView(collapsed: boolean) {
   const session = sourceEdit.status === "editing" ? sourceEdit : null;
   const emitted = documentEmits
     ? generateMultiPageZplWithMap(label, pages, variables)
-    : { text: "", spans: [] };
+    : { text: "", spans: [], blocks: [] };
   const zpl = emitted.text;
   const gate = zpl === "" ? null : sourceEditGate(zpl, pages);
   const refusal = gate !== null && !gate.ok ? gate.reason : null;
@@ -42,6 +42,10 @@ export function useZplOutputView(collapsed: boolean) {
       )
     : NO_LINES;
 
+  const block = emitted.blocks[currentPageIndex];
+  // A single block is the whole text.
+  const pageLines = viewVisible && emitted.blocks.length > 1 && block ? spanLineRange(zpl, block) : null;
+
   const impact = usePrinterImpact(zpl, viewVisible);
   const notices = impact ? [...printerImpactNotices(impact, t), ...deliveryNotices(pages, t)] : NO_NOTICES;
 
@@ -51,5 +55,5 @@ export function useZplOutputView(collapsed: boolean) {
   // baseline so the class cannot flip mid-session.
   const crlfKey = isPureCrlf(session ? session.baseline : zpl);
 
-  return { session, zpl, refusal, highlightedLines, notices, shownText, crlfKey, currentPageIndex };
+  return { session, zpl, refusal, highlightedLines, pageLines, notices, shownText, crlfKey, currentPageIndex };
 }

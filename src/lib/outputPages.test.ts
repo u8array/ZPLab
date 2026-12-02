@@ -34,9 +34,9 @@ describe("writesCurrentPageOnly", () => {
     expect(only({ kind: "file", format: "pdf", scope: "batch" })).toBe(true);
   });
 
-  it("holds a PDF to the document only with a renderer", () => {
+  it("holds a PDF of the design to the document without a renderer", () => {
     expect(only(pdf)).toBe(false);
     useLabelStore.setState({ previewProvider: "none" });
-    expect(only(pdf)).toBe(true);
+    expect(only(pdf)).toBe(false);
   });
 });

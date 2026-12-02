@@ -25,6 +25,12 @@ describe("measuredBoundsCache", () => {
     expect(getMeasuredBounds("a")).toEqual({ width: 120, height: 50 });
   });
 
+  it("replaces a footprint when the new one is a sample", () => {
+    setMeasuredBounds("a", { width: 100, height: 40 });
+    setMeasuredBounds("a", { width: 100, height: 40, sample: true });
+    expect(getMeasuredBounds("a")?.sample).toBe(true);
+  });
+
   it("clears an entry", () => {
     setMeasuredBounds("a", { width: 100, height: 40 });
     clearMeasuredBounds("a");

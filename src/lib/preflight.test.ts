@@ -34,6 +34,25 @@ describe('tlc39 scannability covers both module widths', () => {
 });
 
 describe("computePreflight (off-label producer)", () => {
+  it("measures the box at the whole dot the origin rounds to", () => {
+    const kinds = (leaf: LeafObject) => computePreflight([leaf], { label }, "mm").map((f) => f.kind);
+    expect(kinds(box("a", 700.4, 10, 100, 50))).toEqual([]);
+    expect(kinds(box("a", 700.5, 10, 100, 50))).toEqual(["offLabelClipped"]);
+  });
+
+  it("measures a ^FT box from its rounded bottom edge", () => {
+    // Bottom edge 240.6 rounds to 241 on a 240-dot label.
+    const low = { widthMm: 100, heightMm: 30, dpmm: 8 } as PageLabel;
+    const leaf = { ...box("a", 10, 190.3, 100, 50.3), positionType: "FT" } as LeafObject;
+    expect(computePreflight([leaf], { label: low }, "mm").map((f) => f.kind)).toEqual(["offLabelClipped"]);
+  });
+
+  it("measures a text from its own rounded anchor", () => {
+    // Cap-top anchor 375.12 rounds down, so the 30-dot box ends at 400.38 on a 400-dot label.
+    const leaf = { id: "t", type: "text", x: 10, y: 370.5, rotation: 0, props: { content: "Hg", fontHeight: 30, fontWidth: 0, rotation: "N" } } as LabelObject as LeafObject;
+    expect(computePreflight([leaf], { label }, "mm")).toEqual([]);
+  });
+
   it("reports a leaf over a label edge as clipped and one in a gap as outside", () => {
     // 100 mm in two with a gap of 4 mm: labels of 384 dots at 0 and 416.
     const row = { label: { ...label, labelsAcross: { count: 2, gapMm: 4 } } };
@@ -202,17 +221,52 @@ describe("emptyContent producer", () => {
     ]);
   });
 
-  it("flags a blank barcode field", () => {
-    const bc = {
+  const code128 = (content: string): LeafObject =>
+    ({
       id: "bc",
       type: "code128",
       x: 10,
       y: 10,
       rotation: 0,
-      props: { content: "", height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
-    } as LabelObject as LeafObject;
-    expect(computePreflight([bc], ctx, "mm")).toEqual([
+      props: { content, height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation: "N" },
+    }) as LabelObject as LeafObject;
+
+  it("flags an empty barcode field", () => {
+    expect(computePreflight([code128("")], ctx, "mm")).toEqual([
       { objectId: "bc", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
+  it("takes a barcode of spaces as content", () => {
+    expect(computePreflight([code128(" ")], ctx, "mm")).toEqual([]);
+  });
+
+  const serialCode128 = (content: string, extra: object = {}): LeafObject => {
+    const seeded = code128(content);
+    return { ...seeded, props: { ...seeded.props, serial: { increment: 1, zplMode: "SN" }, ...extra } } as LeafObject;
+  };
+
+  it("flags a serial barcode whose seed prints empty", () => {
+    expect(computePreflight([serialCode128(" ")], ctx, "mm")).toEqual([
+      { objectId: "bc", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
+  it("flags a serial text whose filtered seed is empty", () => {
+    const serialText = text("s", "-", { serial: { increment: 1, zplMode: "SN" } });
+    expect(computePreflight([serialText], ctx, "mm")).toEqual([
+      { objectId: "s", kind: "emptyContent", severity: "warning" },
+    ]);
+  });
+
+  it("keeps a GS1 barcode out of the seed filter", () => {
+    const kinds = computePreflight([serialCode128("!", { gs1: true })], ctx, "mm").map((f) => f.kind);
+    expect(kinds).not.toContain("emptyContent");
+  });
+
+  it("reports the NBSP in a barcode", () => {
+    expect(computePreflight([code128(" ")], ctx, "mm")).toEqual([
+      { objectId: "bc", kind: "suspiciousChars", severity: "warning", detail: "NBSP x1" },
     ]);
   });
 
@@ -959,5 +1013,90 @@ describe("markerValueFindings (GS1 activity is the entry's own predicate)", () =
     const dirty = [{ id: "b", name: "batch", fnNumber: 1, defaultValue: "" }];
     expect(markerValueFindings([br(6, "10«batch»")], { variables: dirty, dataset: null, columnMapping: null })
       .some((f) => f.kind === "gs1ValueInvalid")).toBe(true);
+  });
+});
+
+describe("barcode quiet zone", () => {
+  // Bars 300 dots long with a 2-dot module.
+  const code128At = (x: number, y: number, rotation = "N", type = "code128", content = "12345678"): LeafObject =>
+    ({
+      id: "bc", type, x, y, rotation: 0,
+      props: { content, height: 80, moduleWidth: 2, printInterpretation: false, checkDigit: false, rotation },
+    } as LabelObject as LeafObject);
+  const measuredCtx = (leaf: LeafObject, l: PageLabel = label): ObjectBoundsCtx => {
+    const { rotation, height } = leaf.props as { rotation: string; height: number };
+    const upright = rotation === "R" || rotation === "B";
+    return { label: l, measured: new Map([["bc", upright ? { width: height, height: 300 } : { width: 300, height }]]) };
+  };
+  const find = (leaf: LeafObject, kind: string, l: PageLabel = label) =>
+    computePreflight([leaf], measuredCtx(leaf, l), "mm").find((f) => f.kind === kind);
+
+  it("warns when the code sits on the left edge of the label", () => {
+    expect(find(code128At(0, 100), "barcodeQuietZone")).toEqual({
+      objectId: "bc", kind: "barcodeQuietZone", severity: "warning", detail: "left 0 modules (min 10)",
+    });
+  });
+
+  it("is quiet with 10 modules or more on each side", () => {
+    expect(computePreflight([code128At(40, 100)], measuredCtx(code128At(40, 100)), "mm")).toEqual([]);
+    expect(computePreflight([code128At(20, 100)], measuredCtx(code128At(20, 100)), "mm")).toEqual([]);
+    expect(computePreflight([code128At(480, 100)], measuredCtx(code128At(480, 100)), "mm")).toEqual([]);
+  });
+
+  it("measures at the whole dot the origin rounds to", () => {
+    expect(find(code128At(19.6, 100), "barcodeQuietZone")).toBeUndefined();
+    expect(find(code128At(19.4, 100), "barcodeQuietZone")?.detail).toBe("left 9.5 modules (min 10)");
+    expect(find(code128At(480.5, 100), "barcodeQuietZone")?.detail).toBe("right 9.5 modules (min 10)");
+    expect(find(code128At(100, 80.5, "R"), "barcodeQuietZone")?.detail).toBe("bottom 9.5 modules (min 10)");
+  });
+
+  it("warns on the right edge too", () => {
+    // 6 dots = 3 modules between the bars and the 800-dot edge.
+    expect(find(code128At(800 - 300 - 6, 100), "barcodeQuietZone")?.detail).toBe("right 3 modules (min 10)");
+  });
+
+  it("measures top and bottom once the code is rotated", () => {
+    expect(find(code128At(100, 0, "R"), "barcodeQuietZone")?.detail).toBe("top 0 modules (min 10)");
+    expect(find(code128At(100, 90, "B"), "barcodeQuietZone")?.detail).toBe("bottom 5 modules (min 10)");
+    expect(find(code128At(0, 50, "R"), "barcodeQuietZone")).toBeUndefined();
+    expect(find(code128At(0, 100, "I"), "barcodeQuietZone")?.detail).toBe("left 0 modules (min 10)");
+  });
+
+  it("measures against the label the code sits on, across a liner", () => {
+    // 100 mm in two with a gap of 4 mm: labels of 384 dots at 0 and 416.
+    const row = { ...label, labelsAcross: { count: 2, gapMm: 4 } };
+    expect(find(code128At(420, 100), "barcodeQuietZone", row)?.detail).toBe("left 2 modules (min 10)");
+    expect(find(code128At(440, 100), "barcodeQuietZone", row)).toBeUndefined();
+  });
+
+  it("measures from the bars when the HRI is wider", () => {
+    // Bars 80 dots wide, HRI 120 wide and centred: the box starts 20 dots left of the bars.
+    const withHri = (x: number): LeafObject =>
+      ({ ...code128At(x, 100), props: { ...code128At(x, 100).props, printInterpretation: true } } as LeafObject);
+    const hriCtx: ObjectBoundsCtx = {
+      label,
+      measured: new Map([["bc", { width: 120, height: 40, uprightBarWDots: 80, uprightBarHDots: 20, barLeftDots: 20 }]]),
+    };
+    const qz = (x: number) => computePreflight([withHri(x)], hriCtx, "mm").find((f) => f.kind === "barcodeQuietZone");
+    expect(qz(20)).toBeUndefined();
+    expect(qz(18)?.detail).toBe("left 9 modules (min 10)");
+  });
+
+  it("checks a code of spaces, which prints bars", () => {
+    expect(find(code128At(0, 100, "N", "code128", " "), "barcodeQuietZone")?.detail).toBe("left 0 modules (min 10)");
+  });
+
+  it("leaves out a code measured from sample bars and a code with an estimated box", () => {
+    const sampled: ObjectBoundsCtx = { label, measured: new Map([["bc", { width: 300, height: 80, sample: true }]]) };
+    for (const content of ["", "12345678"]) {
+      const findings = computePreflight([code128At(0, 100, "N", "code128", content)], sampled, "mm");
+      expect(findings.find((f) => f.kind === "barcodeQuietZone")).toBeUndefined();
+    }
+    const unmeasured = computePreflight([code128At(0, 100)], { label }, "mm");
+    expect(unmeasured.find((f) => f.kind === "barcodeQuietZone")).toBeUndefined();
+  });
+
+  it("only checks Code 128", () => {
+    expect(find(code128At(0, 100, "N", "code39"), "barcodeQuietZone")).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@
 // node (props are swapped, never merged) so no stale line/box props leak.
 
 import type { LabelObject } from "@zplab/core/types/Group";
-import type { LineProps } from "@zplab/core/registry/line";
+import { lineAnchorBox, type LineProps } from "@zplab/core/registry/line";
 import { box, type BoxProps } from "@zplab/core/registry/box";
 import { outlineInset } from "@zplab/core/lib/shapeGeometry";
 
@@ -45,20 +45,17 @@ export function oppositeShapeMode(obj: LabelObject): "line" | "box" | null {
   return null;
 }
 
-/** Axis-aligned line -> box. width/height take the line's length/thickness; the
- *  top-left shifts for 180/270 lines (they extend left/up from the anchor,
- *  mirroring line.toZPL's bx/by) so the covered pixels are identical. A line is a
- *  solid band, so the box is filled. The stored border is capped at the line's
+/** Axis-aligned line -> box. The box is the ^GB the line emits, so the covered
+ *  pixels are identical. A line is a solid band, so the box is filled. The stored border is capped at the line's
  *  own thickness so emit stays byte-identical (a filled box floors thickness to
  *  min(w,h)); the small default leaves a thin outline to reveal once the user
  *  unchecks filled on a box with real height. */
 export function lineToBox(line: LineLeaf): BoxLeaf {
   const p = line.props;
-  const a = ((Math.round(p.angle) % 360) + 360) % 360;
-  const horizontal = a === 0 || a === 180;
+  const { x, y, width, height } = lineAnchorBox(line);
   const props: BoxProps = {
-    width: horizontal ? p.length : p.thickness,
-    height: horizontal ? p.thickness : p.length,
+    width,
+    height,
     thickness: Math.min(box.defaultProps.thickness, p.thickness),
     filled: true,
     color: p.color,
@@ -68,8 +65,8 @@ export function lineToBox(line: LineLeaf): BoxLeaf {
   return {
     ...line,
     type: "box",
-    x: a === 180 ? line.x - p.length : line.x,
-    y: a === 270 ? line.y - p.length : line.y,
+    x,
+    y,
     props,
   };
 }

@@ -100,7 +100,7 @@ import { zplForSelection } from "../../lib/zplForSelection";
 import { finishZplExport } from "../../lib/exportZpl";
 import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
 import { copyPngToClipboard, CAPTURE_CHROME } from "../../lib/canvasImage";
-import { captureLabelBlob, captureRegionBlob } from "./canvasCapture";
+import { captureLabelBlob, captureRegionBlob, useCaptureScene } from "./canvasCapture";
 import { saveLabelImage } from "../../lib/saveLabelImage";
 import { printerPreviewLayout } from "../../lib/printerPreview";
 
@@ -299,10 +299,13 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   } = useLabelStore();
   // Everything on canvas is drawn in the current page's dot scale;
   // designLabel stays the MODEL's design scope for the whole-document emit.
-  const label = useLabelStore(selectRenderPageLabel);
+  const scene = useCaptureScene();
+  const pageLabel = useLabelStore(selectRenderPageLabel);
+  const label = scene?.label ?? pageLabel;
   const rulerGuides = useLabelStore((s) => s.rulerGuides);
   const designLabel = useLabelStore((s) => s.label);
-  const objects = useLabelStore(selectRenderObjects);
+  const pageObjects = useLabelStore(selectRenderObjects);
+  const objects = scene?.objects ?? pageObjects;
   const effDpmm = effectiveDpmm(label);
   const previewBinding = usePreviewBinding();
   // Raw dataset/mapping (not just the active row): markerValueFindings
@@ -314,7 +317,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const editorFrozen = useLabelStore(selectEditorFrozen);
   // Overlay question, not freeze question: source-edit freezes the model but
   // the objects stay on canvas; only a preview replaces them with its render.
-  const previewCoversCanvas = useLabelStore(selectPreviewLocksEditor);
+  const previewCoversCanvas = useLabelStore(selectPreviewLocksEditor) && !scene;
 
   useEffect(() => {
     if (!pickingRfidPosition) return;
@@ -1520,7 +1523,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
             <Select<number>
               value={snapSizeMm}
               onChange={(value) => onSnapSizeChange(value)}
-              disabled={!snapEnabled}
+              disabled={!snapEnabled && !showGrid}
               groups={[
                 {
                   options: SNAP_OPTIONS[unit].map((o) => ({ value: o.mm, label: o.label })),

@@ -1,6 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import { wrapReverse, graphicAnchor, ZPL_COLORS, type ZplColor } from './zplHelpers';
+import { wrapReverse, graphicBoxAnchor, ZPL_COLORS, type ZplColor } from './zplHelpers';
+import type { LabelObjectBase } from '../types/LabelObject';
 
 export interface LineProps {
   /** Angle in degrees, 0 = rightward horizontal, clockwise positive (screen coords). */
@@ -58,6 +59,29 @@ export function lineThicknessMax(angle: number, length: number): number {
   return lineZplCmd(angle) === '^GB' ? Math.min(length, LINE_DOTS_RANGE.max) : LINE_DOTS_RANGE.max;
 }
 
+const normalizedAngle = (angle: number): number => ((angle % 360) + 360) % 360;
+
+/** The ^GB or ^GD box a line emits. The line's x/y is an endpoint, so the box starts left of it at 180
+ *  and above it at 270. A diagonal's box takes the rounded run the ^GD draws. */
+export function lineAnchorBox(obj: LabelObjectBase & { props: LineProps }): { x: number; y: number; width: number; height: number } {
+  const { length: l, thickness: t } = obj.props;
+  const a = normalizedAngle(obj.props.angle);
+  if (lineZplCmd(a) === '^GB') {
+    return a % 180 === 0
+      ? { x: a === 180 ? obj.x - l : obj.x, y: obj.y, width: l, height: t }
+      : { x: obj.x, y: a === 270 ? obj.y - l : obj.y, width: t, height: l };
+  }
+  const rad = (a * Math.PI) / 180;
+  const dx = Math.round(l * Math.cos(rad));
+  const dy = Math.round(l * Math.sin(rad));
+  return {
+    x: obj.x + Math.min(dx, 0),
+    y: obj.y + Math.min(dy, 0),
+    width: Math.max(1, Math.abs(dx)),
+    height: Math.max(1, Math.abs(dy)),
+  };
+}
+
 export const LINE_PROP_SPECS: PropSpecs<LineProps> = {
   angle: { type: 'number', min: -359, max: 359, scale: 'never' },
   length: { type: 'number', integer: true, ...LINE_DOTS_RANGE, scale: 'dots' },
@@ -97,55 +121,18 @@ export const line: ObjectTypeCore<LineProps> = {
     return props === next ? changes : { ...changes, props };
   },
 
+  anchorBox: lineAnchorBox,
+
   toZPL: (obj) => {
     const p = obj.props;
     const t = p.thickness;
-    const l = p.length;
-    const a = ((p.angle % 360) + 360) % 360; // normalise to [0, 360)
-
-    // Pure horizontal: angle 180 means the line extends LEFT from (obj.x, obj.y),
-    // so the ^GB box must start at (obj.x - l) to overlap the same pixels.
-    // ^FT lowers by the ^GB box height, band t horizontal and length l vertical,
-    // and a right-justified field shifts by its width, see graphicAnchorCoords.
-    const right = obj.fieldJustify === 'R';
-    if (a === 0 || a === 180) {
-      const bx = a === 180 ? obj.x - l : obj.x;
-      const anchor =
-        obj.positionType === 'FT'
-          ? right ? `^FT${bx + l},${obj.y + t},1` : `^FT${bx},${obj.y + t}`
-          : `^FO${bx},${obj.y}`;
-      return wrapReverse(
-        p.reverse,
-        `${anchor}^GB${l},${t},${t},${p.color},0^FS`,
-      );
+    const box = lineAnchorBox(obj);
+    const anchor = graphicBoxAnchor(obj, box);
+    if (lineZplCmd(p.angle) === '^GB') {
+      return wrapReverse(p.reverse, `${anchor}^GB${box.width},${box.height},${t},${p.color},0^FS`);
     }
-    // Pure vertical: angle 270 means the line extends UP from (obj.x, obj.y),
-    // so the ^GB box must start at (obj.x, obj.y - l).
-    if (a === 90 || a === 270) {
-      const by = a === 270 ? obj.y - l : obj.y;
-      const anchor =
-        obj.positionType === 'FT'
-          ? right ? `^FT${obj.x + t},${by + l},1` : `^FT${obj.x},${by + l}`
-          : `^FO${obj.x},${by}`;
-      return wrapReverse(
-        p.reverse,
-        `${anchor}^GB${t},${l},${t},${p.color},0^FS`,
-      );
-    }
-
-    // Diagonal: use ^GD (bounding-box diagonal command)
-    const rad = (a * Math.PI) / 180;
-    const dx = l * Math.cos(rad);
-    const dy = l * Math.sin(rad);
-    const w = Math.max(1, Math.abs(Math.round(dx)));
-    const h = Math.max(1, Math.abs(Math.round(dy)));
-    const orientation = dx * dy >= 0 ? 'L' : 'R';
-    const boxX = obj.x + (dx < 0 ? Math.round(dx) : 0);
-    const boxY = obj.y + (dy < 0 ? Math.round(dy) : 0);
-    const anchor = graphicAnchor(boxX, boxY, w, h, obj.positionType, obj.fieldJustify);
-    return wrapReverse(
-      p.reverse,
-      `${anchor}^GD${w},${h},${t},${p.color},${orientation}^FS`,
-    );
+    const rad = (normalizedAngle(p.angle) * Math.PI) / 180;
+    const orientation = Math.cos(rad) * Math.sin(rad) >= 0 ? 'L' : 'R';
+    return wrapReverse(p.reverse, `${anchor}^GD${box.width},${box.height},${t},${p.color},${orientation}^FS`);
   },
 };

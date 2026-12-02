@@ -2643,3 +2643,84 @@ describe('generateZPL — ^FT graphic anchors (bottom corner, spec p.205)', () =
     expect(zpl).not.toContain('^FT171'); // not 50 + raw 121
   });
 });
+
+describe('generateZPL — a fractional position emits a whole-dot origin', () => {
+  // A position from an older file can carry a half dot.
+  const at = (zpl: string, dx = 0.5, dy = 0.5) =>
+    parseSingle(zpl, 8).objects.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })) as LabelObject[];
+  const fractionalOrigins = (zpl: string) =>
+    [...zpl.matchAll(/\^F[OT](-?[\d.]+),(-?[\d.]+)/g)].filter((m) => /\./.test(`${m[1]}${m[2]}`));
+
+  it.each([
+    ['box', '^XA^FO100,50^GB200,100,3,B,0^FS^XZ', '^FO101,51^GB200,100,3,B,0^FS'],
+    ['ellipse', '^XA^FO100,50^GE100,80,3,B^FS^XZ', '^FO101,51^GE100,80,3,B^FS'],
+    ['horizontal line', '^XA^FO100,50^GB300,3,3^FS^XZ', '^FO101,51^GB300,3,3'],
+    ['vertical line', '^XA^FO100,50^GB3,300,3^FS^XZ', '^FO101,51^GB3,300,3'],
+    ['diagonal line', '^XA^FO100,50^GD80,60,3,B,L^FS^XZ', '^FO101,51^GD80,60,3,B,L^FS'],
+    ['^FT box', '^XA^FT100,150^GB200,100,3,B,0^FS^XZ', '^FT101,151^GB200,100,3,B,0^FS'],
+    ['^FT right-justified box', '^XA^FT300,150,1^GB200,100,3,B,0^FS^XZ', '^FT301,151,1^GB200,100,3,B,0^FS'],
+  ])('%s', (_name, src, expected) => {
+    const zpl = generateZPL(BASE_LABEL, at(src));
+    expect(zpl).toContain(expected);
+    expect(fractionalOrigins(zpl)).toEqual([]);
+  });
+
+  it.each([
+    ['line at 180°', 180, '^FO-199,51^GB300,3,3'],
+    ['line at 270°', 270, '^FO101,-249^GB3,300,3'],
+  ])('%s', (_name, angle, expected) => {
+    const [line] = at(angle === 180 ? '^XA^FO100,50^GB300,3,3^FS^XZ' : '^XA^FO100,50^GB3,300,3^FS^XZ');
+    const zpl = generateZPL(BASE_LABEL, [{ ...line, props: { ...props(line), angle } } as LabelObject]);
+    expect(zpl).toContain(expected);
+    expect(fractionalOrigins(zpl)).toEqual([]);
+  });
+
+  it('image', () => {
+    const zpl = generateZPL(BASE_LABEL, [{
+      id: 'g', type: 'image', x: 100.5, y: 50.5, rotation: 0, positionType: 'FO',
+      props: { imageId: '', widthDots: 120, heightDots: 60, threshold: 128,
+        storedAs: { device: 'R', name: 'LOGO', embedInZpl: false } },
+    }] as unknown as LabelObject[]);
+    expect(zpl).toContain('^FO101,51^XGR:LOGO.GRF,1,1^FS');
+  });
+
+  it.each([
+    ['Code 128', '^XA^FO100,50^BCN,100,Y,N,N^FD12345678^FS^XZ'],
+    ['QR code', '^XA^FO100,50^BQN,2,4^FDQA,HELLO^FS^XZ'],
+    ['Data Matrix', '^XA^FO100,50^BXN,5,200^FDHELLO^FS^XZ'],
+  ])('%s', (_name, src) => {
+    const exact = generateZPL(BASE_LABEL, at(src, 0, 0));
+    const zpl = generateZPL(BASE_LABEL, at(src));
+    expect(fractionalOrigins(zpl)).toEqual([]);
+    // Half a dot rounds up, so the origin moves one dot right and down.
+    const [, x0, y0] = defined(exact.match(/\^F[OT](-?\d+),(-?\d+)/));
+    expect(zpl).toMatch(new RegExp(`\\^F[OT]${Number(x0) + 1},${Number(y0) + 1}\\b`));
+  });
+
+  it('a home offset keeps a field whose origin rounds to 0', () => {
+    // 9.7 - 10 = -0.3 rounds to ^FO0, inside the home edge.
+    const box = { id: 'b', type: 'box', x: 9.7, y: 20, rotation: 0,
+      props: { width: 100, height: 50, thickness: 2, filled: false, color: 'B', rounding: 0 } };
+    const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [box] as unknown as LabelObject[]);
+    expect(zpl).toContain('^FO0,20^GB100,50,2,B,0^FS');
+  });
+
+  it('a home offset drops a line whose box starts left of the home', () => {
+    const line = { id: 'l', type: 'line', x: 60, y: 50, rotation: 0,
+      props: { angle: 180, length: 200, thickness: 3, color: 'B' } };
+    const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [line] as unknown as LabelObject[]);
+    expect(zpl).not.toContain('^GB200');
+  });
+
+  it('a home offset keeps an ^FT text whose baseline stays on the label', () => {
+    const text = parseSingle('^XA^FT50,60^A0N,30,30^FDHi^FS^XZ', 8).objects as LabelObject[];
+    expect(defined(text[0]).y).toBeLessThan(45);
+    expect(generateZPL({ ...BASE_LABEL, labelHomeY: 45 }, text)).toContain('^FT50,15');
+  });
+
+  it('a box and a text at the same fractional x emit the same x', () => {
+    const objects = at('^XA^FO100,50^GB200,100,3,B,0^FS^FO100,200^A0N,30,30^FDHi^FS^XZ');
+    const xs = [...generateZPL(BASE_LABEL, objects).matchAll(/\^FO(-?[\d.]+),/g)].map((m) => m[1]);
+    expect(xs).toEqual(['101', '101']);
+  });
+});

@@ -14,6 +14,11 @@ function rejectPattern(spec: ContentSpec): RegExp {
   return re;
 }
 
+/** Only an empty field is blank. A space goes to the printer as data, so it gets the same encode check as any other content. */
+export function isBlankBarcodeContent(content: string | undefined): boolean {
+  return (content ?? "") === "";
+}
+
 /** True when `text` contains a character outside the spec's charset. */
 export function violatesCharset(text: string, spec: ContentSpec): boolean {
   const re = rejectPattern(spec);

@@ -4,6 +4,7 @@
 
 import type { LeafObject } from "../registry";
 import type { LabelObject } from "../types/Group";
+import type { MeasuredFootprint } from "./objectBounds";
 import { errorMessage } from "./errorMessage";
 import { clampCodablockColumns, CODABLOCK_PREVIEW_COLUMNS_MIN } from "../registry/codablock";
 import { EC_PERCENT_MIN, EC_PERCENT_MAX } from "../registry/aztec";
@@ -28,7 +29,7 @@ import {
   getObjectStringContent,
   type ClockResolveCtx,
 } from "./variableBinding";
-import { ctrlParityFor } from "../registry";
+import { asEmitted, ctrlParityFor } from "../registry";
 import type { Variable } from "../types/Variable";
 import { qrBwipOptions } from "./qrGraphic";
 import {
@@ -53,6 +54,7 @@ import {
 import { code11CheckDigits } from "./barcodeCheckDigits";
 import { barcodeTextZoneDots, barcodeZoneAbove } from "./barcodeHri";
 import { code49Module, code49RowMultiplier } from "../registry/code49";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { placeholderContentFor, samplePropsFor } from "../registry/placeholderContent";
 
 /** bwip rowheight in modules. Not shared with code49: there the module is
@@ -1071,8 +1073,8 @@ function measureDisplayWith(
   bwip: BwipEngine,
   obj: LeafObject,
   dpmm: number,
-): BarcodeDisplaySize | null {
-  const blank = (getObjectStringContent(obj) ?? "").trim() === "";
+): (BarcodeDisplaySize & { sample: boolean }) | null {
+  const blank = isBlankBarcodeContent(getObjectStringContent(obj));
   let target = obj;
   let dims = blank ? null : barcodeDimsPx(bwip, obj, dpmm, dpmm);
   if (!dims) {
@@ -1083,7 +1085,7 @@ function measureDisplayWith(
     if (!dims) return null;
   }
   const dim = getDisplaySize(target, dims, dpmm, dpmm);
-  return dim.w > 0 && dim.h > 0 ? dim : null;
+  return dim.w > 0 && dim.h > 0 ? { ...dim, sample: target !== obj } : null;
 }
 
 /** Why the leaf's OWN content does not encode, or null when it does.
@@ -1094,7 +1096,7 @@ export function barcodeEncodeIssueWith(
   obj: LeafObject,
   dpmm: number,
 ): string | null {
-  if ((getObjectStringContent(obj) ?? "").trim() === "") return null;
+  if (isBlankBarcodeContent(getObjectStringContent(obj))) return null;
   try {
     if (barcodeDimsPx(bwip, obj, dpmm, dpmm) !== null) return null;
   } catch {
@@ -1150,15 +1152,7 @@ export function measureBarcodeBoundsWith(
   bwip: BwipEngine,
   obj: LeafObject,
   dpmm: number,
-): {
-  width: number;
-  height: number;
-  barHeightDots: number;
-  barLeftDots: number;
-  barTopDots: number;
-  uprightBarWDots: number;
-  uprightBarHDots: number;
-} | null {
+): MeasuredFootprint | null {
   const dim = measureDisplayWith(bwip, obj, dpmm);
   if (!dim) return null;
   const d = (px: number) => pxToDots(px, dpmm, dpmm);
@@ -1170,6 +1164,7 @@ export function measureBarcodeBoundsWith(
     barTopDots: d(dim.barTopPx),
     uprightBarWDots: d(dim.upright.barW),
     uprightBarHDots: d(dim.upright.barH),
+    ...(dim.sample ? { sample: true } : {}),
   };
 }
 
@@ -1181,5 +1176,5 @@ export function resolveForMeasure<T extends LabelObject>(
   variables: readonly Variable[],
   clock?: ClockResolveCtx,
 ): T {
-  return applyBindingToObject(obj, variables, null, "preview", clock, ctrlParityFor(obj));
+  return applyBindingToObject(asEmitted(obj), variables, null, "preview", clock, ctrlParityFor(obj));
 }
