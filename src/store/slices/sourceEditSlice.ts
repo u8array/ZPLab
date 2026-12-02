@@ -5,6 +5,7 @@ import { remapRecordByFn } from '@zplab/core/lib/variableBinding';
 
 import type { SourceApplyOk, SourceRefusalInfo } from '@zplab/core/lib/zplSourceEdit';
 import type { ImportFinding } from '@zplab/core/lib/importReport';
+import type { SourceSpan } from '@zplab/core/lib/zplParser/types';
 import type { LabelConfig } from '@zplab/core/types/LabelConfig';
 import type { Page } from '@zplab/core/types/Group';
 import type { ColumnMapping, Variable } from '@zplab/core/types/Variable';
@@ -37,6 +38,10 @@ export interface SourceShadow {
     columnMapping: ColumnMapping | null;
     /** The buffer's recall rows, which the apply would load in place of the live dataset. */
     dataset?: Dataset;
+    /** The text this document was parsed from. */
+    text: string;
+    /** The stretch of `text` each page was parsed from. */
+    pageSpans: readonly SourceSpan[];
   } | null;
   refusal: SourceRefusalInfo | null;
   /** Spanned import findings of the parse that produced `draft`; empty under

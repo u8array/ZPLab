@@ -84,7 +84,7 @@ describe("useGlobalShortcuts paging", () => {
       currentPageIndex: 2,
       sourceEdit: { status: "editing", draft: "", baseline: "", session: 1 },
       sourceShadow: {
-        doc: { label: initial.label, pages: pages(2), variables: [], columnMapping: null },
+        doc: { label: initial.label, pages: pages(2), variables: [], columnMapping: null, text: "", pageSpans: [] },
         refusal: null,
         findings: [],
         draft: "",

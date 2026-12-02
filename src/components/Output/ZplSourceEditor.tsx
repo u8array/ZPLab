@@ -23,6 +23,7 @@ import { ZplCatalogList } from './ZplCatalogList';
 import { ZplCatalogDetail } from './ZplCatalogDetail';
 import type { CursorCommand } from '../../lib/zplLanguage';
 import type { LineRange } from '../../lib/emitSpanHighlight';
+import type { SourceSpan } from '@zplab/core/lib/zplParser/types';
 import { buildSourceDiagnostics, type SourceLint } from '../../lib/sourceDiagnostics';
 
 type SessionState = Extract<SourceEditMode, { status: 'editing' }>;
@@ -38,6 +39,7 @@ export function ZplSourceEditor({
   value,
   crlfKey,
   insertPage,
+  pageSpans,
   gateRefusal,
   highlightedLines,
   pageLines,
@@ -48,6 +50,7 @@ export function ZplSourceEditor({
   value: string;
   crlfKey: boolean;
   insertPage: number;
+  pageSpans: readonly SourceSpan[] | null;
   /** Gate refusal of the shown export; makes the pane read-only. */
   gateRefusal: Exclude<SourceRefusal, 'unbalanced'> | null;
   highlightedLines: ReadonlySet<number>;
@@ -123,6 +126,8 @@ export function ZplSourceEditor({
             diagnostics={diagnostics}
             hideSidecars={hideSidecars}
             insertPage={insertPage}
+            pageSpans={pageSpans}
+            onCursorPage={session ? (page) => useLabelStore.getState().setCurrentPage(page) : undefined}
             catalogRow={catalog.pinVisible}
             onCursorCommand={setCursorCommand}
             onEscape={catalog.unpin}
