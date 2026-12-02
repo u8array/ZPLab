@@ -44,7 +44,8 @@ import { measuredBoundsMap, subscribeMeasuredBounds, getMeasuredSnapshot } from 
 import { isEditableTarget, isModalOpen } from "../../lib/dom";
 import { KonvaObject } from "./KonvaObject";
 import { RepeatCopy } from "./RepeatCopy";
-import { canDecoupleRepeats, designIdOf, inPrintOrder, isRepeatCopy, repeatCopySource, repeatToggle } from "@zplab/core/lib/repeatCopies";
+import { canDecoupleRepeats, exportableCopies, inPrintOrder, repeatToggle } from "@zplab/core/lib/repeatCopies";
+import { designIdOf, isRepeatCopy, repeatCopySource } from "@zplab/core/lib/repeatCopyId";
 import { PreflightOverlay } from "./PreflightOverlay";
 import { RfidPositionGuide } from "./RfidPositionGuide";
 import { Grid } from "./Grid";
@@ -769,8 +770,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // Drawn in print order, as the liner prints.
   const drawnObjects = inPrintOrder(objects, frameCtx);
   const drawnLeaves = visibleLeaves(drawnObjects);
-  const repeatCopyObjects = drawnObjects.filter(isRepeatCopy);
-  const copyLeaves = preflightSuppressed ? [] : exportableLeaves(repeatCopyObjects);
+  const copyLeaves = preflightSuppressed ? [] : exportableCopies(drawnObjects);
   const ownFindings = preflightSuppressed
     ? []
     : suppressPristineEmpty(

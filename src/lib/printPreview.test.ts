@@ -82,16 +82,12 @@ describe("buildPreviewZpl on a row of labels", () => {
   const repeating = { ...page, objects: page.objects.map((o, i) => (i === 0 ? { ...o, repeat: true } : o)) };
   const order = (zpl: string) => zpl.match(/\^FO\d+,\d+/g) ?? [];
 
-  it("orders the copies of an imported page as its print does, behind the fields it replays", () => {
-    const printed = order(generateMultiPageZPL(liner, [repeating]));
-    expect(printed).toEqual(["^FO20,30", "^FO280,35", "^FO276,30", "^FO532,30"]);
-    expect(order(buildPreviewZpl(pageLabelConfig(liner, repeating), repeating.objects, [], null))).toEqual(printed);
-  });
-
-  it("orders the copies of a designed page right behind their object", () => {
-    const designed = { ...repeating, overlay: undefined };
-    const printed = order(generateMultiPageZPL(liner, [designed]));
+  it.each([
+    ["an imported page", repeating],
+    ["a designed page", { ...repeating, overlay: undefined }],
+  ])("orders the copies of %s right behind their object, as the print does", (_title, shown) => {
+    const printed = order(generateMultiPageZPL(liner, [shown]));
     expect(printed).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO280,35"]);
-    expect(order(buildPreviewZpl(pageLabelConfig(liner, designed), designed.objects, [], null))).toEqual(printed);
+    expect(order(buildPreviewZpl(pageLabelConfig(liner, shown), shown.objects, [], null))).toEqual(printed);
   });
 });

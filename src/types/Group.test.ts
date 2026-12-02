@@ -10,7 +10,6 @@ import {
   detachObjectById,
   isSelfOrDescendant,
   reparentNodes,
-  withRepeatMark,
   effectiveSelection,
   dragBlockIds,
   selectionRoots,
@@ -360,7 +359,7 @@ describe('Group helpers', () => {
 
     it('moves a block into a group, preserving order', () => {
       const tree = [group('g', [leaf('x')]), leaf('a'), leaf('b')];
-      const next = reparentNodes(tree, ['a', 'b'], { parentId: 'g', index: 1 }, withRepeatMark);
+      const next = reparentNodes(tree, ['a', 'b'], { parentId: 'g', index: 1 });
       expect(ids(next)).toEqual(['g']);
       const g = findObjectById(next, 'g') as GroupObject;
       expect(ids(g.children)).toEqual(['x', 'a', 'b']);
@@ -368,30 +367,30 @@ describe('Group helpers', () => {
 
     it('inserts the block contiguously at a top-level index, order kept', () => {
       const tree = [leaf('a'), leaf('b'), leaf('c')];
-      const next = reparentNodes(tree, ['c', 'a'], { parentId: null, index: 0 }, withRepeatMark);
+      const next = reparentNodes(tree, ['c', 'a'], { parentId: null, index: 0 });
       expect(ids(next)).toEqual(['c', 'a', 'b']);
     });
 
     it('moves only roots: a child also in the set rides with its group', () => {
       const tree = [leaf('a'), group('g', [leaf('c')])];
-      const next = reparentNodes(tree, ['g', 'c'], { parentId: null, index: 0 }, withRepeatMark);
+      const next = reparentNodes(tree, ['g', 'c'], { parentId: null, index: 0 });
       expect(ids(next)).toEqual(['g', 'a']);
       expect(ids((findObjectById(next, 'g') as GroupObject).children)).toEqual(['c']);
     });
 
     it('is a no-op (same ref) dropping a group into its own descendant', () => {
       const tree = [group('g', [group('h', [leaf('x')])])];
-      expect(reparentNodes(tree, ['g'], { parentId: 'h', index: 0 }, withRepeatMark)).toBe(tree);
+      expect(reparentNodes(tree, ['g'], { parentId: 'h', index: 0 })).toBe(tree);
     });
 
     it('is a no-op when the target is not a group', () => {
       const tree = [leaf('a'), leaf('b')];
-      expect(reparentNodes(tree, ['a'], { parentId: 'b', index: 0 }, withRepeatMark)).toBe(tree);
+      expect(reparentNodes(tree, ['a'], { parentId: 'b', index: 0 })).toBe(tree);
     });
 
     it('is a no-op when no ids resolve', () => {
       const tree = [leaf('a')];
-      expect(reparentNodes(tree, ['missing'], { parentId: null, index: 0 }, withRepeatMark)).toBe(tree);
+      expect(reparentNodes(tree, ['missing'], { parentId: null, index: 0 })).toBe(tree);
     });
   });
 
@@ -441,12 +440,12 @@ describe('reparentNodes no-op', () => {
   it('returns the same reference when a block lands back in its own slot', () => {
     const objs = [leaf('a'), leaf('b'), leaf('c')];
     // 'b' already sits at index 1; re-inserting it there changes nothing.
-    expect(reparentNodes(objs, ['b'], { parentId: null, index: 1 }, withRepeatMark)).toBe(objs);
+    expect(reparentNodes(objs, ['b'], { parentId: null, index: 1 })).toBe(objs);
   });
 
   it('still returns a new tree for a real move', () => {
     const objs = [leaf('a'), leaf('b'), leaf('c')];
-    expect(reparentNodes(objs, ['b'], { parentId: null, index: 0 }, withRepeatMark)).not.toBe(objs);
+    expect(reparentNodes(objs, ['b'], { parentId: null, index: 0 })).not.toBe(objs);
   });
 });
 

@@ -1,13 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { allRepeatCopies, canDecoupleRepeats, decoupledRepeats, freedMember, reparented, ungrouped, repeatCopies, repeatCopyId, repeatCopySource, groupRepeats, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
+import { canDecoupleRepeats, decoupledRepeats, exportableCopies, inPrintOrder, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
+import { isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
 import { repeatCopyPlacementFindings, copyFindingsBySource } from "./preflight";
 import { objectBoundsDots } from "./objectBounds";
 import { markerOf } from "../types/Variable";
 import { generateBatchZpl, generateMultiPageZPL, generateMultiPageZplWithMap, generateZPL } from "./zplGenerator";
 import { importZplText } from "./zplImportService";
+import { dropPageOverlays } from "./pageOverlay";
 import { parseDesignFile, serializeDesign } from "./designFile";
 import { designAsPageLabel, type LabelConfig } from "../types/LabelConfig";
-import { getAllLeaves, pageLabelConfig, reparentNodes, type GroupObject, type LabelObject, type Page } from "../types/Group";
+import { getAllLeaves, grouped, reparentNodes, ungrouped, type GroupObject, type LabelObject, type LeafObject, type Page } from "../types/Group";
 
 // Three labels of 240 dots, 16 dots apart.
 const liner: LabelConfig = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } };
@@ -22,8 +24,9 @@ function imported(src = SRC): Page {
 }
 
 const ctx: RepeatCtx = { label: designAsPageLabel(liner), variables: [] };
-// The label of an imported page, which replays imported bytes.
-const replayCtx: RepeatCtx = { label: pageLabelConfig(liner, imported()), variables: [] };
+
+/** The copies of an object's leaves, each leaf's own in label order. */
+const copiesOf = (obj: LabelObject, on: RepeatCtx): LeafObject[] => getAllLeaves(inPrintOrder([obj], on)).filter(isRepeatCopy);
 
 const group = (children: LabelObject[], over: Partial<GroupObject> = {}): GroupObject => ({
   id: "g", type: "group", x: 0, y: 0, rotation: 0, children, repeat: true, ...over,
@@ -31,53 +34,65 @@ const group = (children: LabelObject[], over: Partial<GroupObject> = {}): GroupO
 
 const fields = (zpl: string) => zpl.match(/\^FO\d+,\d+/g) ?? [];
 
+/** The origins a repeating field of the source prints on the row, in print order. */
+function repeatedOrigins(src: string, on: LabelConfig): string[] {
+  const [field] = imported(src).objects;
+  if (!field) throw new Error("fixture");
+  return generateZPL(on, [{ ...field, repeat: true }]).match(/\^F[OT]-?\d+/g) ?? [];
+}
+
 const shiftedBy = (objects: LabelObject[], dx: number): LabelObject[] =>
   objects.map((o) => ({ ...o, x: o.x + dx }));
 
-describe("repeatCopyId", () => {
-  it("leads back to its source and leaves a design id alone", () => {
-    expect(repeatCopySource(repeatCopyId("a-1", 2))).toBe("a-1");
-    expect(repeatCopySource("a-1")).toBeNull();
-  });
-
-  it("takes an id for a copy only when a label number ends it", () => {
-    expect(repeatCopySource("price~labelled")).toBeNull();
-    expect(repeatCopySource("price~label2-old")).toBeNull();
-  });
-});
-
-describe("repeatCopies", () => {
-  it("places one copy on every other label, each leaf moved by the label step", () => {
+describe("the copies of a repeating object", () => {
+  it("puts one copy of every leaf on every other label, moved by the label step", () => {
     const { objects } = imported();
-    const copies = repeatCopies(group(objects), { label: designAsPageLabel(liner), variables: [] });
-    expect(copies.map((c) => c.id)).toEqual([repeatCopyId("g", 1), repeatCopyId("g", 2)]);
-    expect(getAllLeaves(copies).map((l) => l.x)).toEqual([20 + 256, 20 + 256, 20 + 512, 20 + 512]);
+    const [text, box] = objects;
+    if (!text || !box) throw new Error("fixture");
+    const copies = copiesOf(group(objects), ctx);
+    expect(copies.map((c) => c.id)).toEqual([repeatCopyId(text.id, 1), repeatCopyId(text.id, 2), repeatCopyId(box.id, 1), repeatCopyId(box.id, 2)]);
+    expect(copies.map((l) => l.x)).toEqual([20 + 256, 20 + 512, 20 + 256, 20 + 512]);
   });
 
-  it("counts from the label the group lies on", () => {
+  it("counts a leaf from the label it begins on", () => {
     const { objects } = imported();
-    const copies = repeatCopies(group(shiftedBy(objects, 256)), { label: designAsPageLabel(liner), variables: [] });
-    expect(copies.map((c) => c.id)).toEqual([repeatCopyId("g", 0), repeatCopyId("g", 2)]);
-    expect(getAllLeaves(copies).map((l) => l.x)).toEqual([20, 20, 20 + 512, 20 + 512]);
+    const [text] = objects;
+    if (!text) throw new Error("fixture");
+    const copies = copiesOf(group(shiftedBy(objects, 256)), ctx);
+    expect(copies.slice(0, 2).map((c) => c.id)).toEqual([repeatCopyId(text.id, 0), repeatCopyId(text.id, 2)]);
+    expect(copies.map((l) => l.x)).toEqual([20, 20 + 512, 20, 20 + 512]);
   });
 
-  it("picks the label by a barcode's measured width, not by its estimate", () => {
-    // A QR is estimated far wider than it prints. Its estimated centre lies in the gap.
-    const { objects } = imported("^XA^FO150,30^BQN,2,4^FDQA,hello^FS^XZ");
-    const copies = repeatCopies(group(objects), { label: designAsPageLabel(liner), variables: [] });
-    expect(getAllLeaves(copies).map((l) => l.x)).toEqual([150 + 256, 150 + 512]);
+  it("counts a field that runs over the gap from the label it begins on", () => {
+    // The text begins on the first label and reaches over the gap.
+    const [text] = imported("^XA^FO200,30^A0N,30,30^FDHello world^FS^XZ").objects;
+    if (!text) throw new Error("fixture");
+    expect(copiesOf({ ...text, repeat: true }, ctx).map((c) => c.x)).toEqual([200 + 256, 200 + 512]);
   });
 
-  it("counts a group that starts on a label's left edge to that label, on a row without gaps", () => {
+  it("counts a leaf that begins in a gap from the label it runs over", () => {
+    // The gap spans 240 to 256.
+    const [box] = imported("^XA^FO245,30^GB50,50,2^FS^XZ").objects;
+    if (!box) throw new Error("fixture");
+    expect(copiesOf({ ...box, repeat: true }, ctx).map((c) => c.x)).toEqual([245 - 256, 245 + 256]);
+  });
+
+  it("counts each leaf of a group from its own label", () => {
+    const [near, far] = imported("^XA\n^FO20,30^GB50,50,2^FS\n^FO300,30^GB50,50,2^FS\n^XZ").objects;
+    if (!near || !far) throw new Error("fixture");
+    expect(copiesOf(group([near, far]), ctx).map((c) => c.x)).toEqual([276, 532, 44, 556]);
+  });
+
+  it("counts a leaf on a row without gaps that begins on a label's left edge to that label", () => {
     const gapless = designAsPageLabel({ ...liner, widthMm: 90, labelsAcross: { count: 3, gapMm: 0 } });
     const { objects } = imported("^XA^FO240,30^GB50,50,2^FS^XZ");
-    expect(getAllLeaves(repeatCopies(group(objects), { label: gapless, variables: [] })).map((l) => l.x)).toEqual([0, 480]);
+    expect(copiesOf(group(objects), { label: gapless, variables: [] }).map((l) => l.x)).toEqual([0, 480]);
   });
 
   it("copies a leaf that repeats without a group", () => {
     const [text] = imported().objects;
     if (!text) throw new Error("fixture");
-    const copies = repeatCopies({ ...text, repeat: true }, { label: designAsPageLabel(liner), variables: [] });
+    const copies = copiesOf({ ...text, repeat: true }, ctx);
     expect(copies.map((c) => [c.id, c.x])).toEqual([[repeatCopyId(text.id, 1), 20 + 256], [repeatCopyId(text.id, 2), 20 + 512]]);
     expect(copies.some((c) => "repeat" in c)).toBe(false);
   });
@@ -87,7 +102,22 @@ describe("repeatCopies", () => {
     const [text] = imported().objects;
     if (!text) throw new Error("fixture");
     const flushRight: LabelObject = { ...text, x: 240, fieldJustify: "R", repeat: true };
-    expect(repeatCopies(flushRight, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([480, 720]);
+    expect(copiesOf(flushRight, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([480, 720]);
+  });
+
+  it("counts a field from one label whatever it holds", () => {
+    // With the longer value each of them reaches over the gap onto the first label.
+    for (const value of ["1", "1234567890"]) {
+      expect(repeatedOrigins(`^XA^FO300,30,1^A0N,30,30^FD${value}^FS^XZ`, liner), value).toEqual(["^FO300", "^FO44", "^FO556"]);
+      expect(repeatedOrigins(`^XA^FT330,100^A0I,30,30^FD${value}^FS^XZ`, liner), value).toEqual(["^FT330", "^FT74", "^FT586"]);
+      expect(repeatedOrigins(`^XA^FO300,100^A0I,30,30^FD${value}^FS^XZ`, liner), value).toEqual(["^FO300", "^FO44", "^FO556"]);
+    }
+  });
+
+  it("counts a rotated text from the label it lies on, though its box ends a few dots past the edge", () => {
+    const gapless = { ...liner, widthMm: 90, labelsAcross: { count: 3, gapMm: 0 } };
+    expect(repeatedOrigins("^XA^FT239,80^A0B,30,30^FDHello^FS^XZ", gapless)).toEqual(["^FT239", "^FT479", "^FT719"]);
+    expect(repeatedOrigins("^XA^FO236,80,1^A0R,30,30^FDHello^FS^XZ", gapless)).toEqual(["^FO236", "^FO476", "^FO716"]);
   });
 
   it("counts a right-justified box by its origin, which stays its left edge", () => {
@@ -95,7 +125,7 @@ describe("repeatCopies", () => {
     const [, box] = imported().objects;
     if (!box) throw new Error("fixture");
     const onSecond: LabelObject = { ...box, x: 240, fieldJustify: "R", repeat: true };
-    expect(repeatCopies(onSecond, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([0, 480]);
+    expect(copiesOf(onSecond, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([0, 480]);
   });
 
   it("counts a rotated right-justified text to the label it prints on", () => {
@@ -113,7 +143,7 @@ describe("repeatCopies", () => {
       expect(text.x, rotation).toBeGreaterThan(180);
       // Its right edge ends on the first label.
       const flush: LabelObject = { ...text, x: 240, repeat: true };
-      expect(repeatCopies(flush, { label: gapless, variables: [] }).map((c) => c.x), rotation).toEqual([480, 720]);
+      expect(copiesOf(flush, { label: gapless, variables: [] }).map((c) => c.x), rotation).toEqual([480, 720]);
     }
   });
 
@@ -149,62 +179,57 @@ describe("repeatCopies", () => {
   it("counts a line that points left by its left end", () => {
     const gapless = designAsPageLabel({ ...liner, widthMm: 90, labelsAcross: { count: 3, gapMm: 0 } });
     const line: LabelObject = { id: "l", type: "line", x: 240, y: 30, rotation: 0, props: { angle: 180, length: 100, thickness: 3, color: "B" }, repeat: true };
-    expect(repeatCopies(line, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([480, 720]);
+    expect(copiesOf(line, { label: gapless, variables: [] }).map((c) => c.x)).toEqual([480, 720]);
   });
 
-  it("leaves a leaf that stays out of the export out of the choice of label", () => {
+  it("skips the copies of a leaf that stays out of the export", () => {
     const [note, box] = imported().objects;
     if (!note || !box) throw new Error("fixture");
-    const onSecond = group([{ ...note, includeInExport: false }, { ...box, x: box.x + 256 }]);
-    expect(fields(generateZPL(liner, [onSecond]))).toEqual(["^FO276,80", "^FO20,80", "^FO532,80"]);
-  });
-
-  it("counts a group that prints nothing by all its leaves", () => {
+    expect(fields(generateZPL(liner, [group([{ ...note, includeInExport: false }, box])]))).toEqual(["^FO20,80", "^FO276,80", "^FO532,80"]);
     const hidden = group(imported().objects, { includeInExport: false });
-    expect(repeatCopies(hidden, { label: designAsPageLabel(liner), variables: [] })).toHaveLength(2);
+    expect(exportableCopies(inPrintOrder([hidden], ctx))).toEqual([]);
   });
 
   it("has no copies of an empty group", () => {
-    expect(repeatCopies(group([]), { label: designAsPageLabel(liner), variables: [] })).toEqual([]);
+    expect(copiesOf(group([]), ctx)).toEqual([]);
   });
 
   it("gives every leaf of a nested group an id of its own", () => {
     const { objects } = imported();
-    const copies = repeatCopies(group([group(objects, { id: "inner" })]), { label: designAsPageLabel(liner), variables: [] });
-    const ids = getAllLeaves(copies).map((l) => l.id);
+    const ids = copiesOf(group([group(objects, { id: "inner" })]), ctx).map((l) => l.id);
     expect(new Set(ids).size).toBe(4);
     expect(ids.every((id) => repeatCopySource(id) !== null)).toBe(true);
   });
 
   it("is empty on a liner with one label", () => {
-    expect(repeatCopies(group(imported().objects), { label: designAsPageLabel(single), variables: [] })).toEqual([]);
+    expect(copiesOf(group(imported().objects), { label: designAsPageLabel(single), variables: [] })).toEqual([]);
   });
 });
 
 describe("withRepeatCopies", () => {
   it("returns the objects themselves when nothing repeats", () => {
     const { objects } = imported();
-    expect(withRepeatCopies(objects, { label: designAsPageLabel(liner), variables: [] })).toBe(objects);
-    const grouped = [group(objects)];
-    expect(withRepeatCopies(grouped, { label: designAsPageLabel(single), variables: [] })).toBe(grouped);
+    expect(withRepeatCopies(objects, ctx)).toBe(objects);
+    const onOneLabel = [group(objects)];
+    expect(withRepeatCopies(onOneLabel, { label: designAsPageLabel(single), variables: [] })).toBe(onOneLabel);
   });
 
   it("adds nothing on a second pass", () => {
-    const once = withRepeatCopies([group(imported().objects)], { label: designAsPageLabel(liner), variables: [] });
-    expect(withRepeatCopies(once, { label: designAsPageLabel(liner), variables: [] })).toBe(once);
+    const once = withRepeatCopies([group(imported().objects)], ctx);
+    expect(withRepeatCopies(once, ctx)).toBe(once);
   });
 
-  it("puts each copy behind its source, or behind every object of an imported page", () => {
+  it("puts each copy right behind the leaf it repeats, inside a group too", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
-    const objects = [{ ...text, repeat: true }, box];
-    expect(withRepeatCopies(objects, ctx).map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
-    expect(withRepeatCopies(objects, replayCtx).map((o) => o.type)).toEqual(["text", "box", "text", "text"]);
+    expect(withRepeatCopies([{ ...text, repeat: true }, box], ctx).map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
+    const [printed] = withRepeatCopies([group([text, box])], ctx);
+    expect(getAllLeaves([printed!]).map((l) => l.type)).toEqual(["text", "text", "text", "box", "box", "box"]);
   });
 
   it("leaves a repeating group below the top level alone", () => {
     const nested = [group([group(imported().objects, { id: "inner" })], { repeat: undefined })];
-    expect(withRepeatCopies(nested, { label: designAsPageLabel(liner), variables: [] })).toBe(nested);
+    expect(withRepeatCopies(nested, ctx)).toBe(nested);
   });
 });
 
@@ -280,83 +305,105 @@ describe("toggledRepeat", () => {
   });
 });
 
-describe("groupRepeats", () => {
-  const row = designAsPageLabel(liner);
+describe("grouped", () => {
   const [text, box] = imported().objects.map((o) => ({ ...o, repeat: true }));
   if (!text || !box) throw new Error("fixture");
 
-  it("holds where every member repeats from the same label", () => {
-    expect(groupRepeats([text, box], { label: row, variables: [] })).toBe(true);
-    expect(fields(generateZPL(liner, [group([text, box])])).sort()).toEqual(fields(generateZPL(liner, [text, box])).sort());
+  it("takes the mark where every member repeats and prints what they did", () => {
+    const made = grouped("g", [text, box]);
+    expect(made.repeat).toBe(true);
+    expect(made.children.some((c) => "repeat" in c)).toBe(false);
+    expect(fields(generateZPL(liner, [made]))).toEqual(fields(generateZPL(liner, [text, box])));
   });
 
-  it("fails where a member does not repeat or lies on another label", () => {
-    expect(groupRepeats([text, { ...box, repeat: undefined }], { label: row, variables: [] })).toBe(false);
-    expect(groupRepeats([text, { ...box, x: box.x + 256 }], { label: row, variables: [] })).toBe(false);
-    expect(groupRepeats([], { label: row, variables: [] })).toBe(false);
+  it("drops the mark where a member does not repeat, and no member keeps its mark", () => {
+    const made = grouped("g", [text, { ...box, repeat: undefined }]);
+    expect("repeat" in made).toBe(false);
+    expect(made.children.some((c) => c.repeat)).toBe(false);
+    expect("repeat" in grouped("g", [])).toBe(false);
   });
 });
 
 describe("a child that leaves a repeating group", () => {
-  // The wide box lies over the gap with its centre on the second label.
-  const straddling = (): GroupObject => group(imported("^XA\n^FO20,30^GB50,50,2^FS\n^FO200,80^GB120,50,2^FS\n^XZ").objects);
+  // The far box begins on the second label, the wide text runs over the gap from the first.
+  const mixed = (): GroupObject => group(imported("^XA\n^FO20,30^GB50,50,2^FS\n^FO200,30^A0N,30,30^FDHello world^FS\n^FO300,80^GB50,50,2^FS\n^XZ").objects);
+  const places = (objects: LabelObject[]) => getAllLeaves(objects).map((l) => [l.id, l.x]);
 
   it("takes the mark of its group on an ungroup", () => {
     const { objects } = imported();
-    const on = group(objects);
-    expect(ungrouped(on, ctx)).toEqual(objects.map((o) => ({ ...o, repeat: true })));
-    expect(fields(generateZPL(liner, ungrouped(on, ctx))).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
+    expect(ungrouped(group(objects))).toEqual(objects.map((o) => ({ ...o, repeat: true })));
     const off = group(objects, { repeat: undefined });
-    expect(ungrouped(off, ctx)).toBe(off.children);
+    expect(ungrouped(off)).toBe(off.children);
   });
 
-  it("prints where it did after an ungroup, though it counts from another label than its group", () => {
-    const on = straddling();
-    expect(fields(generateZPL(liner, [on]))).toEqual(expect.arrayContaining(["^FO200,80", "^FO456,80", "^FO712,80"]));
-    expect(fields(generateZPL(liner, ungrouped(on, ctx))).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
-  });
+  describe("stays where it is and prints where it did", () => {
+    it("after an ungroup", () => {
+      const on = mixed();
+      const freed = ungrouped(on);
+      expect(places(freed)).toEqual(places([on]));
+      expect(generateZPL(liner, freed)).toBe(generateZPL(liner, [on]));
+    });
 
-  it("prints where it did after a move to the top level", () => {
-    const on = straddling();
-    const wide = on.children[1];
-    if (!wide) throw new Error("fixture");
-    const after = reparentNodes([on], [wide.id], { parentId: null, index: 1 }, (member, from) => freedMember(member, from, ctx));
-    expect(after.map((o) => o.repeat)).toEqual([true, true]);
-    expect(fields(generateZPL(liner, after)).sort()).toEqual(fields(generateZPL(liner, [on])).sort());
-  });
+    it("after a move to the top level", () => {
+      const on = mixed();
+      const far = on.children[2];
+      if (!far) throw new Error("fixture");
+      const after = reparentNodes([on], [far.id], { parentId: null, index: 1 });
+      expect(after.map((o) => o.repeat)).toEqual([true, true]);
+      expect(places(after)).toEqual(places([on]));
+      expect(generateZPL(liner, after)).toBe(generateZPL(liner, [on]));
+    });
 
-  it("keeps its place and its edit state where it counts from the label of its group", () => {
-    const { objects } = imported();
-    const [text] = objects;
-    if (!text) throw new Error("fixture");
-    const edited = { ...text, dirty: true };
-    expect(freedMember(edited, group([edited]), ctx)).toEqual({ ...edited, repeat: true });
-  });
-});
-
-describe("reparented", () => {
-  it("keeps the edit state of a leaf that stays where it was", () => {
-    // Two labels of 240 dots. The far box pulls the group it joins over to the second label.
-    const pair: RepeatCtx = { label: designAsPageLabel({ widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2 } }), variables: [] };
-    const [near, mid, far] = imported("^XA\n^FO0,10^GB20,20,2^FS\n^FO300,10^GB10,20,2^FS\n^FO700,10^GB100,20,2^FS\n^XZ").objects;
-    if (!near || !mid || !far) throw new Error("fixture");
-    const before = [group([near], { id: "g" }), group([mid, { ...far, dirty: true }], { id: "h" })];
-    const [joined] = reparented(before, [far.id], { parentId: "g", index: 1 }, pair);
-    expect(getAllLeaves([joined!]).find((l) => l.id === far.id)).toMatchObject({ x: far.x, dirty: true });
+    it("after a move into another repeating group", () => {
+      const on = mixed();
+      const far = on.children[2];
+      if (!far) throw new Error("fixture");
+      const before = [on, group([], { id: "h" })];
+      const after = reparentNodes(before, [far.id], { parentId: "h", index: 0 });
+      expect(places(after)).toEqual(places(before));
+      expect(fields(generateZPL(liner, after))).toEqual(fields(generateZPL(liner, before)));
+    });
   });
 });
 
 describe("decoupledRepeats", () => {
-  const fresh = (copy: LabelObject): LabelObject => ({ ...copy, id: `new:${copy.id}` });
+  /** Ids n1, n2 and so on, one counter per test. */
+  const numbered = () => {
+    let n = 0;
+    return () => `n${++n}`;
+  };
 
-  it("turns the copies into groups of the design and prints the same", () => {
-    const { objects } = imported();
-    const [text, box] = objects;
-    if (!text || !box) throw new Error("fixture");
-    const before = [group([text]), box];
-    const after = decoupledRepeats(before, ["g"], { label: designAsPageLabel(liner), variables: [] }, fresh);
-    expect(after.map((o) => o.id)).toEqual(["g", `new:${repeatCopyId("g", 1)}`, `new:${repeatCopyId("g", 2)}`, box.id]);
+  it("turns the copies into groups of the design, one per label, and prints the same fields", () => {
+    const [text, box, line] = imported("^XA\n^FO20,30^A0N,30,30^FDHello^FS\n^FO20,80^GB50,50,2^FS\n^FO20,140^GB90,3,3^FS\n^XZ").objects;
+    if (!text || !box || !line) throw new Error("fixture");
+    const before = [group([text, box]), line];
+    const after = decoupledRepeats(before, ["g"], ctx, numbered());
+    expect(after.map((o) => o.id)).toEqual(["g", "n3", "n6", line.id]);
+    expect(getAllLeaves(after).map((l) => l.id)).toEqual([text.id, box.id, "n1", "n2", "n4", "n5", line.id]);
     expect(after.some((o) => o.repeat)).toBe(false);
+    expect(fields(generateZPL(liner, after)).sort()).toEqual(fields(generateZPL(liner, before)).sort());
+  });
+
+  it("gives each label one group of what printed on it, in print order", () => {
+    // The copy of the bar lies under the reverse text on the second label.
+    const [bar, reverse] = imported("^XA\n^FO20,30^GB200,40,40^FS\n^FO280,35^FR^A0N,30,30^FDHi^FS\n^XZ").objects;
+    if (!bar || !reverse) throw new Error("fixture");
+    const before = [group([bar, reverse])];
+    const after = decoupledRepeats(before, ["g"], ctx, numbered());
+    expect(after.map((o) => getAllLeaves([o]).map((l) => l.x))).toEqual([[20, 24], [276, 280], [532, 536]]);
+    expect(getAllLeaves(after).filter((l) => l.id === bar.id || l.id === reverse.id).map((l) => l.x)).toEqual([20, 280]);
+    const onLabel = (zpl: string, k: number) => fields(zpl).filter((f) => Math.floor(Number(f.slice(3).split(",")[0]) / 256) === k);
+    for (const k of [0, 1, 2]) expect(onLabel(generateZPL(liner, after), k), `label ${k}`).toEqual(onLabel(generateZPL(liner, before), k));
+  });
+
+  it("keeps the print order where a leaf reaches onto the label of another", () => {
+    // The box begins on the first label and covers the text that begins in the gap.
+    const { objects } = imported("^XA\n^FO250,30^FR^A0N,30,30^FDtext^FS\n^FO200,20^GB100,50,50^FS\n^XZ");
+    const before = [group(objects)];
+    const after = decoupledRepeats(before, ["g"], ctx, numbered());
+    expect(after.some((o) => o.repeat)).toBe(false);
+    expect(after.map((o) => o.id)).toEqual(["g"]);
+    expect(new Set(getAllLeaves(after).map((l) => l.id)).size).toBe(6);
     expect(generateZPL(liner, after)).toBe(generateZPL(liner, before));
   });
 
@@ -364,30 +411,32 @@ describe("decoupledRepeats", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
     const before = [{ ...text, repeat: true }, box];
-    const after = decoupledRepeats(before, [text.id], { label: designAsPageLabel(liner), variables: [] }, fresh);
-    expect(after.map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
+    const after = decoupledRepeats(before, [text.id], ctx, numbered());
+    expect(after.map((o) => o.id)).toEqual([text.id, "n1", "n2", box.id]);
     expect(after.some((o) => o.repeat)).toBe(false);
     expect(generateZPL(liner, after)).toBe(generateZPL(liner, before));
   });
 
-  it("puts the copies behind every object of an imported page", () => {
-    const [text, box] = imported().objects;
-    if (!text || !box) throw new Error("fixture");
-    const after = decoupledRepeats([{ ...text, repeat: true }, box], [text.id], replayCtx, fresh);
-    expect(after.map((o) => o.type)).toEqual(["text", "box", "text", "text"]);
+  it("keeps a leaf of a later label ahead of its copies", () => {
+    const [text] = shiftedBy(imported().objects, 256);
+    if (!text) throw new Error("fixture");
+    const before = [{ ...text, repeat: true }];
+    const after = decoupledRepeats(before, [text.id], ctx, numbered());
+    expect(after.map((o) => [o.id, o.x])).toEqual([[text.id, 276], ["n1", 20], ["n2", 532]]);
+    expect(generateZPL(liner, after)).toBe(generateZPL(liner, before));
   });
 
   it("leaves the objects alone when no selected object repeats", () => {
     const off = [group(imported().objects, { repeat: undefined })];
     expect(canDecoupleRepeats(off, ["g"], designAsPageLabel(liner))).toBe(false);
-    expect(decoupledRepeats(off, ["g"], { label: designAsPageLabel(liner), variables: [] }, fresh)).toBe(off);
+    expect(decoupledRepeats(off, ["g"], ctx, numbered())).toBe(off);
     expect(canDecoupleRepeats([group(imported().objects)], ["g"], designAsPageLabel(liner))).toBe(true);
   });
 
   it("has no copies to decouple on a liner with one label", () => {
     const on = [group(imported().objects)];
     expect(canDecoupleRepeats(on, ["g"], designAsPageLabel(single))).toBe(false);
-    expect(decoupledRepeats(on, ["g"], { label: designAsPageLabel(single), variables: [] }, fresh)).toBe(on);
+    expect(decoupledRepeats(on, ["g"], { label: designAsPageLabel(single), variables: [] }, numbered())).toBe(on);
   });
 });
 
@@ -433,11 +482,14 @@ describe("a repeating object in the export", () => {
     expect(text.slice(copy!.start, copy!.end)).toContain("^FO532,30");
   });
 
-  it("keeps an imported page's bytes and appends the copies", () => {
+  /** The lines of an output that no copy wrote. */
+  const withoutCopyLines = (out: string) => out.split("\n").filter((line) => !/\^FO(276|532),/.test(line)).join("\n");
+
+  it("keeps an imported page's bytes and puts each copy right behind its object", () => {
     const page = imported();
     const out = generateMultiPageZPL(liner, [{ ...page, objects: [group(page.objects)] }]);
-    expect(out.startsWith(SRC.slice(0, SRC.lastIndexOf("^XZ")))).toBe(true);
-    expect(fields(out)).toEqual(["^FO20,30", "^FO20,80", "^FO276,30", "^FO276,80", "^FO532,30", "^FO532,80"]);
+    expect(withoutCopyLines(out)).toBe(SRC);
+    expect(fields(out)).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO20,80", "^FO276,80", "^FO532,80"]);
   });
 
   it("keeps the bytes of an imported leaf that repeats on its own", () => {
@@ -445,11 +497,49 @@ describe("a repeating object in the export", () => {
     const [text, box] = page.objects;
     if (!text || !box) throw new Error("fixture");
     const out = generateMultiPageZPL(liner, [{ ...page, objects: [{ ...text, repeat: true }, box] }]);
-    expect(out.startsWith(SRC.slice(0, SRC.lastIndexOf("^XZ")))).toBe(true);
-    expect(fields(out)).toEqual(["^FO20,30", "^FO20,80", "^FO276,30", "^FO532,30"]);
+    expect(withoutCopyLines(out)).toBe(SRC);
+    expect(fields(out)).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO20,80"]);
   });
 
-  it("counts each repeating object from the label it lies on", () => {
+  it("prints an imported page in the same order after it stops replaying its bytes", () => {
+    const page = imported("^XA\n^FO20,30^GB200,40,40^FS\n^FO280,35^FR^A0N,30,30^FDHi^FS\n^XZ");
+    const [bar, reverse] = page.objects;
+    if (!bar || !reverse) throw new Error("fixture");
+    const replaying = { ...page, objects: [{ ...bar, repeat: true }, reverse] };
+    const order = ["^FO20,30", "^FO276,30", "^FO532,30", "^FO280,35"];
+    expect(fields(generateMultiPageZPL(liner, [replaying]))).toEqual(order);
+    expect(fields(generateMultiPageZPL(liner, dropPageOverlays([replaying])))).toEqual(order);
+  });
+
+  it("closes an imported field before the copy behind it where only the end of its format closed it", () => {
+    const page = imported("^XA\n^FO20,30^GB50,50,2^FS\n^FO100,30^A0N,30,30^FDHi\n^XZ");
+    const [box, open] = page.objects;
+    if (!box || !open) throw new Error("fixture");
+    const out = generateMultiPageZPL(liner, [{ ...page, objects: [box, { ...open, repeat: true }] }]);
+    expect(importZplText(out, 8).pages[0]?.objects.map((o) => o.x)).toEqual([20, 100, 356, 612]);
+  });
+
+  it("keeps the copies inside the format where an older design holds the format end in the last field's bytes", () => {
+    const page = imported("^XA^FO20,30^GB50,50,2^FS^FO100,30^A0N,30,30^FDHi^XZ");
+    const [box, last] = page.objects;
+    const segs = page.overlay?.segments ?? [];
+    const at = segs.findIndex((sg) => sg.kind === "object" && sg.objectId === last?.id);
+    const head = segs[at];
+    if (!box || !last || !page.overlay || !head) throw new Error("fixture");
+    const torn = [...segs.slice(0, at), { ...head, text: segs.slice(at).map((sg) => sg.text).join("") }];
+    const out = generateMultiPageZPL(liner, [{ ...page, overlay: { ...page.overlay, segments: torn, regenSafe: true }, objects: [box, { ...last, repeat: true }] }]);
+    expect(out.trimEnd().endsWith("^XZ")).toBe(true);
+    expect(importZplText(out, 8).pages[0]?.objects.map((o) => o.x)).toEqual([20, 100, 356, 612]);
+  });
+
+  it("maps the copy on an imported page to a span of its own", () => {
+    const page = imported();
+    const { text, spans } = generateMultiPageZplWithMap(liner, [{ ...page, objects: [group(page.objects)] }]);
+    const copy = spans.find((sp) => sp.objectId === repeatCopyId(page.objects[0]!.id, 2));
+    expect(text.slice(copy!.start, copy!.end)).toMatch(/^\^FO532,30.*\^FS$/);
+  });
+
+  it("counts each repeating object from the label it begins on", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
     const out = generateZPL(liner, [{ ...text, repeat: true }, { ...box, x: box.x + 512, repeat: true }]);
@@ -460,16 +550,11 @@ describe("a repeating object in the export", () => {
     const page = imported();
     expect(generateMultiPageZPL(single, [{ ...page, objects: [group(page.objects)] }])).toBe(SRC);
   });
-
-  it("stores the copies in a batch template", () => {
-    const out = generateBatchZpl(designAsPageLabel(liner), [group(imported().objects)], [], { headers: [], rows: [[]] }, { bindings: {} });
-    expect(fields(out)).toHaveLength(6);
-  });
 });
 
 describe("repeatCopyPlacementFindings", () => {
   const row = designAsPageLabel(liner);
-  const copyLeaves = (objects: LabelObject[]) => getAllLeaves(allRepeatCopies(objects, { label: row, variables: [] }));
+  const copyLeaves = (objects: LabelObject[]) => exportableCopies(inPrintOrder(objects, { label: row, variables: [] }));
 
   it("flags a copy that prints off its label", () => {
     expect(repeatCopyPlacementFindings(copyLeaves([group(imported().objects)]), { label: row, variables: [] }, "mm")).toEqual([]);
@@ -523,5 +608,15 @@ describe("the repeat mark in a design file", () => {
     const outer = loaded.value.pages[0]?.objects[0] as GroupObject;
     expect(outer.children[0]).toMatchObject({ id: "inner" });
     expect("repeat" in (outer.children[0] as GroupObject)).toBe(false);
+  });
+
+  it("refuses a file in which an object's id reads as a copy's", () => {
+    const [text] = imported().objects;
+    if (!text) throw new Error("fixture");
+    const posing = (objects: LabelObject[]) => parseDesignFile(serializeDesign(liner, [{ objects }]));
+    expect(posing([{ ...text, id: repeatCopyId("a", 1) }]).ok).toBe(false);
+    expect(posing([group([text], { id: repeatCopyId("g", 0), repeat: undefined })]).ok).toBe(false);
+    expect(posing([group([{ ...text, id: repeatCopyId("b", 2) }], { repeat: undefined })]).ok).toBe(false);
+    expect(posing([{ ...text, id: "price~labelled" }]).ok).toBe(true);
   });
 });

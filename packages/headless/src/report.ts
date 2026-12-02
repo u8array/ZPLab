@@ -32,7 +32,7 @@ import { isControlBody } from "@zplab/core/types/controlKey";
 import { markerRe } from "@zplab/core/types/Variable";
 import { CLOCK_BODY_RE } from "@zplab/core/types/clockMarker";
 import { clockBodyLength } from "@zplab/core/lib/fcTemplate";
-import { allRepeatCopies, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
+import { exportableCopies, inPrintOrder, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
 import {
   exportableLeaves,
   getAllLeaves,
@@ -88,7 +88,7 @@ const toWarning =
 
 /** Off-label copies of repeating objects under the id of the object they repeat. */
 function copyPlacementFindings(objects: LabelObject[], ctx: ObjectBoundsCtx & RepeatCtx, own: readonly PreflightFinding[]): PreflightFinding[] {
-  const copyLeaves = exportableLeaves(allRepeatCopies(objects, ctx));
+  const copyLeaves = exportableCopies(inPrintOrder(objects, ctx));
   return copyFindingsBySource(repeatCopyPlacementFindings(copyLeaves, ctx, "mm"), own);
 }
 

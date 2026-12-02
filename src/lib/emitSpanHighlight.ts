@@ -1,5 +1,5 @@
 import type { EmitSpan } from "@zplab/core/lib/zplGenerator";
-import { designIdOf } from "@zplab/core/lib/repeatCopies";
+import { designIdOf } from "@zplab/core/lib/repeatCopyId";
 import type { SourceSpan } from "@zplab/core/lib/zplParser/types";
 
 export interface LineRange {

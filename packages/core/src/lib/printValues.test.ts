@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { askedByZplJob, askedVariables, printDocument, type TypedValues } from "./printValues";
 import type { LabelObject } from "../types/Group";
-import type { LabelConfig } from "../types/LabelConfig";
-import { importZplText } from "./zplImportService";
-import { generateMultiPageZPL } from "./zplGenerator";
 import { withPrompt, type Variable } from "../types/Variable";
 
 const text = (id: string, content: string): LabelObject =>
@@ -51,8 +48,7 @@ describe("askedVariables", () => {
 });
 
 describe("printDocument", () => {
-  const label: LabelConfig = { widthMm: 100, heightMm: 50, dpmm: 8 };
-  const imported = [{ objects: pages[0]!.objects, overlay: { segments: [] } as never }];
+  const imported = [{ objects: pages[0]!.objects, overlay: { segments: [] } }];
 
   it.each<[string, Variable[], typeof rows | null, typeof live | null, string]>([
     ["prints the typed value in place of the default", [lot], null, null, "X9"],
@@ -62,25 +58,25 @@ describe("printDocument", () => {
     ["prints the typed value when the dataset has no row", [lot], noRows, live, "X9"],
     ["prints the typed value when the column is gone", [lot], rows, orphaned, "X9"],
   ])("%s", (_title, variables, dataset, mapping, printed) => {
-    expect(printDocument({ variables, pages: imported }, label, typed, dataset, mapping).variables[0]?.defaultValue).toBe(printed);
+    expect(printDocument({ variables, pages: imported }, typed, dataset, mapping).variables[0]?.defaultValue).toBe(printed);
   });
 
   it("changes the default and regenerates the pages", () => {
-    const printed = printDocument({ variables: [lot, sku], pages: imported }, label, typed, null, null);
+    const printed = printDocument({ variables: [lot, sku], pages: imported }, typed, null, null);
     expect(printed.variables).toEqual([{ ...lot, defaultValue: "X9" }, sku]);
     expect(printed.pages[0]).not.toHaveProperty("overlay");
   });
 
   it("returns the same document when no entry applies", () => {
     const untyped = { variables: [lot, sku], pages: imported };
-    expect(printDocument(untyped, label, {}, null, null)).toBe(untyped);
+    expect(printDocument(untyped, {}, null, null)).toBe(untyped);
     const resting = { variables: [{ ...lot, defaultValue: "L43" }, sku], pages: imported };
-    expect(printDocument(resting, label, typed, null, null)).toBe(resting);
+    expect(printDocument(resting, typed, null, null)).toBe(resting);
   });
 
   it("returns the same document for a value no field prints", () => {
-    const fieldless = { variables: [lot, sku], pages: [{ objects: [text("t2", "Sku «SKU»")], overlay: { segments: [] } as never }] };
-    expect(printDocument(fieldless, label, typed, null, null)).toBe(fieldless);
+    const fieldless = { variables: [lot, sku], pages: [{ objects: [text("t2", "Sku «SKU»")], overlay: { segments: [] } }] };
+    expect(printDocument(fieldless, typed, null, null)).toBe(fieldless);
   });
 });
 
@@ -100,23 +96,5 @@ describe("askedByZplJob", () => {
     const recalled = { objects, storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "setup" as const };
     expect(askedByZplJob([lot, code], [recalled], label, null, null)).toEqual([lot]);
     expect(askedByZplJob([lot, code], [recalled, { objects: [text("t2", "«CODE»")] }], label, null, null)).toEqual([lot, code]);
-  });
-});
-
-describe("printDocument on a row of labels", () => {
-  const liner: LabelConfig = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } };
-  const order = (zpl: string) => zpl.match(/\^FO\d+,\d+/g) ?? [];
-
-  it("keeps the copies of an imported page behind every object when a typed value regenerates it", () => {
-    const page = importZplText("^XA\n^FO20,30^GB200,40,40^FS\n^FO280,35^FR^A0N,30,30^FDHi^FS\n^XZ", 8).pages[0];
-    if (!page) throw new Error("fixture");
-    const [bar, reverse] = page.objects;
-    if (!bar || !reverse) throw new Error("fixture");
-    const doc = { variables: [lot], pages: [{ ...page, objects: [{ ...bar, repeat: true }, reverse, text("t1", "«LOT»")] }] };
-    const untyped = order(generateMultiPageZPL(liner, doc.pages, doc.variables));
-    expect(untyped.slice(0, 2)).toEqual(["^FO20,30", "^FO280,35"]);
-    const printed = printDocument(doc, liner, typed, null, null);
-    expect(printed.pages[0]?.overlay).toBeUndefined();
-    expect(order(generateMultiPageZPL(liner, printed.pages, printed.variables, doc.variables))).toEqual(untyped);
   });
 });

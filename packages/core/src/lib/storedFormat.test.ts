@@ -215,7 +215,7 @@ describe("^DF in the design file, the source pane and the page label", () => {
     expect(removed.ok && removed.next.pages[0]?.storedFormatPath).toBeUndefined();
   });
 
-  it("folds the page's ^DF, host commands and replay into its label and never another page's", () => {
+  it("folds the page's ^DF and host commands into its label and never another page's", () => {
     expect(pageLabelConfig(label, {})).toBe(label);
     expect(pageLabelConfig(label, { storedFormatPath: "R:B.ZPL" }).storedFormatPath).toBe("R:B.ZPL");
     const carried = pageLabelConfig(label, { storedFormatPath: "R:B.ZPL" });
@@ -223,8 +223,5 @@ describe("^DF in the design file, the source pane and the page label", () => {
     const asking = pageLabelConfig(label, { hostCommands: ["~HS"] });
     expect(asking.hostCommands).toEqual(["~HS"]);
     expect(pageLabelConfig(asking, {}).hostCommands).toBeUndefined();
-    const replaying = pageLabelConfig(label, { overlay: importZplText("^XA^FO10,10^GB20,20,2^FS^XZ", 8).pages[0]?.overlay });
-    expect(replaying.replaysImport).toBe(true);
-    expect(pageLabelConfig(replaying, {}).replaysImport).toBeUndefined();
   });
 });

@@ -25,24 +25,23 @@ export const currentObjects = (state: PageState): LabelObject[] =>
 // label, density) so subscribers only re-render when one of them changes.
 const overrideCache = new WeakMap<LabelConfig, Map<string, PageLabel>>();
 
-type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands' | 'overlay'>;
+type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>;
 
 const resolvedPageLabel = (label: LabelConfig, page: PageOverrides | undefined): PageLabel => {
   const jm = page?.jmDensity;
   const stored = page?.storedFormatPath;
   const questions = page === undefined ? undefined : pageHostCommands(page);
-  const overlay = page?.overlay;
   // No divergence means the design label already IS this page's resolved label.
-  if ((jm === undefined || jm === label.jmDensity) && stored === undefined && questions === undefined && overlay === undefined) return designAsPageLabel(label);
+  if ((jm === undefined || jm === label.jmDensity) && stored === undefined && questions === undefined) return designAsPageLabel(label);
   let byOverride = overrideCache.get(label);
   if (!byOverride) {
     byOverride = new Map();
     overrideCache.set(label, byOverride);
   }
-  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, questions ?? null, overlay !== undefined]);
+  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, questions ?? null]);
   const cached = byOverride.get(key);
   if (cached) return cached;
-  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, hostCommands: questions, overlay });
+  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, hostCommands: questions });
   byOverride.set(key, built);
   return built;
 };
@@ -201,7 +200,7 @@ export const selectDesignText = (s: LabelState): string =>
 
 /** The document as it prints, with any typed value applied. Each call returns a fresh object while a typed value applies. */
 export const printDocumentOf = (s: LabelState) =>
-  printDocument({ variables: s.variables, pages: s.pages }, s.label, s.typedValues, s.dataset, s.columnMapping);
+  printDocument({ variables: s.variables, pages: s.pages }, s.typedValues, s.dataset, s.columnMapping);
 
 /** True while the object model is frozen against editor mutations: the
  *  preview overlay holds input, or the source buffer is Master. Every

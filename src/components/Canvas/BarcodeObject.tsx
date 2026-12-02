@@ -6,7 +6,7 @@ import { BARCODE_1D_TYPES, ObjectRegistry, getEntry, isGs1Active, objectResolves
 import { dotsToPx, mmToDots, pxToDots } from "@zplab/core/lib/coordinates";
 import { barcodeFtAnchorOffset, qrPrintsAsGraphic, rightAnchorShiftDots } from "@zplab/core/lib/objectBounds";
 import { qrByHeight } from "@zplab/core/registry/qrcode";
-import { designIdOf } from "@zplab/core/lib/repeatCopies";
+import { designIdOf } from "@zplab/core/lib/repeatCopyId";
 import { useColorScheme, CANVAS_WARNING } from "../../hooks/useColorScheme";
 import { useFontCacheVersion } from "../../hooks/useFontCacheVersion";
 import { editHandlers, selectionHandlers, useBlankFieldWarns, PLACEHOLDER_DASH, PLACEHOLDER_STROKE_PX, type KonvaObjectProps } from "./konvaObjectProps";

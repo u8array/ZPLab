@@ -31,7 +31,7 @@ import { resolveTextMode } from "../registry/text";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
-import { designIdOf } from "./repeatCopies";
+import { designIdOf } from "./repeatCopyId";
 import {
   PREFLIGHT_KINDS,
   PREFLIGHT_SEVERITIES,

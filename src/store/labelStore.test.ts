@@ -10,7 +10,7 @@ import {
 } from './labelStore';
 import { currentPageLabel, selectEffectivePreviewProvider } from './labelStore.selectors';
 import { importZplText } from '@zplab/core/lib/zplImportService';
-import { generateMultiPageZPL, generateZPL } from '@zplab/core/lib/zplGenerator';
+import { generateMultiPageZPL } from '@zplab/core/lib/zplGenerator';
 import { prepareSourceApply } from '@zplab/core/lib/zplSourceEdit';
 import { selectSourceDocumentState } from './labelStore.selectors';
 import { dotsToMm } from '@zplab/core/lib/coordinates';
@@ -1443,115 +1443,6 @@ describe('repeat', () => {
     state().reparentObject(childId, { parentId: null, index: 0 });
     expect(objs()[0]).toMatchObject({ id: childId, repeat: true });
     expect(objs()[1]).toMatchObject({ id });
-  });
-
-  /** One box per rect on a row of three labels. */
-  const boxesOnRow = (...rects: { x: number; y: number; width: number; height: number }[]): string[] => {
-    state().setLabelConfig({ widthMm: 94, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } });
-    rects.forEach(() => state().addObject('box'));
-    const ids = objs().map((o) => o.id);
-    rects.forEach(({ x, y, ...props }, i) => state().updateObject(defined(ids[i]), { x, y, props }));
-    return ids;
-  };
-
-  // Two boxes in a repeating group: the wide one lies over the gap, its centre on the second label.
-  const straddlingGroup = (): { wide: string; printed: string[] } => {
-    const [narrow, wide] = boxesOnRow({ x: 20, y: 30, width: 50, height: 50 }, { x: 200, y: 80, width: 120, height: 50 });
-    state().selectObjects([defined(narrow), defined(wide)]);
-    state().groupSelection();
-    state().toggleRepeat(state().selectedIds);
-    return { wide: defined(wide), printed: printedFields() };
-  };
-  const fieldsOf = (objects: LabelObject[]): string[] => (generateZPL(state().label, objects).match(/\^FO\d+,\d+/g) ?? []).sort();
-  const printedFields = (): string[] => fieldsOf(objs());
-
-  it('ungroup leaves every print of a child that counts from another label than its group', () => {
-    const { printed } = straddlingGroup();
-    expect(printed).toContain('^FO712,80');
-    state().ungroup();
-    expect(objs().map((o) => o.repeat)).toEqual([true, true]);
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('a child dragged out of a repeating group prints where it did', () => {
-    const { wide, printed } = straddlingGroup();
-    state().reparentObject(wide, { parentId: null, index: 1 });
-    expect(objs().map((o) => o.repeat)).toEqual([true, true]);
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('the children a dragged-out child leaves behind print where they did', () => {
-    const { printed } = straddlingGroup();
-    const narrow = defined(getAllLeaves(objs())[0]).id;
-    state().reparentObject(narrow, { parentId: null, index: 1 });
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('a repeating group prints its children where it did once another object joins it', () => {
-    const { printed } = straddlingGroup();
-    const group = defined(objs()[0]).id;
-    state().addObject('box');
-    const joining = defined(objs()[1]).id;
-    state().updateObject(joining, { x: 600, y: 10, props: { width: 100, height: 10 } });
-    const alone = fieldsOf([defined(objs()[1])]);
-    state().reparentObject(joining, { parentId: group, index: 0 });
-    expect(printedFields()).toEqual(expect.arrayContaining([...printed, ...alone]));
-  });
-
-  it('a repeating object dragged into a repeating group on another label prints where it did', () => {
-    const [first, second] = boxesOnRow({ x: 20, y: 30, width: 50, height: 50 }, { x: 300, y: 80, width: 50, height: 50 });
-    state().toggleRepeat([defined(first), defined(second)]);
-    state().selectObject(defined(first));
-    state().groupSelection();
-    const group = defined(state().selectedIds[0]);
-    const printed = printedFields();
-    expect(printed).toContain('^FO44,80');
-    state().reparentObject(defined(second), { parentId: group, index: 1 });
-    expect(objs()).toHaveLength(1);
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('a child dragged from one repeating group into another prints where it did', () => {
-    const [first, second, third] = boxesOnRow(
-      { x: 20, y: 10, width: 50, height: 20 },
-      { x: 300, y: 40, width: 50, height: 20 },
-      { x: 330, y: 70, width: 50, height: 20 },
-    );
-    state().toggleRepeat([defined(first), defined(second), defined(third)]);
-    state().selectObject(defined(first));
-    state().groupSelection();
-    const target = defined(state().selectedIds[0]);
-    state().selectObjects([defined(second), defined(third)]);
-    state().groupSelection();
-    const printed = printedFields();
-    state().reparentObject(defined(second), { parentId: target, index: 1 });
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('a child dragged into an empty repeating group prints where it did', () => {
-    const { wide, printed } = straddlingGroup();
-    state().addGroup();
-    const empty = defined(state().selectedIds[0]);
-    state().toggleRepeat([empty]);
-    state().reparentObject(wide, { parentId: empty, index: 0 });
-    expect(printedFields()).toEqual(printed);
-  });
-
-  it('decoupleRepeats puts the copies behind their object, or behind every object of an imported page', () => {
-    state().setLabelConfig({ widthMm: 94, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } });
-    state().addObject('box');
-    state().addObject('text');
-    const box = defined(objs()[0]).id;
-    state().toggleRepeat([box]);
-    state().selectObject(box);
-    const designed = state().pages;
-    state().decoupleRepeats();
-    expect(objs().map((o) => o.type)).toEqual(['box', 'box', 'box', 'text']);
-    const overlay = defined(importZplText('^XA^FO20,30^GB50,50,2^FS^XZ', 8).pages[0]).overlay;
-    useLabelStore.setState({ pages: designed.map((p) => ({ ...p, overlay })) });
-    expect(currentPageLabel(state()).replaysImport).toBe(true);
-    state().decoupleRepeats();
-    expect(objs().map((o) => o.type)).toEqual(['box', 'text', 'box', 'box']);
   });
 
   it('a source apply reports the repeating object it brings back as separate objects', () => {

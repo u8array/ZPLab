@@ -350,8 +350,6 @@ export type PageLabel = LabelConfig & {
   storedFormatDelivery?: StoredFormatDelivery;
   /** The page's host commands, folded in like its ^DF. */
   hostCommands?: readonly string[];
-  /** The page replays imported bytes in their order. */
-  replaysImport?: true;
 };
 
 /** The label slice device-font resolution reads (^CF default + ^CW-style

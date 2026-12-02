@@ -1,29 +1,15 @@
-import { cloneTree, exportableLeaves, getAllLeaves, isGroup, isRepeating, isSelfOrDescendant, mapObjectById, reparentNodes, selectedTopObjects, selectionRoots, pageLabelConfig, withRepeatMark, withoutRepeat, type GroupObject, type LabelObject, type LeafObject, type Page } from "../types/Group";
+import { cloneTree, exportableLeaves, getAllLeaves, isGroup, isRepeating, selectedTopObjects, pageLabelConfig, withRepeatMark, withoutRepeat, type LabelObject, type LeafObject, type Page } from "../types/Group";
 import type { LabelConfig, PageLabel } from "../types/LabelConfig";
 import type { Variable } from "../types/Variable";
-import { labelRectsDots, objectBoundsDots, ownLabelRectDots, unionOf, type BoundingBoxDots, type ObjectBoundsCtx } from "./objectBounds";
+import { emittedAnchorDots } from "./emittedAnchor";
+import { boxIntersection, labelRectsDots, objectBoundsDots, type BoundingBoxDots, type ObjectBoundsCtx } from "./objectBounds";
 import { measuredBoundsDots } from "./printerAnchor";
 import { resolveForMeasure } from "./barcodeDims";
 import { clockCtxFromLabel } from "./variableBinding";
+import { copyLabelIndex, isRepeatCopy, repeatCopyId } from "./repeatCopyId";
 
 /** The page and the variables its fields resolve with. */
 export type RepeatCtx = Required<Pick<ObjectBoundsCtx, "label" | "variables">>;
-
-// Generated ids hold no tilde, so a copy id splits back into its source.
-const COPY_MARK = "~label";
-const COPY_ID = new RegExp(`^(.*)${COPY_MARK}\\d+$`, "s");
-
-export const repeatCopyId = (sourceId: string, labelIndex: number): string => `${sourceId}${COPY_MARK}${labelIndex}`;
-
-/** The id of the object a copy repeats, null for an object of the design. */
-export function repeatCopySource(id: string): string | null {
-  return COPY_ID.exec(id)?.[1] ?? null;
-}
-
-export const isRepeatCopy = (obj: LabelObject): boolean => repeatCopySource(obj.id) !== null;
-
-/** The design object behind a drawn or printed id: the source of a copy, else the id itself. */
-export const designIdOf = (id: string): string => repeatCopySource(id) ?? id;
 
 const hasRow = (label: PageLabel): boolean => labelRectsDots(label).length > 1;
 
@@ -34,40 +20,44 @@ function printedBox(leaf: LeafObject, { label, variables }: RepeatCtx): Bounding
   return objectBoundsDots(resolveForMeasure(leaf, variables, clockCtxFromLabel(label)), { label, measured });
 }
 
-/** The label an object counts from, the one its printed box lies on. Null for a group without leaves. */
-function ownLabel(obj: LabelObject, ctx: RepeatCtx): BoundingBoxDots | null {
-  const printed = exportableLeaves([obj]);
-  // Only what prints settles the label, unless nothing does.
-  const leaves = printed.length > 0 ? printed : getAllLeaves([obj]);
-  const box = unionOf(leaves.map((l) => printedBox(l, ctx)));
-  return box && ownLabelRectDots(ctx.label, box);
+/** The index of the label a leaf counts from, the one its emitted origin lies on.
+ *  An origin outside the printed box counts as the nearest edge of that box.
+ *  On a label's edge or in a gap the label is the one the box lies towards. */
+function homeIndex(leaf: LeafObject, labels: readonly BoundingBoxDots[], ctx: RepeatCtx): number {
+  const box = printedBox(leaf, ctx);
+  const pin = Math.min(Math.max(emittedAnchorDots(leaf, ctx).x, box.x), box.x + box.width);
+  const liesLeft = box.x + box.width / 2 < pin;
+  if (liesLeft) {
+    const reached = labels.findLastIndex((r) => r.x < pin);
+    return reached === -1 ? 0 : reached;
+  }
+  const reached = labels.findIndex((r) => pin < r.x + r.width);
+  return reached === -1 ? labels.length - 1 : reached;
 }
 
-/** One copy of a repeating object for every other label of the row, empty without a row. */
-export function repeatCopies(obj: LabelObject, ctx: RepeatCtx): LabelObject[] {
-  const own = hasRow(ctx.label) ? ownLabel(obj, ctx) : null;
+/** The copies of a leaf on the other labels of the row, in label order. */
+function leafCopies(leaf: LeafObject, ctx: RepeatCtx): LeafObject[] {
+  const labels = labelRectsDots(ctx.label);
+  const home = homeIndex(leaf, labels, ctx);
+  const own = labels[home];
   if (!own) return [];
-  return labelRectsDots(ctx.label).flatMap((r, k) => {
-    if (r.x === own.x) return [];
-    return [withoutRepeat(cloneTree(obj, r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))];
-  });
+  return labels.flatMap((r, k) => (k === home ? [] : [withoutRepeat(cloneTree(leaf, r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))]));
 }
 
-/** The copies of every repeating top-level object. */
-export const allRepeatCopies = (objects: readonly LabelObject[], ctx: RepeatCtx): LabelObject[] =>
-  objects.filter(isRepeating).flatMap((o) => repeatCopies(o, ctx));
-
-/** Each copy right behind its object, or behind every object of a page that replays imported bytes. */
-function placed(objects: readonly LabelObject[], copies: readonly LabelObject[][], label: PageLabel): LabelObject[] {
-  if (label.replaysImport) return [...objects, ...copies.flat()];
-  return objects.flatMap((o, i) => [o, ...(copies[i] ?? [])]);
+/** The object with every leaf followed by its copies, each copy right behind its leaf. */
+function withLeafCopies(obj: LabelObject, ctx: RepeatCtx): LabelObject[] {
+  if (!isGroup(obj)) return [obj, ...leafCopies(obj, ctx)];
+  return [{ ...obj, children: obj.children.flatMap((c) => withLeafCopies(c, ctx)) }];
 }
 
-/** The objects and the copies of every repeating one. */
+/** The objects with the copies of every repeating one. */
 export function inPrintOrder(objects: LabelObject[], ctx: RepeatCtx): LabelObject[] {
-  const copies = objects.map((o) => (isRepeating(o) ? repeatCopies(o, ctx) : []));
-  return copies.some((c) => c.length > 0) ? placed(objects, copies, ctx.label) : objects;
+  if (!hasRow(ctx.label) || !objects.some(isRepeating)) return objects;
+  return objects.flatMap((o) => (isRepeating(o) ? withLeafCopies(o, ctx) : [o]));
 }
+
+/** The copies among printed objects that go out, none of a hidden or excluded object. */
+export const exportableCopies = (printed: readonly LabelObject[]): LeafObject[] => exportableLeaves(printed).filter(isRepeatCopy);
 
 /** The page with its objects as the liner prints them. */
 export function pageWithRepeatCopies<P extends Page>(page: P, label: LabelConfig, variables: readonly Variable[]): P {
@@ -116,96 +106,52 @@ export function toggledRepeat(objects: LabelObject[], ids: readonly string[], la
   return toggle ? withRepeat(objects, toggle.ids, toggle.turnOn) : objects;
 }
 
-/** Whether a group of these members repeats, which holds where they all repeat from one label. */
-export function groupRepeats(members: readonly LabelObject[], ctx: RepeatCtx): boolean {
-  if (members.length === 0 || !members.every(isRepeating)) return false;
-  const starts = members.flatMap((m) => ownLabel(m, ctx)?.x ?? []);
-  return new Set(starts).size <= 1;
-}
-
-/** The object moved sideways, its ids and edit state kept. */
-function shifted(obj: LabelObject, dx: number): LabelObject {
-  if (dx === 0) return obj;
-  if (isGroup(obj)) return { ...obj, x: obj.x + dx, children: obj.children.map((c) => shifted(c, dx)) };
-  return { ...obj, x: obj.x + dx };
-}
-
-/** A repeating object shifted by whole labels until it counts from the label it lies on, its prints unmoved. */
-function anchored(obj: LabelObject, printedFrom: BoundingBoxDots | null, ctx: RepeatCtx): LabelObject {
-  if (!printedFrom) return obj;
-  const others = labelRectsDots(ctx.label).filter((r) => r.x !== printedFrom.x);
-  for (const r of [printedFrom, ...others]) {
-    const print = shifted(obj, r.x - printedFrom.x);
-    if (ownLabel(print, ctx)?.x === r.x) return print;
-  }
-  return obj;
-}
-
-/** A child of the repeating group `from` as an object of its own. */
-export const freedMember = (member: LabelObject, from: GroupObject, ctx: RepeatCtx): LabelObject =>
-  anchored(withRepeatMark(member), ownLabel(from, ctx), ctx);
-
-const repeatingTopOf = (objects: LabelObject[], id: string): LabelObject | undefined =>
-  objects.find((o) => isRepeating(o) && isSelfOrDescendant(objects, o.id, id));
-
-/** The label a node prints from, null where it has none. */
-function printedFromLabel(objects: LabelObject[], id: string, ctx: RepeatCtx): BoundingBoxDots | null {
-  const top = repeatingTopOf(objects, id);
-  return top ? ownLabel(top, ctx) : null;
-}
-
-interface PrintingNode {
-  id: string;
-  from: BoundingBoxDots;
-}
-
-/** A node in a repeating group prints from the group's label, so one from another label moves there first. */
-const alignedTo = (objects: LabelObject[], nodes: readonly PrintingNode[], label: BoundingBoxDots): LabelObject[] =>
-  nodes.reduce((acc, { id, from }) => mapObjectById(acc, id, (n) => shifted(n, label.x - from.x)), objects);
-
-/** The objects after a move between groups, what repeats printing where it did. */
-export function reparented(
-  objects: LabelObject[],
-  ids: readonly string[],
-  target: { parentId: string | null; index: number },
-  ctx: RepeatCtx,
-): LabelObject[] {
-  const printing = selectionRoots(objects, new Set(ids)).flatMap((node): PrintingNode[] => {
-    const from = printedFromLabel(objects, node.id, ctx);
-    return from ? [{ id: node.id, from }] : [];
-  });
-  const joined = target.parentId === null ? undefined : repeatingTopOf(objects, target.parentId);
-  const joinedLabel = joined ? (ownLabel(joined, ctx) ?? printing[0]?.from ?? null) : null;
-  const aligned = joinedLabel ? alignedTo(objects, printing, joinedLabel) : objects;
-  const moved = reparentNodes(aligned, ids, target, (member, from) => freedMember(member, from, ctx));
-  if (moved === aligned) return objects;
-  const before = new Map(objects.filter(isRepeating).map((o) => [o.id, o]));
-  return moved.map((o) => {
-    const was = before.get(o.id);
-    if (!was || was === o) return o;
-    return anchored(o, o.id === joined?.id ? joinedLabel : ownLabel(was, ctx), ctx);
-  });
-}
-
-export const ungrouped = (group: GroupObject, ctx: RepeatCtx): LabelObject[] =>
-  isRepeating(group) ? group.children.map((c) => freedMember(c, group, ctx)) : group.children;
-
 const decoupleTargets = (objects: readonly LabelObject[], ids: readonly string[], label: PageLabel): LabelObject[] =>
   hasRow(label) ? selectedTopObjects(objects, ids).filter(isRepeating) : [];
 
 export const canDecoupleRepeats = (objects: readonly LabelObject[], ids: readonly string[], label: PageLabel): boolean =>
   decoupleTargets(objects, ids, label).length > 0;
 
+/** The index of the label every printed leaf lies on, by its id. */
+type LabelOfLeaf = ReadonlyMap<string, number>;
+
+/** What of a printed object lies on the label at `labelIndex`. A copy gets a new id, and so does a group away from the label of its first leaf. */
+function onLabel(printed: LabelObject, labelIndex: number, labelOf: LabelOfLeaf, newId: () => string): LabelObject[] {
+  if (!isGroup(printed)) return labelOf.get(printed.id) === labelIndex ? [withCopyIds(printed, newId)] : [];
+  const children = printed.children.flatMap((c) => onLabel(c, labelIndex, labelOf, newId));
+  if (children.length === 0) return [];
+  const [first] = getAllLeaves([printed]);
+  const atHome = first !== undefined && labelOf.get(first.id) === labelIndex;
+  return [{ ...printed, id: atHome ? printed.id : newId(), children }];
+}
+
+/** Whether the leaves print the same once sorted by label: any two that change places share no dot. */
+function splitKeepsPrint(leaves: readonly LeafObject[], labelOf: LabelOfLeaf, ctx: RepeatCtx): boolean {
+  const placed = leaves.map((leaf) => ({ label: labelOf.get(leaf.id) ?? 0, box: printedBox(leaf, ctx) }));
+  return placed.every((behind, i) => placed.slice(i + 1).every((front) => behind.label <= front.label || boxIntersection(behind.box, front.box) === null));
+}
+
+/** The printed object with a new id for every copy in it. */
+function withCopyIds(printed: LabelObject, newId: () => string): LabelObject {
+  if (isGroup(printed)) return { ...printed, children: printed.children.map((c) => withCopyIds(c, newId)) };
+  return isRepeatCopy(printed) ? { ...printed, id: newId() } : printed;
+}
+
 /** The selected repeating objects as plain ones, their copies as objects of the design.
- *  `fresh` gives a copy its ids. */
-export function decoupledRepeats(
-  objects: LabelObject[],
-  ids: readonly string[],
-  ctx: RepeatCtx,
-  fresh: (copy: LabelObject) => LabelObject,
-): LabelObject[] {
+ *  A group splits into one group per label, unless that would reorder two leaves that share a dot. */
+export function decoupledRepeats(objects: LabelObject[], ids: readonly string[], ctx: RepeatCtx, newId: () => string): LabelObject[] {
   const targets = decoupleTargets(objects, ids, ctx.label).map((o) => o.id);
   if (targets.length === 0) return objects;
-  const copies = objects.map((o) => (targets.includes(o.id) ? repeatCopies(o, ctx).map(fresh) : []));
-  return placed(withRepeat(objects, targets, false), copies, ctx.label);
+  const labels = labelRectsDots(ctx.label);
+  return objects.flatMap((o) => {
+    if (!targets.includes(o.id)) return [o];
+    const plain = withoutRepeat(o);
+    const printed = withLeafCopies(plain, ctx);
+    const leaves = getAllLeaves(printed);
+    const labelOf = new Map(leaves.map((l) => [l.id, copyLabelIndex(l.id) ?? homeIndex(l, labels, ctx)]));
+    if (!isGroup(plain) || !splitKeepsPrint(leaves, labelOf, ctx)) return printed.map((p) => withCopyIds(p, newId));
+    const perLabel = labels.flatMap((_, k) => printed.flatMap((p) => onLabel(p, k, labelOf, newId)));
+    // A group without a leaf prints nowhere, so only its mark goes.
+    return perLabel.length > 0 ? perLabel : [plain];
+  });
 }

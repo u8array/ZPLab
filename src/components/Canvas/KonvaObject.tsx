@@ -9,7 +9,7 @@ import { LineObject } from "./LineObject";
 import { ImageObject } from "./ImageObject";
 import { dotsToPx, pxToDots } from "@zplab/core/lib/coordinates";
 import { rotatedFootprint } from "@zplab/core/lib/objectBounds";
-import { designIdOf } from "@zplab/core/lib/repeatCopies";
+import { designIdOf } from "@zplab/core/lib/repeatCopyId";
 import { rightAnchorShift } from "./transformPosition";
 import { measureInkWidthPx } from "@zplab/core/lib/labelGeometry/measureTextDots";
 import { boxCornerRadii, outlineInset } from "@zplab/core/lib/shapeGeometry";

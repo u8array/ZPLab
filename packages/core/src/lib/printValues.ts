@@ -2,7 +2,6 @@ import { exportableLeaves, pageLabelConfig, type LabelObject, type Page } from "
 import type { LabelConfig } from "../types/LabelConfig";
 import { stripMarkerDelimiters, type ColumnMapping, type Variable } from "../types/Variable";
 import { dropPageOverlays } from "./pageOverlay";
-import { pageWithRepeatCopies } from "./repeatCopies";
 import { boundColumnIndex } from "./variableBinding";
 import { countBindings } from "./variableField";
 import { recallOnlyPath } from "./storedFormat";
@@ -81,16 +80,12 @@ export function printVariables(
   return applied ? printed : variables;
 }
 
-export function printDocument<P extends Page>(
+export function printDocument<P extends { objects: LabelObject[]; overlay?: unknown }>(
   doc: { variables: readonly Variable[]; pages: P[] },
-  label: LabelConfig,
   typedValues: TypedValues,
   dataset: Dataset,
   columnMapping: Mapping,
 ): { variables: readonly Variable[]; pages: P[] } {
   const variables = printVariables(doc.variables, doc.pages, typedValues, dataset, columnMapping);
-  if (variables === doc.variables) return doc;
-  // A page that replayed its import keeps its copies where they printed, which a regenerated page cannot tell.
-  const settled = doc.pages.map((p) => (p.overlay ? pageWithRepeatCopies(p, label, variables) : p));
-  return { variables, pages: dropPageOverlays(settled) };
+  return variables === doc.variables ? doc : { variables, pages: dropPageOverlays(doc.pages) };
 }

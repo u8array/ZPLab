@@ -1,7 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { ObjectChanges } from '@zplab/core/types/LabelObject';
 import {
-  type GroupObject,
   type LabelObject,
   type Page,
   findObjectById,
@@ -11,13 +10,14 @@ import {
   isSelectionLocked,
   mapObjectById,
   pageHostCommands,
+  grouped,
+  reparentNodes,
   selectedTopGroups,
   selectedTopObjects,
-  withRepeatMark,
-  withoutRepeat,
+  ungrouped,
 } from '@zplab/core/types/Group';
 import { getEntry } from '@zplab/core/registry';
-import { decoupledRepeats, groupRepeats, reparented, toggledRepeat, ungrouped, type RepeatCtx } from '@zplab/core/lib/repeatCopies';
+import { decoupledRepeats, toggledRepeat } from '@zplab/core/lib/repeatCopies';
 import { anchorRepin } from '../anchorRepin';
 import { reorderForZ, type ZOrderDir } from '../../lib/zorder';
 import { makeReverseBackingBox, precedingBackingExists, isOwnReverseBacking } from '@zplab/core/lib/reverseBacking';
@@ -27,7 +27,6 @@ import {
   DUPLICATE_OFFSET_DOTS,
   buildOffsetCopies,
   cloneChildrenFresh,
-  cloneShifted,
   freshPasteCopies,
   updateCurrentObjects,
 } from '../labelStore.internals';
@@ -99,8 +98,6 @@ export interface ObjectSlice {
   duplicatePage: (index: number) => void;
   setCurrentPage: (index: number) => void;
 }
-
-const repeatCtx = (state: LabelState): RepeatCtx => ({ label: currentPageLabel(state), variables: state.variables });
 
 export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = (set, get) => ({
   pages: [{ objects: [] }],
@@ -354,15 +351,7 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
         (acc, o, i) => (candidateIds.has(o.id) ? i : acc),
         -1,
       );
-      const plain: GroupObject = {
-        id: newId(),
-        type: 'group',
-        x: 0,
-        y: 0,
-        rotation: 0,
-        children: candidates.map(withoutRepeat),
-      };
-      const group = groupRepeats(candidates, repeatCtx(state)) ? withRepeatMark(plain) : plain;
+      const group = grouped(newId(), candidates);
       const remaining = objs.filter((o) => !candidateIds.has(o.id));
       // lastIndex is pre-filter; convert by counting removed items before it.
       const removedBefore = objs
@@ -388,21 +377,14 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
     set((state) => {
       if (selectEditorFrozen(state)) return {};
       const objs = currentObjects(state);
-      const next = reparented(objs, ids, target, repeatCtx(state));
+      const next = reparentNodes(objs, ids, target);
       return updateCurrentObjects(state, () => next);
     }),
 
   addGroup: () =>
     set((state) => {
       if (selectEditorFrozen(state)) return {};
-      const group: GroupObject = {
-        id: newId(),
-        type: 'group',
-        x: 0,
-        y: 0,
-        rotation: 0,
-        children: [],
-      };
+      const group = grouped(newId(), []);
       return {
         ...updateCurrentObjects(state, (objs) => [...objs, group]),
         selectedIds: [group.id],
@@ -420,10 +402,9 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
       const targetIds = new Set(targets.map((g) => g.id));
       const next: LabelObject[] = [];
       const newSelection: string[] = [];
-      const ctx = repeatCtx(state);
       for (const o of objs) {
         if (targetIds.has(o.id) && isGroup(o)) {
-          next.push(...ungrouped(o, ctx));
+          next.push(...ungrouped(o));
           newSelection.push(...o.children.map((c) => c.id));
         } else {
           next.push(o);
@@ -444,7 +425,7 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
   decoupleRepeats: () =>
     set((state) => {
       if (selectEditorFrozen(state)) return {};
-      return updateCurrentObjects(state, (objs) => decoupledRepeats(objs, state.selectedIds, repeatCtx(state), (copy) => cloneShifted(copy, 0, 0)));
+      return updateCurrentObjects(state, (objs) => decoupledRepeats(objs, state.selectedIds, { label: currentPageLabel(state), variables: state.variables }, newId));
     }),
 
   moveObjectToFront: (id) =>

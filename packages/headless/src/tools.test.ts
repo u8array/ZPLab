@@ -135,6 +135,15 @@ describe("headless tools", () => {
     expect(dupSlot.ok).toBe(false);
   });
 
+  it("rejects an object id that reads as a repeat copy's, in a draft and in a patch", () => {
+    const posing = { ...textObject("a", "x"), id: "a~label1" };
+    const draft = createDraft({ widthMm: 50, heightMm: 30, dpmm: 8, objects: [posing] });
+    expect(draft.ok).toBe(false);
+    expect(JSON.stringify(draft)).toContain("~label");
+    const created = ok(createDraft({ widthMm: 50, heightMm: 30, dpmm: 8, objects: [] }));
+    expect(patchDesign(created.designFile, [{ op: "add", object: posing }]).ok).toBe(false);
+  });
+
   it("edits an existing design without rebuilding it", () => {
     const created = ok(createDraft({
       widthMm: 100, heightMm: 50, dpmm: 8,

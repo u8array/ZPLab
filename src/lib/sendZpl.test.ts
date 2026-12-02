@@ -3,7 +3,6 @@ import { exportPrinterImpact } from "./exportImpact";
 import { sendZpl } from "./sendZpl";
 import { useLabelStore } from "../store/labelStore";
 import type { Page } from "@zplab/core/types/Group";
-import { importZplText } from "@zplab/core/lib/zplImportService";
 
 const pages: Page[] = [
   { objects: [{ id: "t", type: "text", x: 10, y: 10, rotation: 0, props: { content: "[sku]", fontHeight: 30 } } as never] },
@@ -42,16 +41,12 @@ describe("sendZpl", () => {
     expect(zpl.match(/\^XFR:LBL\.ZPL/g)).toHaveLength(3);
   });
 
-  it("stores the copies of a repeating object behind their object, or behind every object of an imported page", () => {
+  it("stores the copies of a repeating object behind their object", () => {
     const box = { id: "b", type: "box", x: 20, y: 80, rotation: 0, repeat: true, props: { width: 50, height: 50, thickness: 2 } } as never;
     const row = [{ ...pages[0]!, objects: [box, ...pages[0]!.objects] }];
     const stored = () => (sendZpl(useLabelStore.getState()).match(/\^FO\d+,\d+/g) ?? []).map((f) => f.slice(3));
     useLabelStore.setState({ label: { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2 } }, pages: row, dataset, columnMapping: { bindings: { v1: "sku" }, headerSnapshot: ["sku"] } });
     expect(stored()).toEqual(["20,80", "276,80", "532,80", "10,15"]);
-    // Only the presence of an overlay counts here.
-    const overlay = importZplText("^XA^FO20,80^GB50,50,2^FS^XZ", 8).pages[0]?.overlay;
-    useLabelStore.setState({ pages: row.map((p) => ({ ...p, overlay })) });
-    expect(stored()).toEqual(["20,80", "10,15", "276,80", "532,80"]);
   });
 
   it("asks the page's host commands once per job, in the first recall block", () => {

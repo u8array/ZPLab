@@ -38,13 +38,13 @@ export const pageHostCommands = (page: Pick<Page, 'hostCommands'>): readonly str
   page.hostCommands?.length ? page.hostCommands : undefined;
 
 /** The fields of a label that are one page's own, so a label handed in with another page's values drops them. */
-const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'hostCommands', 'replaysImport'] as const;
+const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'hostCommands'] as const;
 
 /** The label as this page prints it: its own ^JM wins, so a block imported at
  *  a diverging density keeps that density through export (coordinates included,
  *  since every dots<->mm boundary reads it through effectiveDpmm). */
-export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands' | 'overlay'>): PageLabel {
-  // The only mint backed by a real resolution: folding the page's ^JM, ^DF, host commands and replay in.
+export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>): PageLabel {
+  // The only mint backed by a real resolution: folding the page's ^JM, ^DF and host commands in.
   const folded = withJmDensity(label, page.jmDensity) as PageLabel;
   const own: Partial<Pick<PageLabel, (typeof PAGE_SCOPED_KEYS)[number]>> = {};
   if (page.storedFormatPath !== undefined) {
@@ -53,9 +53,8 @@ export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity'
   }
   const questions = pageHostCommands(page);
   if (questions !== undefined) own.hostCommands = questions;
-  if (page.overlay !== undefined) own.replaysImport = true;
   if (Object.keys(own).length === 0 && PAGE_SCOPED_KEYS.every((key) => folded[key] === undefined)) return folded;
-  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, replaysImport: _replays, ...base } = folded;
+  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, ...base } = folded;
   return { ...base, ...own };
 }
 
@@ -70,9 +69,8 @@ export function pageEmits(page: Pick<Page, 'objects' | 'overlay' | 'hostCommands
 }
 
 /** The label for a render that must print and ask nothing: a preview never stores or queries. */
-export function withoutStoredFormat(label: PageLabel): PageLabel {
-  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, ...printing } = label;
-  return printing;
+export function withoutStoredFormat(label: LabelConfig): PageLabel {
+  return pageLabelConfig(label, {});
 }
 
 export function isGroup(obj: LabelObject): obj is GroupObject {
@@ -110,12 +108,12 @@ export function exportableLeaves(objects: readonly LabelObject[]): LeafObject[] 
 
 /** Deep copy of a node moved by (dx, dy), its ids from `idOf`. Children carry absolute coords,
  *  so the move recurses into them. A copied leaf has no source bytes, so it drops `dirty`. */
-export function cloneTree(src: LabelObject, dx: number, dy: number, idOf: (o: LabelObject) => string): LabelObject {
+export function cloneTree<T extends LabelObject>(src: T, dx: number, dy: number, idOf: (o: LabelObject) => string): T {
   if (isGroup(src)) {
     return { ...src, id: idOf(src), x: src.x + dx, y: src.y + dy, children: src.children.map((c) => cloneTree(c, dx, dy, idOf)) };
   }
   const { dirty: _dirty, ...leaf } = src;
-  return { ...leaf, id: idOf(src), x: src.x + dx, y: src.y + dy, props: { ...src.props } } as LabelObject;
+  return { ...leaf, id: idOf(src), x: src.x + dx, y: src.y + dy, props: { ...src.props } } as T;
 }
 
 /** Flat list of every leaf descendant of `objects`. Skips group nodes themselves. */
@@ -317,14 +315,21 @@ export const isRepeating = (obj: LabelObject): boolean => obj.repeat === true;
 
 export const withRepeatMark = <T extends LabelObject>(obj: T): T => ({ ...obj, repeat: true });
 
-/** A child that leaves the repeating group `from` for the top level. */
-type FreedMember = (member: LabelObject, from: GroupObject) => LabelObject;
+/** A group of these members. It repeats where every one of them did, and the mark is the group's alone. */
+export function grouped(id: string, members: readonly LabelObject[]): GroupObject {
+  const group: GroupObject = { id, type: 'group', x: 0, y: 0, rotation: 0, children: members.map(withoutRepeat) };
+  return members.length > 0 && members.every(isRepeating) ? withRepeatMark(group) : group;
+}
 
-/** A moved node as its new place holds it. In a group nothing repeats. */
-function arriving(objects: LabelObject[], node: LabelObject, parentId: string | null, freed: FreedMember): LabelObject {
+/** The members of a group as objects of their own. The members of a repeating group go on repeating. */
+export const ungrouped = (group: GroupObject): LabelObject[] =>
+  isRepeating(group) ? group.children.map(withRepeatMark) : group.children;
+
+/** A moved node as its new place holds it. In a group nothing repeats. At the top level a child of a repeating group goes on repeating. */
+function arriving(objects: LabelObject[], node: LabelObject, parentId: string | null): LabelObject {
   if (parentId !== null) return withoutRepeat(node);
   const from = findAncestors(objects, node.id)[0];
-  return from && isRepeating(from) ? freed(node, from) : node;
+  return from && isRepeating(from) ? withRepeatMark(node) : node;
 }
 
 /** Move several nodes as one block to `target`, preserving the given order.
@@ -337,7 +342,6 @@ export function reparentNodes(
   objects: LabelObject[],
   ids: readonly string[],
   target: { parentId: string | null; index: number },
-  freed: FreedMember,
 ): LabelObject[] {
   const idSet = new Set(ids);
   // Keep only roots: drop any id that lives under another moved id.
@@ -357,7 +361,7 @@ export function reparentNodes(
   for (const id of roots) {
     const { removed, rest: next } = detachObjectById(rest, id);
     if (!removed) return objects; // unknown id: abort rather than move a partial block
-    moved.push(arriving(objects, removed, parentId, freed));
+    moved.push(arriving(objects, removed, parentId));
     rest = next;
   }
   const insertBlock = (arr: LabelObject[]): LabelObject[] => {

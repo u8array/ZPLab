@@ -3,6 +3,7 @@ import { isHostCommandLine } from "./hostCommands";
 import { DEFAULT_FONT_DEVICE, storedFormatPathSchema } from "./storagePath";
 import { JM_DENSITY_VALUES, STORED_FORMAT_DELIVERIES, labelConfigSchema, sanitizeRfidEpc, type JmDensity, type LabelConfig, type StoredFormatDelivery } from "../types/LabelConfig";
 import { labelObjectBaseSchema } from "../types/LabelObject";
+import { designIdSchema } from "./repeatCopyId";
 import {
   variableSchema,
   columnMappingSchema,
@@ -52,13 +53,16 @@ export interface DesignFile {
   dataSource: DbSourceRef | null;
 }
 
+// A copy is told from a design object by its id, so a file whose object reads as a copy is refused.
+const designObjectSchema = labelObjectBaseSchema.extend({ id: designIdSchema });
+
 // Two distinct shapes share the base fields:
 //   * leaves carry `props` and have no `children`,
 //   * groups carry `children` and have no `props` (their `type` is 'group').
 // Split into separate schemas so a leaf missing its `props` or a group
 // missing its `children` fails validation. `groupSchema` is wrapped in
 // z.lazy so the recursion through `labelObjectSchema` resolves.
-const leafSchema = labelObjectBaseSchema.extend({
+const leafSchema = designObjectSchema.extend({
   type: z.string().refine((t) => t !== 'group', {
     message: "Leaf objects cannot have type 'group'",
   }),
@@ -66,7 +70,7 @@ const leafSchema = labelObjectBaseSchema.extend({
 });
 
 const groupSchema: z.ZodType<unknown> = z.lazy(() =>
-  labelObjectBaseSchema.extend({
+  designObjectSchema.extend({
     type: z.literal('group'),
     children: z.array(labelObjectSchema).transform((children) => children.map((c) => withoutRepeat(c as LabelObject))),
   }),
