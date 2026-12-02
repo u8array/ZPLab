@@ -291,7 +291,7 @@ export const DEFAULT_CANVAS_SETTINGS: CanvasSettings = {
   snapEnabled: false,
   snapSizeMm: 1,
   smartSnapEnabled: true,
-  selectionGuidesEnabled: false,
+  selectionGuidesEnabled: true,
   zoom: 1,
   unit: 'mm',
   viewRotation: 0,
