@@ -3,6 +3,7 @@ import type { CachedImage } from "./imageCache";
 import { documentHasContent, importZplText, type ZplImportResult, mergeSetupUploads, replaceImportLabel } from "./zplImportService";
 import { repairPrinterProfile, SETUP_UPLOAD_FIELDS } from "../types/PrinterProfile";
 import type { ImportReport, UnbalancedFormat } from "./zplParser";
+import type { SourceSpan } from "./zplParser/types";
 import type { LabelConfig } from "../types/LabelConfig";
 import type { PrinterProfile } from "../types/PrinterProfile";
 import type { Page } from "../types/Group";
@@ -84,6 +85,8 @@ export interface SourceApplyOk {
   loss: EditorStateDiff;
   /** From the text parse, not the baseline parse. */
   images: readonly CachedImage[];
+  /** The stretch of the text each page of `next` was parsed from, in page order. */
+  pageSpans: readonly SourceSpan[];
   /** Uploads the apply adds to the printer profile, which the canvas cannot show. */
   profileUploads: { fonts: number; graphics: number };
   /** Rows the buffer's ^XF recall blocks folded into, replacing the document's data. */
@@ -183,6 +186,7 @@ export function prepareSourceApply(input: SourceApplyInput): SourceApplyPlan {
     objectCount,
     loss,
     images: imported.decodedImages,
+    pageSpans: imported.pageSources.map((s) => s.span),
     profileUploads: uploads.changed,
     ...(imported.batch ? { batch: imported.batch } : {}),
   };

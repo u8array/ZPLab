@@ -1,7 +1,7 @@
 import { expandSelection } from "@zplab/core/types/Group";
-import { generateMultiPageZplWithMap } from "@zplab/core/lib/zplGenerator";
+import { blockPageSpans, generateMultiPageZplWithMap } from "@zplab/core/lib/zplGenerator";
 import { sourceEditGate } from "@zplab/core/lib/zplSourceEdit";
-import { useLabelStore, useCurrentObjects, selectDocumentEmits } from "../store/labelStore";
+import { useLabelStore, useCurrentObjects, selectDocumentEmits, selectRenderPageIndex } from "../store/labelStore";
 import { spanCoveredLines, spanLineRange } from "../lib/emitSpanHighlight";
 import { isPureCrlf } from "../lib/sourceOffsets";
 import { deliveryNotices, printerImpactNotices } from "../lib/exportImpact";
@@ -23,6 +23,8 @@ export function useZplOutputView(collapsed: boolean) {
   const selectedIds = useLabelStore((s) => s.selectedIds);
   const currentPageIndex = useLabelStore((s) => s.currentPageIndex);
   const objects = useCurrentObjects();
+  const drawnPage = useLabelStore(selectRenderPageIndex);
+  const shadowDoc = useLabelStore((s) => s.sourceShadow?.doc ?? null);
 
   const session = sourceEdit.status === "editing" ? sourceEdit : null;
   const emitted = documentEmits
@@ -54,6 +56,8 @@ export function useZplOutputView(collapsed: boolean) {
   // The separator class pins the editor's CRLF facet at mount; keyed on the
   // baseline so the class cannot flip mid-session.
   const crlfKey = isPureCrlf(session ? session.baseline : zpl);
+  // Spans cover only the text they were cut from, so a lagging shadow gives none.
+  const pageSpans = shownText === zpl ? blockPageSpans(emitted.blocks, zpl.length) : shadowDoc?.text === shownText ? shadowDoc.pageSpans : null;
 
-  return { session, zpl, refusal, highlightedLines, pageLines, notices, shownText, crlfKey, currentPageIndex };
+  return { session, zpl, refusal, highlightedLines, pageLines, pageSpans, notices, shownText, crlfKey, drawnPage };
 }
