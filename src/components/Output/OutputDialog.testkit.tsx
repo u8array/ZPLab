@@ -19,7 +19,6 @@ export const everything: OutputFacts = {
   sourceEditing: false,
   canBatchExport: true,
   canBatchPdf: true,
-  multiPage: false,
   batchRowCount: 3,
 };
 

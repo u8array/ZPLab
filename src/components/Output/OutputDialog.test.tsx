@@ -102,14 +102,6 @@ describe("OutputDialog", () => {
     expect(useLabelStore.getState().outputChoice.pdfScope).toBe("batch");
   });
 
-  it("names on the button what the export covers", () => {
-    act(() => {
-      useLabelStore.getState().setOutputChoice({ kind: "file" });
-      useLabelStore.setState({ previewProvider: "none" });
-    });
-    expect(showDialog({ facts: { ...everything, canBatchPdf: false, multiPage: true } }).getByText(en.app.exportPdfCurrentPage)).toBeTruthy();
-  });
-
   it("names the ten thousand pages on the scope, not on the button", () => {
     act(() => {
       useLabelStore.getState().setOutputChoice({ kind: "file", pdfScope: "batch" });

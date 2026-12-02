@@ -8,7 +8,6 @@ import { primaryButtonCls, sectionHeadingCls } from "../ui/formStyles";
 import { useLabelStore, selectPrinterReading, selectEffectivePreviewProvider } from "../../store/labelStore";
 import { formatTemplate } from "../../lib/formatTemplate";
 import { isDesktopShell } from "../../lib/platform";
-import { writesCurrentPageOnly } from "../../lib/outputPages";
 import { needsRawChannel, type PrintWay } from "../../lib/printTarget";
 import { wayHint, wayLabel } from "../../lib/printWayText";
 import {
@@ -89,7 +88,6 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
 
   const ways = usePrintWays(source, facts);
   const route: OutputRoute = kind === "print" ? { kind, way: ways.way } : { kind, format: choice.fileFormat, scope };
-  const currentPageOnly = useLabelStore((s) => writesCurrentPageOnly(s, route));
   // The focus trap takes the first control, the close button, so focusPrintForm runs after it.
   useEffect(focusPrintForm, []);
   const { sample, query } = useDocumentQuery(source, zpl);
@@ -223,7 +221,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                 )}
                 <div className="flex justify-end">
                   <button {...submitsPrintForm} onClick={exportPdf} className={primaryButtonCls}>
-                    {scope === "design" && facts.multiPage && currentPageOnly ? t.app.exportPdfCurrentPage : t.app.exportPdf}
+                    {t.app.exportPdf}
                   </button>
                 </div>
               </>

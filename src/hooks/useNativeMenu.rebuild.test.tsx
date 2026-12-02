@@ -60,7 +60,6 @@ const BASE_FLAGS: MenuFlags = {
   batchRowCount: 0,
   connectDataWizard: true,
   canBatchPdf: false,
-  multiPage: false,
   canUndo: false,
   canRedo: false,
   includeQuit: true,

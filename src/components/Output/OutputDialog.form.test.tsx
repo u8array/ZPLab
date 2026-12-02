@@ -211,7 +211,7 @@ describe("the print form on a design with two pages", () => {
     ["a batch send", network, everything, mapped, ["Lot number"]],
     ["the system dialog", { ...network, printWay: "system" }, single, asIs, ["Lot number"]],
     ["a PDF with a renderer", file("pdf"), single, asIs, ["Lot number", "Article"]],
-    ["a PDF without a renderer", file("pdf"), { ...single, canBatchPdf: false }, noRenderer, ["Lot number"]],
+    ["a PDF without a renderer", file("pdf"), { ...single, canBatchPdf: false }, noRenderer, ["Lot number", "Article"]],
     ["a batch PDF", file("pdf", "batch"), everything, mapped, ["Lot number"]],
     ["a PNG", file("png"), single, asIs, ["Lot number"]],
   ])("asks what %s prints", (_route, choice, facts, arrange, prompts) => {
