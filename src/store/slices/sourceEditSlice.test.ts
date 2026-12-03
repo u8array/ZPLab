@@ -107,7 +107,7 @@ describe("applyZplSource", () => {
     // The session allows paging through shadow pages the live doc lacks.
     useLabelStore.setState({
       sourceShadow: {
-        doc: { label: { widthMm: 70, heightMm: 40, dpmm: 8 }, pages: [basePages[0]!, { objects: [] }], variables: [], columnMapping: null },
+        doc: { label: { widthMm: 70, heightMm: 40, dpmm: 8 }, pages: [basePages[0]!, { objects: [] }], variables: [], columnMapping: null, text: "", pageSpans: [] },
         refusal: null,
         findings: [],
         draft: "^XA^FDone^FS^XZ",
@@ -248,7 +248,7 @@ describe("the shadow's image rows", () => {
 
   it("leave the cache with the shadow document, and stay through a refusal", () => {
     const row = { id: "shadow-row", name: "s.png", dataUrl: "data:,", width: 8, height: 4 };
-    const doc = { label: { widthMm: 70, heightMm: 40, dpmm: 8 }, pages: [{ objects: [] }], variables: [], columnMapping: null };
+    const doc = { label: { widthMm: 70, heightMm: 40, dpmm: 8 }, pages: [{ objects: [] }], variables: [], columnMapping: null, text: "", pageSpans: [] };
     useLabelStore.getState().enterSourceEdit("^XA^XZ");
     useLabelStore.getState().setSourceShadow({ doc, refusal: null, findings: [], draft: "^XA^FS^XZ" }, [row]);
     useLabelStore.getState().setSourceRefusal({ reason: "tooLarge" }, "^XA^XZ");

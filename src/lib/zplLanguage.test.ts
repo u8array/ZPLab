@@ -20,6 +20,7 @@ import {
   MAX_LINE_RENDER,
   type InsertTarget,
 } from "./zplLanguage";
+import { setPageSpans, type PageSpan } from "./zplCmPages";
 
 /** Flat `Name:text` list of the tree's leaves, in document order. */
 function leaves(text: string): string[] {
@@ -284,6 +285,30 @@ describe("commandInsertion", () => {
     const state = EditorState.create({ doc, extensions: [zpl()] });
     const spec = commandInsertion(state, "^LL", { page: 1 });
     expect(state.update(spec).state.doc.toString()).toBe("^XA\n^FDp1^FS\n^XZ\n^XA\n^FDp2^FS\n^LL\n^XZ");
+  });
+
+  const insertInto = (doc: string, spans: PageSpan[], page: number) => {
+    const state = EditorState.create({ doc, extensions: [zpl()] }).update({ effects: setPageSpans.of(spans) }).state;
+    return state.update(commandInsertion(state, "^LL", { page })).state.doc.toString();
+  };
+
+  it("targets the page's span when a block before it is no page", () => {
+    const doc = "^XA\n^FDp1^FS\n^XZ\n^XA\n^FDrow^FS\n^XZ\n^XA\n^FDp2^FS\n^XZ";
+    const second = doc.lastIndexOf("^XA");
+    const spans = [{ page: 0, from: 0, to: doc.indexOf("^XA", 1) }, { page: 1, from: second, to: doc.length }];
+    expect(insertInto(doc, spans, 1)).toBe("^XA\n^FDp1^FS\n^XZ\n^XA\n^FDrow^FS\n^XZ\n^XA\n^FDp2^FS\n^LL\n^XZ");
+  });
+
+  it("puts the command on its own line when the page's span has no ^XZ", () => {
+    const doc = "^XA\n^FDp1^FS\n^XA\n^FDp2^FS\n^XZ";
+    const second = doc.lastIndexOf("^XA");
+    const spans = [{ page: 0, from: 0, to: second }, { page: 1, from: second, to: doc.length }];
+    expect(insertInto(doc, spans, 0)).toBe("^XA\n^FDp1^FS\n^LL\n^XA\n^FDp2^FS\n^XZ");
+  });
+
+  it("counts blocks when a page has no span", () => {
+    const doc = "^XA\n^FDp1^FS\n^XZ\n^XA\n^FDp2^FS\n^XZ";
+    expect(insertInto(doc, [{ page: 0, from: 0, to: 15 }], 1)).toBe("^XA\n^FDp1^FS\n^XZ\n^XA\n^FDp2^FS\n^LL\n^XZ");
   });
 });
 

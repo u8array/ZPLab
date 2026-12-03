@@ -67,6 +67,16 @@ test('a multi-page edit applied by an outside click stays on the current page', 
   await expect(page.getByText('2 / 2')).toBeVisible();
 });
 
+test('the canvas shows the page of the block the caret is in', async ({ page }) => {
+  await page.goto('/');
+  const output = await editTwoPages(page);
+  await expect(page.getByText('2 / 2')).toBeVisible();
+  await output.locator('.cm-line', { hasText: 'p1' }).click();
+  await expect(page.getByText('1 / 2')).toBeVisible();
+  await output.locator('.cm-line', { hasText: 'p2' }).click();
+  await expect(page.getByText('2 / 2')).toBeVisible();
+});
+
 test('a press on the page navigation leaves the focus in the editor', async ({ page }) => {
   await page.goto('/');
   const output = await editTwoPages(page);

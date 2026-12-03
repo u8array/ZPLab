@@ -725,9 +725,166 @@ describe("ZplCodeMirror sidecar lines", () => {
     expect(container.querySelectorAll(".cm-line").length).toBe(6);
   });
 
+  it.each([
+    ["a hidden sidecar line", ["^XA", sidecar, "^PW560", "^XZ"].join("\n"), 2, 1],
+    ["a hidden sidecar on the first line", [sidecar, "^XA", "^PW560", "^XZ"].join("\n"), 1, 0],
+    ["two hidden sidecar lines", ["^XA", sidecar, sidecar, "^PW560", "^XZ"].join("\n"), 3, 1],
+    ["a hidden CRLF sidecar line", ["^XA", sidecar, "^PW560", "^XZ"].join("\r\n"), 2, 1],
+  ])("keeps the line marks of the line after %s", (_name, doc, line, shown) => {
+    const { container } = render(
+      <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" hideSidecars pageLines={{ first: 0, last: line + 1 }} highlightLines={new Set([line])} />,
+    );
+    const after = [...container.querySelectorAll(".cm-line")][shown];
+    expect(after?.classList.contains("cm-zplPageLine")).toBe(true);
+    expect(after?.classList.contains("cm-zplSelectedLine")).toBe(true);
+  });
+
+  it.each([["without", ""], ["with", "\n"]])("shows no empty line for a sidecar on the last line %s a break", (_name, tail) => {
+    const { container } = mount(["^XA", "^XZ", sidecar].join("\n") + tail);
+    expect(container.querySelectorAll(".cm-line").length).toBe(2);
+    expect(gutter(container)).toEqual(["1", "2"]);
+  });
+
+  it("keeps the empty line after a hidden sidecar line", () => {
+    const { container } = mount(["^XA", sidecar, "", "^XZ"].join("\n"));
+    expect([...container.querySelectorAll(".cm-line")].map((line) => line.textContent)).toEqual(["^XA", "", "^XZ"]);
+    expect(gutter(container)).toEqual(["1", "2", "3"]);
+  });
+
   it("hides a CRLF sidecar line and its break", () => {
     const { container } = mount(value.replace(/\n/g, "\r\n"));
     expect(container.querySelectorAll(".cm-line").length).toBe(5);
     expect(gutter(container)).toEqual(["1", "2", "3", "4", "5"]);
+  });
+});
+
+describe("ZplCodeMirror caret page", () => {
+  const doc = "^XA\n^FDone^FS\n^XZ\n^XA\n^FDtwo^FS\n^XZ";
+  const second = doc.indexOf("^XA", 1);
+  const spans = [{ start: 0, end: second - 1 }, { start: second, end: doc.length }];
+  type Props = Partial<Parameters<typeof ZplCodeMirror>[0]>;
+  const mount = (props: Props = {}) => {
+    const onCursorPage = vi.fn();
+    const changes: string[] = [];
+    const ref = createRef<ZplCodeMirrorHandle>();
+    const editor = (next: Props) => (
+      <ZplCodeMirror ref={ref} value={doc} onChange={(v) => changes.push(v)} ariaLabel="zpl" placeholderText="ph" pageSpans={spans} onCursorPage={onCursorPage} {...next} />
+    );
+    const r = render(editor(props));
+    const view = EditorView.findFromDOM(r.container as HTMLElement)!;
+    const click = (needle: string, text = doc) => act(() => view.dispatch({ selection: { anchor: text.indexOf(needle) }, userEvent: "select.pointer" }));
+    return { view, ref, changes, onCursorPage, click, rerender: (next: Props) => r.rerender(editor(next)) };
+  };
+
+  it("reports the page of a caret that left the drawn page", () => {
+    const { onCursorPage, click } = mount();
+    click("^FDone");
+    expect(onCursorPage).not.toHaveBeenCalled();
+    click("^FDtwo");
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("reports nothing for a range", () => {
+    const { view, onCursorPage } = mount();
+    act(() => view.dispatch({ selection: { anchor: 0, head: doc.length }, userEvent: "select.pointer" }));
+    expect(onCursorPage).not.toHaveBeenCalled();
+  });
+
+  it("reports the caret's page once the session exists", () => {
+    const { onCursorPage, click, rerender } = mount({ onCursorPage: undefined });
+    click("^FDtwo");
+    rerender({});
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("reports text typed on another page at once", () => {
+    const { view, onCursorPage, rerender } = mount();
+    const typed = doc.replace("^FDtwo", "^FDtwox");
+    act(() => view.dispatch({ changes: { from: doc.indexOf("two") + 3, insert: "x" }, selection: { anchor: doc.indexOf("two") + 4 }, userEvent: "input.type" }));
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+    rerender({ value: typed, pageSpans: null, insertPage: 1 });
+    expect(onCursorPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the page a fresh parse puts the placed caret on", () => {
+    const { onCursorPage, click, rerender } = mount();
+    click("^FDone");
+    rerender({ pageSpans: [{ start: 0, end: 3 }, { start: 3, end: doc.length }] });
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("takes the same spans again once an undo restores their text", () => {
+    const { view, onCursorPage, click, rerender } = mount();
+    act(() => view.dispatch({ changes: { from: 0, to: doc.length, insert: "^" }, userEvent: "input.type" }));
+    rerender({ value: "^", pageSpans: null });
+    act(() => view.dispatch({ changes: { from: 0, to: 1, insert: doc }, userEvent: "undo" }));
+    rerender({});
+    click("^FDtwo");
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("keeps the caret that drove the page switch", () => {
+    const { ref, changes, click, rerender } = mount();
+    click("^FDtwo");
+    rerender({ insertPage: 1 });
+    act(() => ref.current!.insertCommand("^LL"));
+    expect(changes.at(-1)).toBe(doc.replace("^FDtwo", "^LL^FDtwo"));
+  });
+
+  it("forgets a caret on a page other than the switched one", () => {
+    const { ref, changes, onCursorPage, click, rerender } = mount({ insertPage: 1 });
+    click("^FDtwo");
+    rerender({ insertPage: 0 });
+    act(() => ref.current!.insertCommand("^LL"));
+    expect(changes.at(-1)).toBe(doc.replace("^FDone^FS\n", "^FDone^FS\n^LL\n"));
+    expect(onCursorPage).not.toHaveBeenCalled();
+  });
+
+  it("forgets a range across two pages on a page switch", () => {
+    const { view, ref, changes, rerender } = mount();
+    act(() => view.dispatch({ selection: { anchor: doc.indexOf("one"), head: doc.indexOf("two") }, userEvent: "select.pointer" }));
+    rerender({ insertPage: 1 });
+    act(() => ref.current!.insertCommand("^LL"));
+    expect(changes.at(-1)).toBe(doc.replace("^FDtwo^FS\n", "^FDtwo^FS\n^LL\n"));
+  });
+
+  it("keeps the caret when a parse drops a page ahead of it", () => {
+    const three = `${doc}\n^XA\n^FDthree^FS\n^XZ`;
+    const third = three.lastIndexOf("^XA");
+    const { ref, changes, click, rerender } = mount({ value: three, insertPage: 2, pageSpans: [{ start: 0, end: second }, { start: second, end: third }, { start: third, end: three.length }] });
+    click("^FDthree", three);
+    rerender({ value: three, insertPage: 1, pageSpans: [{ start: 0, end: third }, { start: third, end: three.length }] });
+    act(() => ref.current!.insertCommand("^LL"));
+    expect(changes.at(-1)).toBe(three.replace("^FDthree", "^LL^FDthree"));
+  });
+
+  it("reports the caret's page when an edit across two blocks drops the drawn page", () => {
+    const three = `${doc}\n^XA\n^FDthree^FS\n^XZ`;
+    const third = three.lastIndexOf("^XA");
+    const { view, onCursorPage, click, rerender } = mount({ value: three, insertPage: 2, pageSpans: [{ start: 0, end: second }, { start: second, end: third }, { start: third, end: three.length }] });
+    click("^FDthree", three);
+    const seam = three.indexOf("^XZ\n^XA");
+    const merged = three.slice(0, seam) + three.slice(seam + 8);
+    act(() => view.dispatch({ changes: { from: seam, to: seam + 8 }, selection: { anchor: seam }, userEvent: "delete.selection" }));
+    const last = merged.lastIndexOf("^XA");
+    rerender({ value: merged, insertPage: 1, pageSpans: [{ start: 0, end: last }, { start: last, end: merged.length }] });
+    expect(onCursorPage.mock.calls).toEqual([[0]]);
+  });
+
+  it("converts the spans of a CRLF text to editor positions", () => {
+    const crlf = doc.replace(/\n/g, "\r\n");
+    const start = crlf.indexOf("^XA", 1);
+    const { onCursorPage, click } = mount({ value: crlf, pageSpans: [{ start: 0, end: start }, { start, end: crlf.length }] });
+    click("^XA\n^FDtwo", doc);
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("converts the spans of a text with mixed line endings", () => {
+    const mixed = doc.replace("\n", "\r\n");
+    const start = mixed.indexOf("^XA", 1);
+    const { onCursorPage, click } = mount({ value: mixed, pageSpans: [{ start: 0, end: start }, { start, end: mixed.length }] });
+    click("^FDone", doc);
+    click("^XA\n^FDtwo", doc);
+    expect(onCursorPage.mock.calls).toEqual([[1]]);
   });
 });

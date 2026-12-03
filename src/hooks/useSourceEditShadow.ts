@@ -59,6 +59,8 @@ export function useSourceShadowSync(): void {
               variables: plan.next.variables,
               columnMapping: plan.next.columnMapping,
               ...(plan.batch ? { dataset: { ...plan.batch.dataset, activeRowIndex: 0 } } : {}),
+              text: draft,
+              pageSpans: plan.pageSpans,
             },
             refusal: null,
             findings: plan.report.findings,

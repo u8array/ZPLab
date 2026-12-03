@@ -8,6 +8,8 @@ The first object edit regenerates the whole page when the source contains any of
 - `^FE` or `^FC` outside its field, or unused at the field's closing `^FS`
 - an in-field `^FC` with an omitted parameter
 - an `^FN` without a field
+- a field without `^FO` or `^FT`
+- an `^RF` or `^WT` in a field that also draws
 - `^JM` density switches
 - `^CF`, `^FW`, `^CW`, `^SO`, `^LH` or `^LT` defined inside an object's source
 - an `^LH` or `^LT` change after the page's first field

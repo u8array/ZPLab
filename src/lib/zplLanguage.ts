@@ -17,6 +17,7 @@ import type { EditorState, Transaction, TransactionSpec } from "@codemirror/stat
 import { applyPrefixRemap, PAYLOAD_CMDS, tokenize, type TokenizerChars } from "@zplab/core/lib/zplParser/helpers";
 import { commandBoundaryAt, prefixCharsAt, spellPrefix } from "@zplab/core/lib/zplCanonicalPrefixes";
 import type { FixPlace } from "./sourceDiagnostics";
+import { pageSpansField } from "./zplCmPages";
 
 // A ~DY/~DG payload can be megabytes on one line; folding keeps the editor
 // responsive, and the read-only preview truncates at the same length.
@@ -252,7 +253,7 @@ function blobFold(state: EditorState, lineStart: number, lineEnd: number): BlobR
 }
 
 export function zpl(): LanguageSupport {
-  return new LanguageSupport(zplLanguage, [syntaxHighlighting(zplHighlightStyle), foldService.of(blobFold)]);
+  return new LanguageSupport(zplLanguage, [syntaxHighlighting(zplHighlightStyle), foldService.of(blobFold), pageSpansField]);
 }
 
 export interface CursorCommand {
@@ -341,6 +342,14 @@ export function formatCloseFor(state: EditorState, page: number): number | null 
   return closes[page] ?? closes[closes.length - 1] ?? null;
 }
 
+/** Where a command for a page goes: before the last ^XZ of the page's span, else after the span's last text. */
+function pageInsertPoint(state: EditorState, page: number): number {
+  const span = state.field(pageSpansField).find((s) => s.page === page && s.from < s.to);
+  if (!span) return formatCloseFor(state, page) ?? state.doc.length;
+  const close = structuralAt(state, "^XZ").filter((c) => c.from >= span.from && c.to <= span.to).at(-1);
+  return close?.from ?? span.from + state.doc.sliceString(span.from, span.to).trimEnd().length;
+}
+
 /** User-event tag of a catalog insert, so the editor can tell it from typing. */
 export const CATALOG_USER_EVENT = "input.catalog";
 /** A lint repair is not the user choosing a spot: the caret rules must not adopt it. */
@@ -393,19 +402,18 @@ export function fixInsertion(state: EditorState, command: string, place: FixPlac
 /** Where a catalog insert goes: the user's caret, or a page's block. */
 export type InsertTarget = "caret" | { page: number };
 
-/** Transaction that inserts a command: at the selection, or on its own line before the ^XZ
- *  of the page's block (at the end when no format is closed). */
+/** Transaction that inserts a command at the selection or before the ^XZ of the page's block. */
 export function commandInsertion(state: EditorState, text: string, target: InsertTarget): TransactionSpec {
   if (target === "caret") {
     const spelled = spellAt(state, text, state.selection.main.from);
     return { ...state.replaceSelection(spelled), userEvent: CATALOG_USER_EVENT, scrollIntoView: true };
   }
-  const close = formatCloseFor(state, target.page);
-  const at = close ?? state.doc.length;
+  const at = pageInsertPoint(state, target.page);
   const spelled = spellAt(state, text, at);
-  const lead = at > 0 && state.doc.lineAt(at).from !== at ? state.lineBreak : "";
+  const line = state.doc.lineAt(at);
+  const lead = at > 0 && line.from !== at ? state.lineBreak : "";
   return {
-    changes: { from: at, insert: `${lead}${spelled}${close === null ? "" : state.lineBreak}` },
+    changes: { from: at, insert: `${lead}${spelled}${line.to === at ? "" : state.lineBreak}` },
     // A line break is one document position whatever the separator's length.
     selection: { anchor: at + (lead ? 1 : 0) + spelled.length },
     userEvent: CATALOG_USER_EVENT,

@@ -20,6 +20,8 @@ import { hideSidecarsExt, visibleLineNumber } from '../../lib/zplCmSidecars';
 import { commandMarksExt } from '../../lib/zplCmCommandMarks';
 import { blankFieldsExt } from '../../lib/zplCmBlankFields';
 import { crlfIndex, isPureCrlf, minimalSplice, toDocPos } from '../../lib/sourceOffsets';
+import { docPageSpans, pageAt, pageSpansField, samePageSpans, setPageSpans } from '../../lib/zplCmPages';
+import type { SourceSpan } from '@zplab/core/lib/zplParser/types';
 
 // Text.toString() always joins with LF; only sliceString honours the
 // lineSeparator facet, and the store buffer must get the original separators.
@@ -70,12 +72,12 @@ const theme = EditorView.theme({
   '.cm-line': { padding: '0 12px' },
   '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'inherit', opacity: '0.4' },
   '.cm-activeLine': { backgroundColor: 'transparent' },
-  '.cm-zplSelectedLine': {
-    backgroundColor: 'color-mix(in srgb, var(--color-accent) 10%, transparent)',
-  },
-  // The bar keeps the selection tint above readable inside the page's block.
   '.cm-zplPageLine': {
-    boxShadow: 'inset 2px 0 0 color-mix(in srgb, var(--color-accent) 50%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--color-accent) 5%, transparent)',
+  },
+  // After the page block, so the selection tint overrides the page tint on a shared line.
+  '.cm-zplSelectedLine': {
+    backgroundColor: 'color-mix(in srgb, var(--color-accent) 14%, transparent)',
   },
   // An outline, not a fill: the glyphs are accent-coloured themselves, and a fill would
   // paint over the selection layer and the lint underline on the same token.
@@ -192,6 +194,20 @@ function trackCaret(u: ViewUpdate, caret: CaretState, report: CursorReport): voi
   }
 }
 
+/** The page an empty caret sits on. A range is on no page. */
+function caretPage(state: EditorState): number | null {
+  const { empty, head } = state.selection.main;
+  return empty ? pageAt(state.field(pageSpansField), head) : null;
+}
+
+/** Reports the caret's page when it differs from `drawnPage`. */
+function followCaret(state: EditorState, drawnPage: number, report: ((page: number) => void) | undefined): void {
+  if (!report) return;
+  const page = caretPage(state);
+  // The drawn page is not reported: a page switch that changes nothing still writes the session.
+  if (page !== null && page !== drawnPage) report(page);
+}
+
 export interface ZplCodeMirrorHandle {
   focus(): void;
   hasFocus(): boolean;
@@ -215,8 +231,10 @@ export default function ZplCodeMirror({
   diagnostics = null,
   hideSidecars = false,
   insertPage = 0,
+  pageSpans = null,
   catalogRow = null,
   onCursorCommand,
+  onCursorPage,
   onEscape,
   ref,
 }: {
@@ -240,8 +258,12 @@ export default function ZplCodeMirror({
   diagnostics?: readonly SourceLint[] | null;
   /** See hideSidecarsExt. */
   hideSidecars?: boolean;
-  /** Page whose block takes an insert while no caret is placed; changing it forgets the caret. */
+  /** The drawn page. Its block takes an insert while no caret is placed, and a switch away from the caret's page forgets the caret. */
   insertPage?: number;
+  /** The stretch of `value` each page was parsed from, in string offsets. `null` keeps the previous set, live-mapped through edits. */
+  pageSpans?: readonly SourceSpan[] | null;
+  /** Reports a caret on another page than `insertPage`. */
+  onCursorPage?: (page: number) => void;
   /** Catalog row whose occurrences are marked in the text, in any of its spellings. */
   catalogRow?: string | null;
   /** Command under the caret, reported whenever it changes. */
@@ -255,18 +277,16 @@ export default function ZplCodeMirror({
   const onChangeRef = useRef(onChange);
   const onCursorRef = useRef(onCursorCommand);
   const onEscapeRef = useRef(onEscape);
+  const onCursorPageRef = useRef(onCursorPage);
   const caret = useRef<CaretState>({ placed: false, reported: null });
   const insertPageRef = useRef(insertPage);
   useEffect(() => {
     onChangeRef.current = onChange;
     onCursorRef.current = onCursorCommand;
     onEscapeRef.current = onEscape;
+    onCursorPageRef.current = onCursorPage;
     insertPageRef.current = insertPage;
   });
-  // A page switch is a later, explicit choice of block; the caret from before it is stale.
-  useEffect(() => {
-    forgetCaret(caret.current, onCursorRef.current);
-  }, [insertPage]);
   const lastEmitted = useRef(value);
   const [localeCompartment] = useState(() => new Compartment());
   const [readOnlyCompartment] = useState(() => new Compartment());
@@ -325,6 +345,7 @@ export default function ZplCodeMirror({
               onCursorRef.current?.(cmd && { ...cmd, pointed });
             }
           }
+          if (u.docChanged || u.selectionSet) followCaret(u.state, insertPageRef.current, onCursorPageRef.current);
           if (!u.docChanged) return;
           const synced = u.transactions.some((tr) => tr.annotation(propSync));
           if (!synced) {
@@ -417,6 +438,27 @@ export default function ZplCodeMirror({
     if (sameDiagnostics(view.state, mapped)) return;
     view.dispatch(setDiagnostics(view.state, mapped));
   }, [diagnostics, value]);
+
+  // After the value sync, so the offsets convert against the text the doc now holds.
+  const following = onCursorPage !== undefined;
+  const shown = useRef({ insertPage: null as number | null, following });
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const prev = shown.current;
+    shown.current = { insertPage, following };
+    const next = pageSpans && docPageSpans(pageSpans, value);
+    const fresh = next !== null && !samePageSpans(view.state.field(pageSpansField), next);
+    if (next && fresh) view.dispatch({ effects: setPageSpans.of(next) });
+    const page = caret.current.placed ? caretPage(view.state) : null;
+    // A caret that drove the page switch is on the drawn page and is kept.
+    // A caret a fresh parse puts on another page is kept too, since the report below moves the drawn page to it.
+    const kept = page === insertPage || (fresh && page !== null);
+    if (prev.insertPage !== insertPage && !kept) forgetCaret(caret.current, onCursorRef.current);
+    // A fresh parse can move the caret's page under a placed caret.
+    // The keystroke that starts a session reports before the session exists, so its report is made here.
+    if (caret.current.placed && (fresh || (following && !prev.following))) followCaret(view.state, insertPage, onCursorPageRef.current);
+  }, [pageSpans, value, insertPage, following]);
 
   useCompartmentSync(viewRef, readOnlyCompartment, readOnlyExt, readOnly);
   useCompartmentSync(viewRef, sidecarCompartment, hideSidecarsExt, hideSidecars);

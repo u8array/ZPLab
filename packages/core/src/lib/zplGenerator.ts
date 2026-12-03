@@ -230,6 +230,16 @@ export interface EmitSpan {
   end: number;
 }
 
+/** One page's block in the export text. `formatStart` is the offset of its ^XA, or of the block on a replayed first page. */
+export interface BlockSpan extends SourceSpan {
+  formatStart: number;
+}
+
+/** Cuts the blocks the way the parser cuts pages: from each ^XA to the next, the first from the start. */
+export function blockPageSpans(blocks: readonly BlockSpan[], length: number): SourceSpan[] {
+  return blocks.map((b, i) => ({ start: i === 0 ? 0 : b.formatStart, end: blocks[i + 1]?.formatStart ?? length }));
+}
+
 /** The export text plus one span per emitted leaf and one block range per page, from
  *  the same emit walk (never a re-parse). Spans are ascending and non-overlapping;
  *  hidden/excluded/dropped leaves have none. */
@@ -238,13 +248,13 @@ export function generateMultiPageZplWithMap(
   designPages: Page[],
   variables: readonly DesignVariable[] = [],
   design: readonly DesignVariable[] = variables,
-): { text: string; spans: EmitSpan[]; blocks: SourceSpan[] } {
+): { text: string; spans: EmitSpan[]; blocks: BlockSpan[] } {
   // Before any walk, so replay, upload ledger and regeneration share one object list.
   const printed = designPages.map((p) => printedPage(p, label, variables));
   const pages = printed.map((p) => p.page);
   let out = '';
   const spans: EmitSpan[] = [];
-  const blocks: SourceSpan[] = [];
+  const blocks: BlockSpan[] = [];
   // ^JM persists on the wire, so a block only declares a density the preceding
   // blocks didn't set. `undefined` means nothing declared one yet, so a block
   // inheriting its ^JM from outside this export gets the declaration back.
@@ -266,8 +276,10 @@ export function generateMultiPageZplWithMap(
       if (out.length > 0 && !out.endsWith('\n')) out += '\n';
       const base = out.length;
       const recalls = heldRecalls(pageLabel, row, design, NO_ROWS, NO_BINDINGS);
-      out += `${regen.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), recallHostCommands(pageLabel, 'first'))}`;
-      blocks.push({ start: base, end: out.length });
+      const asks = recallHostCommands(pageLabel, 'first');
+      out += `${regen.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), asks)}`;
+      const lead = (regen.preamble?.length ?? 0) + asks.immediate.reduce((n, line) => n + line.length + 1, 0);
+      blocks.push({ start: base, end: out.length, formatStart: base + lead });
       wireUnknown = true;
       return;
     }
@@ -318,7 +330,9 @@ export function generateMultiPageZplWithMap(
     ledger.settle(carried, emitted.uploads ?? []);
     const preamble = emitted.replayed ? ledger.shipFor(p.objects).map((l) => `${l}${sep}`).join('') : '';
     out += preamble + block;
-    blocks.push({ start: base, end: out.length });
+    // A regenerated block's ^XA sits behind the preamble it sends ahead.
+    const lead = emitted.replayed ? 0 : (emitted.preamble?.length ?? 0);
+    blocks.push({ start: base, end: out.length, formatStart: base + preamble.length + lead });
     for (const s of emitted.spans) {
       // The ^JM edits are in the bytes the ^DF edits left, so they apply second.
       const moved = shiftSpan(shiftSpan(s, stored.edits), applied.edits);
