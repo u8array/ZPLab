@@ -1,6 +1,6 @@
 import { walkObjects, type LabelObject } from "../types/Group";
 import type { LabelObjectBase } from "../types/LabelObject";
-import { SINGLE_MARKER_RE, type Variable } from "../types/Variable";
+import { baseVariableOf, SINGLE_MARKER_RE, type PrintedVariable, type Variable } from "../types/Variable";
 import { getObjectStringContent } from "./variableBinding";
 import { extractTemplateRefs } from "./fnTemplate";
 import { extractClockTokens } from "./fcTemplate";
@@ -15,10 +15,10 @@ export const asLabelObject = (obj: BindableLeaf): LabelObject => obj as unknown 
 /** The single-bound Variable for a field (content === exactly one known
  *  marker), or undefined for template/literal/empty content. Drives the layer
  *  badge and the canvas fallback tint. */
-export function lookupBoundVariable(
+export function lookupBoundVariable<V extends Variable>(
   obj: LabelObject,
-  variables: readonly Variable[],
-): Variable | undefined {
+  variables: readonly V[],
+): V | undefined {
   const content = getObjectStringContent(obj);
   if (content === undefined) return undefined;
   const cls = classifyField(content, variables);
@@ -33,15 +33,15 @@ export type FieldMode = "single" | "template" | "literal" | "empty";
  *  embeds + header); no known markers is Literal. This is the single decision
  *  emit and preview both consume, so they can never diverge. Ignores
  *  `variableId` entirely. */
-export type FieldClassification =
-  | { kind: "single"; variable: Variable }
-  | { kind: "template"; refs: Variable[] }
+export type FieldClassification<V extends Variable = Variable> =
+  | { kind: "single"; variable: V }
+  | { kind: "template"; refs: V[] }
   | { kind: "literal" };
 
-export function classifyField(
+export function classifyField<V extends Variable>(
   content: string,
-  variables: readonly Variable[],
-): FieldClassification {
+  variables: readonly V[],
+): FieldClassification<V> {
   const single = SINGLE_MARKER_RE.exec(content);
   if (single && single[1] !== undefined) {
     const v = variables.find((x) => x.name === single[1]);
@@ -51,7 +51,7 @@ export function classifyField(
   // here (clock is emitted via ^FC, an orphan stays literal).
   const names = extractTemplateRefs(content);
   const byName = new Map(variables.map((v) => [v.name, v]));
-  const refs: Variable[] = [];
+  const refs: V[] = [];
   const seen = new Set<string>();
   for (const name of names) {
     const v = byName.get(name);
@@ -102,10 +102,10 @@ export function fieldHasVariable(
  *  deduped; excludes clock tokens and orphan markers. Feeds the "used in this
  *  field" inspector and the layer badge. Thin view over classifyField so the
  *  ref extraction has one implementation. */
-export function fieldVariableRefs(
+export function fieldVariableRefs<V extends Variable>(
   obj: LabelObject,
-  variables: readonly Variable[],
-): Variable[] {
+  variables: readonly V[],
+): V[] {
   const content = getObjectStringContent(obj) ?? "";
   const cls = classifyField(content, variables);
   return cls.kind === "single" ? [cls.variable] : cls.kind === "template" ? cls.refs : [];
@@ -154,18 +154,19 @@ export function fieldTokenSummary(
   return { fn, fc };
 }
 
-/** The findings of the fields each variable fills, by variable id. */
+/** The findings of the fields each variable fills, by the id of the variable of the design. */
 export function findingsByVariable(
   findings: readonly PreflightFinding[],
   leaves: readonly LabelObject[],
-  variables: readonly Variable[],
+  variables: readonly PrintedVariable[],
 ): Map<string, PreflightFinding[]> {
   const byObject = new Map(leaves.map((leaf) => [leaf.id, leaf]));
   const out = new Map<string, PreflightFinding[]>();
   for (const finding of findings) {
     const leaf = byObject.get(finding.objectId);
     for (const v of leaf ? fieldVariableRefs(leaf, variables) : []) {
-      out.set(v.id, [...(out.get(v.id) ?? []), finding]);
+      const id = baseVariableOf(v).id;
+      out.set(id, [...(out.get(id) ?? []), finding]);
     }
   }
   return out;

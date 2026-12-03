@@ -12,11 +12,15 @@ import { mergeSetupEntries } from "./setupEntries";
 import { releaseStaged, stageImages, type CachedImage } from "./imageCache";
 import { newId } from "./ids";
 import type { ImportLossCause } from "../catalog";
-import { renameTemplateMarkers } from "./fnTemplate";
+import { extractTemplateRefs, renameTemplateMarkers } from "./fnTemplate";
 import { PER_FORMAT_ZPL_FIELDS, type CustomFontMapping, type JmDensity, type LabelConfig } from "../types/LabelConfig";
 import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfile, type SetupGraphic } from "../types/PrinterProfile";
-import { exportableLeaves, type LabelObject, type Page, isGroup } from "../types/Group";
-import { nextFreeFnNumber, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
+import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
+import { defaultVariableName, isUsableSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
+import { recordsPerPrint } from "./labelsAcross";
+import { homeLabelIndex } from "./repeatCopies";
+import { getObjectStringContent } from "./variableBinding";
+import { substituteTemplateMarkersMap } from "./templateObjects";
 import type { DatasetInput } from "../types/DataSource";
 import { BARCODE_1D_TYPES } from "../registry";
 import { setupGraphicFits, storedGraphicShips, uploadKey, type ImageProps } from "../registry/image";
@@ -77,6 +81,54 @@ function noteDocumentLoss(findings: ImportFinding[], command: string, loss: Impo
   findings.push({ kind: "partial", command, pageIndex: DOCUMENT_FINDING, loss, span });
 }
 
+/** A slot as the source wrote it. */
+interface ImportedSlot {
+  sourceFn: number;
+  kept: Variable;
+  labelIndex: number;
+}
+
+/** A slot the source wrote, with the design slot it stands for. */
+interface RowSlot {
+  written: Variable;
+  designFn: number;
+  labelIndex: number;
+}
+
+/** The slot of a later label on the design's row of `perPrint` labels, null for any other slot. */
+const onRowOf = (fnNumber: number, perPrint: number): ReturnType<typeof rowSlotOf> => {
+  const slot = rowSlotOf(fnNumber);
+  return slot && slot.labelIndex < perPrint ? slot : null;
+};
+
+/** Whether every field of the page that reads the variable lies on the label at `labelIndex` of the row. */
+function readOnLabel(variable: Variable, labelIndex: number, page: ParsedPage, printed: LabelConfig): boolean {
+  const ctx = { label: pageLabelConfig(printed, {}), variables: page.variables };
+  const reads = (leaf: LabelObject) => extractTemplateRefs(getObjectStringContent(leaf) ?? "").includes(variable.name);
+  return getAllLeaves(page.objects).every((leaf) => !reads(leaf) || homeLabelIndex(leaf, ctx) === labelIndex);
+}
+
+/** The page's slots by the design slot each stands for. `printed` is the open design at the density and size the page prints with. */
+function designSlotsOf(page: ParsedPage, printed: LabelConfig | undefined): { slots: RowSlot[]; folded: RowSlot[] } {
+  const placed = page.variables.map((v) => {
+    const onRow = printed ? onRowOf(v.fnNumber, recordsPerPrint(printed)) : null;
+    return { v, onRow: onRow && printed && readOnLabel(v, onRow.labelIndex, page, printed) ? onRow : null };
+  });
+  const held = new Set(placed.flatMap(({ v, onRow }) => (onRow ? [] : [v.fnNumber])));
+  const slots: RowSlot[] = [];
+  const folded: RowSlot[] = [];
+  for (const { v, onRow } of placed) {
+    if (!onRow) {
+      slots.push({ written: v, designFn: v.fnNumber, labelIndex: 0 });
+      continue;
+    }
+    // A later label folds onto its design slot, or takes it where the page holds none.
+    (held.has(onRow.fnNumber) ? folded : slots).push({ written: v, designFn: onRow.fnNumber, labelIndex: onRow.labelIndex });
+    held.add(onRow.fnNumber);
+  }
+  return { slots, folded };
+}
+
 interface RecallFold {
   templateIndex: number;
   /** One entry per replayed slot-only block, its values by ^FN slot. */
@@ -100,7 +152,13 @@ function foldRecallPages(pages: readonly ParsedPage[]): RecallFold | null {
   return { templateIndex, rows };
 }
 
-export function importZplText(zpl: string, dpmm: number): ZplImportResult {
+/** Imports into the open design at its density, folding the slots of its row of separate labels onto their variables. */
+export function importIntoDesign(zpl: string, design: LabelConfig): ZplImportResult {
+  return importZplText(zpl, design.dpmm, design);
+}
+
+/** `open` is the open design the slots are read against. */
+export function importZplText(zpl: string, dpmm: number, open?: LabelConfig): ZplImportResult {
   // Single pass: stream-persistent state carries across ^XA blocks, see
   // resetFormatScopedState, and the parser owns the page boundaries,
   // prefix-aware unlike a literal ^XA split.
@@ -109,23 +167,24 @@ export function importZplText(zpl: string, dpmm: number): ZplImportResult {
   const imageOwner = newId();
   stageImages(imageOwner, r.decodedImages);
   try {
-    return assembleImport(r, dpmm);
+    return assembleImport(r, dpmm, open);
   } finally {
     releaseStaged(imageOwner);
   }
 }
 
-function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
+function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefined): ZplImportResult {
+  const perPrint = open ? recordsPerPrint(open) : 1;
+  const printedOf = (page: ParsedPage): LabelConfig | undefined => open && replaceImportLabel(open, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm });
   const pages: Page[] = [];
   const pageSources: PageSource[] = [];
   const findings: ImportFinding[] = [];
-  // Variables are document-level. Pages merge by source fnNumber only when the ^FD defaults agree and the prompts do not conflict. ^FN is scoped per ^XA format.
+  // Variables are document-level. Pages merge by design slot only when the ^FD defaults agree and the prompts do not conflict. ^FN is scoped per ^XA format.
   const variables: Variable[] = [];
   let zNormalized = false;
-  const variablesBySourceFn = new Map<number, Variable[]>();
-  // Renumbering must avoid every source ^FN in the document (overlays replay
-  // original bytes, so a regenerated field would otherwise collide).
-  const usedFns = new Set<number>(r.sourceFnNumbers);
+  const variablesByDesignFn = new Map<number, Variable[]>();
+  // Renumbering avoids every design slot the source writes, as overlays replay the original bytes.
+  const usedFns = new Set([...r.sourceFnNumbers].map((fn) => onRowOf(fn, perPrint)?.fnNumber ?? fn));
   const fold = foldRecallPages(r.pages);
   const rowByPage = new Map(fold?.rows.map((row) => [row.pageIndex, row]));
   // A row folds only once the template has a column for every slot it fills, so nothing it carries vanishes.
@@ -137,7 +196,10 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
   // Filled from the template page's findings below, so a folded row repeats none of them.
   const rowFindingKeys = new Set<string>();
   // Rows are keyed by the slot as written, so the template's renumbered variables keep their source slot.
-  let templateSlots: { sourceFn: number; kept: Variable }[] = [];
+  let templateSlots: ImportedSlot[] = [];
+  let templatePerPrint = 1;
+  // The labels of the template's row whose fields read a variable, by its name.
+  const templateReads = new Map<string, Set<number>>();
   const templateVariableIds = new Set<string>();
 
   r.pages.forEach((page, i) => {
@@ -161,17 +223,27 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
       page.objects = [...page.objects.slice(0, o0), ...page.objects.slice(o1)];
       page.variables = [...page.variables.slice(0, v0), ...declarations, ...page.variables.slice(v1)];
     }
-    const keptHere: { sourceFn: number; kept: Variable }[] = [];
+    const keptHere: ImportedSlot[] = [];
     const movedSlots = new Map<number, number>();
     // Objects link to their variable by marker NAME. When this page's variable
     // merges into an earlier page's (same ^FN number) under a different name,
     // OR a new fnNumber's name collides and gets disambiguated, its `«name»`
     // markers must be renamed to the kept variable's name.
     const nameRemap = new Map<string, string>();
-    for (const v of page.variables) {
-      const slotMates = variablesBySourceFn.get(v.fnNumber) ?? [];
+    const printed = printedOf(page);
+    const design = designSlotsOf(page, printed);
+    const keptByDesignFn = new Map<number, Variable>();
+    // A variable no slot can hold keeps its value as written.
+    const literal = new Map<string, string>();
+    // A variable borrowed from another page keeps the default and prompt of that page.
+    const borrowed = new Set<Variable>();
+    for (const { written, designFn, labelIndex } of design.slots) {
+      const { fnNumber: sourceFn, name: writtenName } = written;
+      const name = designFn !== sourceFn && writtenName === defaultVariableName(sourceFn) ? defaultVariableName(designFn) : writtenName;
+      const v = { ...written, fnNumber: designFn, name };
+      const slotMates = variablesByDesignFn.get(designFn) ?? [];
       // An empty default is a bare slot declaration, not a divergent value, as the parser's in-page backfill reads it.
-      // A template's slots are batch columns, so they never share a variable with another page.
+      // A template's slots are batch columns, so they share no variable with another page while a slot is free.
       const mate = i === fold?.templateIndex ? undefined : slotMates.find(
         (m) =>
           !templateVariableIds.has(m.id) &&
@@ -181,34 +253,62 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
       if (mate) {
         if (mate.defaultValue === "" && v.defaultValue !== "") mate.defaultValue = v.defaultValue;
         if (mate.prompt === undefined && v.prompt !== undefined) mate.prompt = v.prompt;
-        if (v.name !== mate.name) nameRemap.set(v.name, mate.name);
-        keptHere.push({ sourceFn: v.fnNumber, kept: mate });
+        if (writtenName !== mate.name) nameRemap.set(writtenName, mate.name);
+        keptHere.push({ sourceFn, kept: mate, labelIndex });
+        keptByDesignFn.set(designFn, mate);
         continue;
       }
-      let fnNumber = v.fnNumber;
-      if (slotMates.length > 0) {
+      let fnNumber = designFn;
+      // A slot the design cannot use and that does not fold is a variable of its own.
+      const aboveDesignSlots = !isUsableSlot(designFn);
+      if (slotMates.length > 0 || aboveDesignSlots) {
         const free = nextFreeFnNumber([...usedFns]);
         if (free === null) {
-          // All 99 slots taken: fall back to the lossy merge rather than drop
-          // the field's binding entirely.
+          // All 99 slots taken: merge into the first slot mate, else print the value as written.
           const first = slotMates[0];
-          if (first && i !== fold?.templateIndex) keptHere.push({ sourceFn: v.fnNumber, kept: first });
-          if (first && v.name !== first.name) nameRemap.set(v.name, first.name);
-          findings.push({ kind: "fnDefaultDropped", command: `^FN${v.fnNumber}`, pageIndex: outIndex(i) });
+          if (first) {
+            keptByDesignFn.set(designFn, first);
+            borrowed.add(first);
+            if (i !== fold?.templateIndex) keptHere.push({ sourceFn, kept: first, labelIndex });
+            if (writtenName !== first.name) nameRemap.set(writtenName, first.name);
+            findings.push({ kind: "fnDefaultDropped", command: `^FN${sourceFn}`, pageIndex: outIndex(i) });
+          } else {
+            literal.set(writtenName, v.defaultValue);
+            findings.push({ kind: "partial", command: `^FN${sourceFn}`, pageIndex: outIndex(i), loss: "fnSlotsTaken" });
+          }
           continue;
         }
         fnNumber = free;
-        movedSlots.set(v.fnNumber, free);
-        findings.push({ kind: "fnRenumbered", command: `^FN${v.fnNumber} → ^FN${free}`, pageIndex: outIndex(i) });
+        const to = slotOnLabel(free, labelIndex);
+        movedSlots.set(sourceFn, to);
+        findings.push({ kind: aboveDesignSlots ? "rowSlotRenumbered" : "fnRenumbered", command: `^FN${sourceFn} → ^FN${to}`, pageIndex: outIndex(i) });
       }
       const uniqueName = uniqueVariableName(v.name, variables);
-      if (uniqueName !== v.name) nameRemap.set(v.name, uniqueName);
+      if (uniqueName !== writtenName) nameRemap.set(writtenName, uniqueName);
       const kept: Variable = { ...v, name: uniqueName, fnNumber };
       variables.push(kept);
-      keptHere.push({ sourceFn: v.fnNumber, kept });
+      keptHere.push({ sourceFn, kept, labelIndex });
+      keptByDesignFn.set(designFn, kept);
       usedFns.add(fnNumber);
-      variablesBySourceFn.set(v.fnNumber, [...slotMates, kept]);
+      variablesByDesignFn.set(designFn, [...slotMates, kept]);
     }
+    for (const { written, designFn, labelIndex } of design.folded) {
+      const kept = keptByDesignFn.get(designFn);
+      if (!kept) continue;
+      // The labels of a row share one default and one prompt.
+      if (!borrowed.has(kept)) {
+        if (kept.defaultValue === "") kept.defaultValue = written.defaultValue;
+        if (kept.prompt === undefined && written.prompt !== undefined) kept.prompt = written.prompt;
+      }
+      const ownDefault = written.defaultValue !== "" && written.defaultValue !== kept.defaultValue;
+      const ownPrompt = written.prompt !== undefined && written.prompt !== kept.prompt;
+      if (ownDefault || ownPrompt) findings.push({ kind: "rowDefaultDropped", command: `^FN${written.fnNumber}`, pageIndex: outIndex(i) });
+      nameRemap.set(written.name, kept.name);
+      // A later label is a column of the batch only where its design slot is one.
+      if (keptHere.some((slot) => slot.kept === kept)) keptHere.push({ sourceFn: written.fnNumber, kept, labelIndex });
+      if (kept.fnNumber !== designFn) movedSlots.set(written.fnNumber, slotOnLabel(kept.fnNumber, labelIndex));
+    }
+    if (literal.size > 0) page.objects = substituteTemplateMarkersMap(page.objects, literal);
     if (i === fold?.templateIndex) {
       templateSlots = keptHere;
       for (const slot of keptHere) templateVariableIds.add(slot.kept.id);
@@ -224,6 +324,16 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
     // helper is shape-agnostic.
     if (nameRemap.size > 0) {
       rewireBindings(page.objects, nameRemap);
+    }
+    if (i === fold?.templateIndex) {
+      if (printed) templatePerPrint = recordsPerPrint(printed);
+      const ctx = printed && { label: pageLabelConfig(printed, {}), variables };
+      for (const leaf of getAllLeaves(page.objects)) {
+        const labelIndex = ctx ? homeLabelIndex(leaf, ctx) : 0;
+        for (const name of extractTemplateRefs(getObjectStringContent(leaf) ?? "")) {
+          templateReads.set(name, (templateReads.get(name) ?? new Set()).add(labelIndex));
+        }
+      }
     }
     // ^FO/^FT + rotation N (ZD230-verified mirror); rotated z needs the
     // axis-aware shift first. Text unshifted (import measurement fragile).
@@ -312,16 +422,28 @@ function assembleImport(r: ParsedZPL, dpmm: number): ZplImportResult {
     });
     if (disagree) findings.push({ kind: "partial", command: `^XF${r.pages[fold.rows[0]?.pageIndex ?? 0]?.recallFormatPath ?? ""}`, pageIndex: outIndex(fold.templateIndex), loss: "recallSettings" });
   }
-  const templateVars = templateSlots.map((slot) => slot.kept);
+  const templateVars = [...new Set(templateSlots.map((slot) => slot.kept))];
   const foldedRows = fold?.rows.filter((row) => folded.has(row.pageIndex)) ?? [];
+  // A recall of the design's row of separate labels carries one record for every label.
+  const recordsOfRecall = (values: ReadonlyMap<number, string>): string[][] =>
+    Array.from({ length: templatePerPrint }, (_, labelIndex) =>
+      templateVars.map((kept) => {
+        const slotOn = (index: number) => templateSlots.find((s) => s.kept === kept && s.labelIndex === index);
+        // A variable no field of the template reads stays on the first label, and a label without a slot of its own prints the design slot.
+        const read = templateReads.get(kept.name)?.has(labelIndex) ?? labelIndex === 0;
+        const slot = read ? slotOn(labelIndex) ?? slotOn(0) : undefined;
+        // A slot the block left out prints the template's own ^FD, as on the printer.
+        return slot ? values.get(slot.sourceFn) ?? kept.defaultValue : "";
+      }),
+    );
+  const batchRows = foldedRows.flatMap((row) => recordsOfRecall(row.values));
   const batch: ZplImportResult["batch"] | undefined =
     fold && foldedRows.length > 0
       ? {
           dataset: {
             headers: templateVars.map((v) => v.name),
-            // A slot the block left out prints the template's own ^FD, as on the printer.
-            rows: foldedRows.map((row) => templateSlots.map(({ sourceFn, kept }) => row.values.get(sourceFn) ?? kept.defaultValue)),
-            source: { kind: "zpl", formatPath: r.pages[fold.templateIndex]?.storedFormatPath ?? "", importedAt: new Date().toISOString(), rowCount: foldedRows.length },
+            rows: batchRows,
+            source: { kind: "zpl", formatPath: r.pages[fold.templateIndex]?.storedFormatPath ?? "", importedAt: new Date().toISOString(), rowCount: batchRows.length },
           },
           columnMapping: { bindings: Object.fromEntries(templateVars.map((v) => [v.id, v.name])), headerSnapshot: templateVars.map((v) => v.name) },
         }

@@ -5,7 +5,8 @@ import { SectionCard } from "./SectionCard";
 import { FieldLabel } from "./ZplCmd";
 import { StoredFormatField } from "./StoredFormatField";
 import { DeliverySelect } from "./DeliverySelect";
-import { storedFormatSlots } from "@zplab/core/lib/zplGenerator";
+import { storedFormatSlotVariables } from "@zplab/core/lib/zplGenerator";
+import { baseVariableOf } from "@zplab/core/types/Variable";
 import { formatDelivery, recallWayIssue } from "@zplab/core/lib/storedFormat";
 import { datasetDisplayName } from "@zplab/core/types/DataSource";
 
@@ -25,8 +26,7 @@ export function TemplateSection({ locked }: { locked: boolean }) {
   const objects = useCurrentObjects();
   const variables = useLabelStore((s) => s.variables);
   const dataset = useLabelStore((s) => s.dataset);
-  const declared = path === undefined ? new Set<number>() : storedFormatSlots(pageLabel, objects, variables);
-  const slots = variables.filter((v) => declared.has(v.fnNumber)).sort((a, b) => a.fnNumber - b.fnNumber);
+  const slots = path === undefined ? [] : storedFormatSlotVariables(pageLabel, objects, variables);
   const blocked = issue === undefined ? undefined : issue === "longName" ? t.delivery.formatNeedsShortName : t.delivery.formatNameContested;
   return (
     <SectionCard id="page-template" title={t.template.section}>
@@ -47,7 +47,7 @@ export function TemplateSection({ locked }: { locked: boolean }) {
           <div className="flex flex-col gap-1">
             <FieldLabel cmd="^FN">{t.template.slots}</FieldLabel>
             <span className="text-[10px] text-muted font-mono">
-              {slots.length === 0 ? t.template.noSlots : slots.map((v) => `${v.fnNumber} ${v.name}`).join(", ")}
+              {slots.length === 0 ? t.template.noSlots : slots.map((v) => `${v.fnNumber} ${baseVariableOf(v).name}`).join(", ")}
             </span>
           </div>
           <div className="flex flex-col gap-1">

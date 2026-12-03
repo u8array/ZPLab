@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { Variable } from "@zplab/core/types/Variable";
 import { printFields } from "./printFields";
+import type { OutputRoute } from "./outputChoice";
 
 const label = { widthMm: 100, heightMm: 60, dpmm: 8 };
 const png = { kind: "file", format: "png", scope: "design" } as const;
@@ -65,6 +66,50 @@ describe("printFields on a page whose other fields decide a finding", () => {
     const objects = [text("a", "x «LOT» y"), text("b", "«SKU» #@|%&?!")];
     const fields = printFields({ ...doc([lot, sku]), pages: [{ objects }] }, [lot, sku], png, true, () => null);
     expect(fields).toEqual([{ variable: lot, findings: [{ objectId: "a", kind: "markerArmFailed", severity: "warning", detail: undefined }] }]);
+  });
+});
+
+describe("printFields on a row of separate labels the records do not fill", () => {
+  const three = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2, separate: true } };
+  const lot: Variable = { id: "v2", name: "LOT", fnNumber: 2, defaultValue: "L1" };
+  const text = { id: "t", type: "text", x: 10, y: 10, rotation: 0, props: { content: "«LOT»", fontHeight: 30, fontWidth: 0, rotation: "N" } } as unknown as LabelObject;
+  const source = { kind: "csv" as const, filename: "t.csv", importedAt: "", encoding: "utf-8", delimiter: ",", rowCount: 2 };
+  const onLabel = (labelIndex: number) => ({ ...gs1, x: 256 * labelIndex }) as LabelObject;
+  const fields = (labelIndex: number, rows: string[][], activeRowIndex = 0, route: OutputRoute = png) =>
+    printFields(
+      { label: three, pages: [{ objects: [text, onLabel(labelIndex)] }], currentPageIndex: 0, variables: [gtin, lot], dataset: { headers: ["LOT"], rows, activeRowIndex, source }, columnMapping: { bindings: { v2: "LOT" }, headerSnapshot: ["LOT"] } },
+      [gtin, lot],
+      route,
+      true,
+      () => "bwipp.GS1error",
+    );
+
+  it("asks for no variable on a label past the last record", () => {
+    expect(fields(2, [["a"], ["b"]])).toEqual([]);
+  });
+
+  it("asks for the variable on a label the records reach", () => {
+    expect(fields(1, [["a"], ["b"]]).map((f) => f.findings.length)).toEqual([1]);
+    expect(fields(2, [["a"], ["b"], ["c"], ["d"]]).map((f) => f.findings.length)).toEqual([1]);
+  });
+
+  it("asks for the variable of a label the active print does not reach only where the route writes every record", () => {
+    const rows = [["a"], ["b"], ["c"], ["d"]];
+    expect(fields(2, rows, 3)).toEqual([]);
+    expect(fields(2, rows, 3, { kind: "print", way: "network" })).toHaveLength(1);
+    expect(fields(2, rows, 3, { kind: "file", format: "pdf", scope: "batch" })).toHaveLength(1);
+    expect(fields(2, rows, 3, { kind: "file", format: "png", scope: "batch" })).toEqual([]);
+  });
+
+  it("asks for the variable of every label where a print binds no column and prints the whole row", () => {
+    const unbound = printFields(
+      { label: three, pages: [{ objects: [onLabel(2)] }], currentPageIndex: 0, variables: [gtin], dataset: { headers: ["LOT"], rows: [["a"]], activeRowIndex: 0, source }, columnMapping: { bindings: {}, headerSnapshot: ["LOT"] } },
+      [gtin],
+      { kind: "print", way: "network" },
+      true,
+      () => null,
+    );
+    expect(unbound).toHaveLength(1);
   });
 });
 

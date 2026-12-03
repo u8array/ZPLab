@@ -6,6 +6,7 @@ import { clockCtxFromLabel, type RenderMode } from "@zplab/core/lib/variableBind
 import type { RenderJob } from "../../lib/labelImage";
 import type { LabelCanvasHandle } from "./LabelCanvas";
 import { usePreviewBinding, type PreviewBinding } from "../../store/usePreviewBinding";
+import { variablesOnRow } from "@zplab/core/lib/labelsAcross";
 import { CAPTURE_CHROME, CAPTURE_SELECTION, guardedRegion, type Rect } from "../../lib/canvasImage";
 import { measuredBoundsMap, type MeasuredFootprint } from "../../lib/measuredBoundsCache";
 
@@ -47,7 +48,7 @@ export function useCaptureScene(): RenderJob | null {
 export function useDrawnBinding(): Pick<PreviewBinding, "variables" | "active" | "clock"> {
   const view = usePreviewBinding();
   const drawn = useCaptureScene();
-  return drawn ? { variables: drawn.variables, active: drawn.active, clock: clockCtxFromLabel(drawn.label) } : view;
+  return drawn ? { variables: variablesOnRow(drawn.label, drawn.variables), active: drawn.active, clock: clockCtxFromLabel(drawn.label) } : view;
 }
 
 /** Runs a capture after the ones before it, so two captures never share a scene. */

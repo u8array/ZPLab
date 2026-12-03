@@ -942,6 +942,23 @@ describe('applyZplImport append', () => {
 // ── setLabelConfig (partial merge) ────────────────────────────────────────────
 
 describe('setLabelConfig', () => {
+  it('emits the slot of the design once the row of separate labels is dropped', () => {
+    const row = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+    const r = importZplText('^XA\n^FO276,30^A0N,30,30^FN101^FDx^FS\n^XZ', 8, row);
+    useLabelStore.setState({ label: row, pages: r.pages, variables: r.variables, currentPageIndex: 0 });
+    state().setLabelConfig({ labelsAcross: { count: 2, gapMm: 2 } });
+    expect(generateMultiPageZPL(state().label, state().pages, state().variables)).toContain('^FN1^FDx');
+  });
+
+  it('drops the bytes of an imported page once each label of its row takes a record', () => {
+    const shared = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2 } };
+    const r = importZplText('^XA\n^FO20,30^A0N,30,30^FN1^FDx^FS\n^XZ', 8, shared);
+    useLabelStore.setState({ label: shared, pages: r.pages, variables: r.variables, currentPageIndex: 0 });
+    expect(state().pages[0]?.overlay).toBeDefined();
+    state().setLabelConfig({ labelsAcross: { count: 2, gapMm: 2, separate: true } });
+    expect(state().pages[0]?.overlay).toBeUndefined();
+  });
+
   it('merges partial config without losing other fields', () => {
     state().setLabelConfig({ widthMm: 200 });
     expect(state().label.widthMm).toBe(200);
@@ -2747,6 +2764,31 @@ describe('dataset', () => {
     expect(state().dataset?.activeRowIndex).toBe(0);
     state().setActiveRow(99);
     expect(state().dataset?.activeRowIndex).toBe(2);
+  });
+
+  it('stepActivePrint moves by the records one print reads', () => {
+    state().loadDataset(sampleResult); // 3 rows
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(1);
+    state().setActiveRow(0);
+    state().setLabelConfig({ widthMm: 62, labelsAcross: { count: 2, gapMm: 2, separate: true } });
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().stepActivePrint(-1);
+    expect(state().dataset?.activeRowIndex).toBe(0);
+  });
+
+  it('stepActivePrint lands on the first record of a print from a record inside one', () => {
+    state().loadDataset(sampleResult); // 3 rows
+    state().setLabelConfig({ widthMm: 62, labelsAcross: { count: 2, gapMm: 2, separate: true } });
+    state().setActiveRow(1);
+    state().stepActivePrint(1);
+    expect(state().dataset?.activeRowIndex).toBe(2);
+    state().setActiveRow(1);
+    state().stepActivePrint(-1);
+    expect(state().dataset?.activeRowIndex).toBe(1);
   });
 
   it('setActiveRow is a no-op when no CSV is loaded', () => {

@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { canDecoupleRepeats, decoupledRepeats, exportableCopies, inPrintOrder, repeatSwitch, repeatToggle, toggledRepeat, withRepeatCopies, type RepeatCtx } from "./repeatCopies";
-import { isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
+import { canDecoupleRepeats, decoupledRepeats, inPrintOrder, printedRow, repeatSwitch, repeatToggle, toggledRepeat, type RepeatCtx } from "./repeatCopies";
+import { exportableCopies, isRepeatCopy, repeatCopyId, repeatCopySource } from "./repeatCopyId";
 import { repeatCopyPlacementFindings, copyFindingsBySource } from "./preflight";
 import { objectBoundsDots } from "./objectBounds";
 import { markerOf } from "../types/Variable";
+import type { SerialMode } from "../registry/serialField";
 import { generateBatchZpl, generateMultiPageZPL, generateMultiPageZplWithMap, generateZPL } from "./zplGenerator";
 import { importZplText } from "./zplImportService";
 import { dropPageOverlays } from "./pageOverlay";
@@ -26,13 +27,19 @@ function imported(src = SRC): Page {
 const ctx: RepeatCtx = { label: designAsPageLabel(liner), variables: [] };
 
 /** The copies of an object's leaves, each leaf's own in label order. */
-const copiesOf = (obj: LabelObject, on: RepeatCtx): LeafObject[] => getAllLeaves(inPrintOrder([obj], on)).filter(isRepeatCopy);
+const copiesOf = (obj: LabelObject, on: RepeatCtx): LeafObject[] => getAllLeaves(inPrintOrder([obj], on).objects).filter(isRepeatCopy);
 
 const group = (children: LabelObject[], over: Partial<GroupObject> = {}): GroupObject => ({
   id: "g", type: "group", x: 0, y: 0, rotation: 0, children, repeat: true, ...over,
 });
 
 const fields = (zpl: string) => zpl.match(/\^FO\d+,\d+/g) ?? [];
+
+/** Ids n1, n2 and so on, one counter per test. */
+const numbered = () => {
+  let n = 0;
+  return () => `n${++n}`;
+};
 
 /** The origins a repeating field of the source prints on the row, in print order. */
 function repeatedOrigins(src: string, on: LabelConfig): string[] {
@@ -187,7 +194,7 @@ describe("the copies of a repeating object", () => {
     if (!note || !box) throw new Error("fixture");
     expect(fields(generateZPL(liner, [group([{ ...note, includeInExport: false }, box])]))).toEqual(["^FO20,80", "^FO276,80", "^FO532,80"]);
     const hidden = group(imported().objects, { includeInExport: false });
-    expect(exportableCopies(inPrintOrder([hidden], ctx))).toEqual([]);
+    expect(exportableCopies(inPrintOrder([hidden], ctx).objects)).toEqual([]);
   });
 
   it("has no copies of an empty group", () => {
@@ -206,30 +213,35 @@ describe("the copies of a repeating object", () => {
   });
 });
 
-describe("withRepeatCopies", () => {
+describe("printedRow", () => {
   it("returns the objects themselves when nothing repeats", () => {
     const { objects } = imported();
-    expect(withRepeatCopies(objects, ctx)).toBe(objects);
-    const onOneLabel = [group(objects)];
-    expect(withRepeatCopies(onOneLabel, { label: designAsPageLabel(single), variables: [] })).toBe(onOneLabel);
+    expect(printedRow(objects, ctx).objects).toBe(objects);
+  });
+
+  it("adds no copy on a single label and drops the mark", () => {
+    const onOneLabel = [group(imported().objects)];
+    const printed = printedRow(onOneLabel, { label: designAsPageLabel(single), variables: [] }).objects;
+    expect(getAllLeaves(printed)).toEqual(getAllLeaves(onOneLabel));
+    expect(printed.map((o) => o.repeat)).toEqual([undefined]);
   });
 
   it("adds nothing on a second pass", () => {
-    const once = withRepeatCopies([group(imported().objects)], ctx);
-    expect(withRepeatCopies(once, ctx)).toBe(once);
+    const once = printedRow([group(imported().objects)], ctx).objects;
+    expect(printedRow(once, ctx).objects).toBe(once);
   });
 
   it("puts each copy right behind the leaf it repeats, inside a group too", () => {
     const [text, box] = imported().objects;
     if (!text || !box) throw new Error("fixture");
-    expect(withRepeatCopies([{ ...text, repeat: true }, box], ctx).map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
-    const [printed] = withRepeatCopies([group([text, box])], ctx);
+    expect(printedRow([{ ...text, repeat: true }, box], ctx).objects.map((o) => o.type)).toEqual(["text", "text", "text", "box"]);
+    const [printed] = printedRow([group([text, box])], ctx).objects;
     expect(getAllLeaves([printed!]).map((l) => l.type)).toEqual(["text", "text", "text", "box", "box", "box"]);
   });
 
   it("leaves a repeating group below the top level alone", () => {
     const nested = [group([group(imported().objects, { id: "inner" })], { repeat: undefined })];
-    expect(withRepeatCopies(nested, ctx)).toBe(nested);
+    expect(printedRow(nested, ctx).objects).toBe(nested);
   });
 });
 
@@ -367,12 +379,6 @@ describe("a child that leaves a repeating group", () => {
 });
 
 describe("decoupledRepeats", () => {
-  /** Ids n1, n2 and so on, one counter per test. */
-  const numbered = () => {
-    let n = 0;
-    return () => `n${++n}`;
-  };
-
   it("turns the copies into groups of the design, one per label, and prints the same fields", () => {
     const [text, box, line] = imported("^XA\n^FO20,30^A0N,30,30^FDHello^FS\n^FO20,80^GB50,50,2^FS\n^FO20,140^GB90,3,3^FS\n^XZ").objects;
     if (!text || !box || !line) throw new Error("fixture");
@@ -437,6 +443,100 @@ describe("decoupledRepeats", () => {
     const on = [group(imported().objects)];
     expect(canDecoupleRepeats(on, ["g"], designAsPageLabel(single))).toBe(false);
     expect(decoupledRepeats(on, ["g"], { label: designAsPageLabel(single), variables: [] }, numbered())).toBe(on);
+  });
+});
+
+describe("a counter on a row of separate labels", () => {
+  const separate: LabelConfig = { ...liner, labelsAcross: { count: 3, gapMm: 2, separate: true } };
+  const separateCtx: RepeatCtx = { label: designAsPageLabel(separate), variables: [] };
+  const counters = (zpl: string) => zpl.match(/\^SN[^^]*|\^FD[^^]*\^SF[^^]*/g) ?? [];
+
+  /** A repeating text counting from `content` on the label `labelIndex`. */
+  function counter(content: string, serial: SerialMode, labelIndex = 0): LabelObject {
+    const [text] = getAllLeaves(imported().objects);
+    if (!text) throw new Error("fixture");
+    return { ...text, x: text.x + 256 * labelIndex, repeat: true, props: { ...text.props, content, serial } } as LabelObject;
+  }
+
+  it("counts on from label to label, stepping by the whole row", () => {
+    const out = generateZPL(separate, [counter("007", { increment: 1, zplMode: "SN" })]);
+    expect(counters(out)).toEqual(["^SN007,3,Y", "^SN008,3,Y", "^SN009,3,Y"]);
+  });
+
+  it("gives the first label the start value though the object lies on the second", () => {
+    const out = generateZPL(separate, [counter("007", { increment: 2, zplMode: "SN" }, 1)]);
+    expect(fields(out)).toEqual(["^FO276,30", "^FO20,30", "^FO532,30"]);
+    expect(counters(out)).toEqual(["^SN009,6,Y", "^SN007,6,Y", "^SN011,6,Y"]);
+  });
+
+  it("prints one value on the whole row where the labels are not separate", () => {
+    const out = generateZPL(liner, [counter("007", { increment: 1, zplMode: "SN" })]);
+    expect(counters(out)).toEqual(["^SN007,1,Y", "^SN007,1,Y", "^SN007,1,Y"]);
+  });
+
+  it("counts on in a repeating group", () => {
+    const child = { ...counter("007", { increment: 1, zplMode: "SN" }), repeat: undefined };
+    expect(counters(generateZPL(separate, [group([child])]))).toEqual(["^SN007,3,Y", "^SN008,3,Y", "^SN009,3,Y"]);
+  });
+
+  it("counts by its own step without the repeat, and without a row", () => {
+    const repeating = counter("007", { increment: 1, zplMode: "SN" });
+    expect(counters(generateZPL(separate, [{ ...repeating, repeat: undefined }]))).toEqual(["^SN007,1,Y"]);
+    expect(counters(generateZPL(single, [repeating]))).toEqual(["^SN007,1,Y"]);
+  });
+
+  it("prints the UPC-E counter on every label, though the type offers none", () => {
+    const upce = { id: "u", type: "upce", x: 20, y: 30, rotation: 0, repeat: true, props: { content: "123", height: 40, moduleWidth: 2, printInterpretation: false, printInterpretationAbove: false, checkDigit: false, rotation: "N", serial: { increment: 1, zplMode: "SN" } } } as LabelObject;
+    expect(counters(generateZPL(separate, [upce]))).toEqual(Array(3).fill("^SN0123000,1,Y"));
+  });
+
+  it("leaves the data of a GS1 or 2D field alone", () => {
+    const serial: SerialMode = { increment: 1, zplMode: "SN" };
+    const base = { x: 20, y: 30, rotation: 0, repeat: true };
+    const gs1 = { ...base, id: "c", type: "code128", props: { content: "0109501101530003", gs1: true, serial, height: 40 } } as LabelObject;
+    const qr = { ...base, id: "q", type: "qrcode", props: { content: "ABC123", serial, magnification: 4, errorCorrection: "M", model: 2, rotation: "N" } } as LabelObject;
+    for (const field of [gs1, qr]) {
+      const data = generateZPL(separate, [field]).match(/\^FD[^^]*/g) ?? [];
+      expect(data, field.type).toHaveLength(3);
+      expect(new Set(data).size, field.type).toBe(1);
+    }
+  });
+
+  it("prints the same on every label once the copies are decoupled", () => {
+    const before = [counter("007", { increment: 1, zplMode: "SN" }, 1)];
+    const after = decoupledRepeats(before, before.map((o) => o.id), separateCtx, numbered());
+    expect(after.some((o) => o.repeat)).toBe(false);
+    const printed = (objects: LabelObject[]) => {
+      const zpl = generateZPL(separate, objects);
+      return fields(zpl).map((f, at) => `${f} ${counters(zpl)[at]}`).sort();
+    };
+    expect(printed(after)).toEqual(printed(before));
+    expect(printed(after)).toEqual(["^FO20,30 ^SN007,3,Y", "^FO276,30 ^SN008,3,Y", "^FO532,30 ^SN009,3,Y"]);
+  });
+
+  it("stores a decoupled counter with the mark it had", () => {
+    const fresh = counter("007", { increment: 1, zplMode: "SN" }, 1);
+    for (const dirty of [undefined, true] as const) {
+      const after = decoupledRepeats([{ ...fresh, dirty }], [fresh.id], separateCtx, numbered());
+      expect(getAllLeaves(after).map((l) => l.dirty), String(dirty)).toEqual([dirty, undefined, undefined]);
+    }
+  });
+
+  it("replays the bytes of an imported page where the labels are not separate", () => {
+    const page = imported("^XA\n^FO20,30^A0N,30,30^SN007,1,N^FS\n^XZ");
+    const [text] = page.objects;
+    if (!text) throw new Error("fixture");
+    const pages = [{ ...page, objects: [{ ...text, repeat: true }] }];
+    expect(counters(generateMultiPageZPL(separate, pages))[0]).toBe("^SN007,3,Y");
+    expect(counters(generateMultiPageZPL(liner, pages))[0]).toBe("^SN007,1,N");
+  });
+
+  it("counts on from the source of an imported page instead of replaying its bytes", () => {
+    const page = imported("^XA\n^FO20,30^A0N,30,30^SN007,1,Y^FS\n^XZ");
+    const [text] = page.objects;
+    if (!text) throw new Error("fixture");
+    const out = generateMultiPageZPL(separate, [{ ...page, objects: [{ ...text, repeat: true }] }]);
+    expect(counters(out)).toEqual(["^SN007,3,Y", "^SN008,3,Y", "^SN009,3,Y"]);
   });
 });
 
@@ -554,7 +654,7 @@ describe("a repeating object in the export", () => {
 
 describe("repeatCopyPlacementFindings", () => {
   const row = designAsPageLabel(liner);
-  const copyLeaves = (objects: LabelObject[]) => exportableCopies(inPrintOrder(objects, { label: row, variables: [] }));
+  const copyLeaves = (objects: LabelObject[]) => inPrintOrder(objects, { label: row, variables: [] });
 
   it("flags a copy that prints off its label", () => {
     expect(repeatCopyPlacementFindings(copyLeaves([group(imported().objects)]), { label: row, variables: [] }, "mm")).toEqual([]);

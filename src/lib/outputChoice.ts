@@ -84,6 +84,9 @@ export type OutputRoute = { kind: "print"; way: PrintWay } | { kind: "file"; for
 /** Raw ZPL for the printer, where every other route draws the label. */
 export const sendsZpl = (route: OutputRoute): boolean => route.kind === "print" && route.way !== "system";
 
+/** Whether the route writes every record of the dataset. */
+export const writesEveryRecord = (route: OutputRoute): boolean => sendsZpl(route) || (route.kind === "file" && route.format === "pdf" && route.scope === "batch");
+
 /** Falls back to the choice that always holds, without touching what is remembered. Mapping a
  *  dataset again brings the batch back on its own. */
 export const effectiveKind = (kind: OutputKind, offered: OutputKind[]): OutputKind =>

@@ -16,6 +16,8 @@ export type ImportFindingKind =
   | "lossyEdit"
   | "fnRenumbered"
   | "fnDefaultDropped"
+  | "rowSlotRenumbered"
+  | "rowDefaultDropped"
   | "mixedPageGeometry"
   | "unterminatedField"
   | "hexControl";
@@ -72,8 +74,7 @@ export interface FontLoss {
 export interface ImportReport {
   findings: ImportFinding[];
   // The buckets below are dedup views for these eight kinds only.
-  // Every other kind (lossyEdit, fnRenumbered, fnDefaultDropped, mixedPageGeometry)
-  // lives solely in `findings`; iterate `findings` for a kind-complete view.
+  // Every other kind lives solely in `findings`.
   /** Commands imported with known loss. Deduplicated by command code. */
   partial: string[];
   /** Commands the model holds nothing for. */

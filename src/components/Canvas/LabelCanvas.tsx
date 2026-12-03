@@ -28,7 +28,7 @@ import { computeAlignDeltas, computeDistribute, computeTidy } from "../../lib/al
 import type { AlignOp, DistributeAxis, AlignRef } from "../../lib/align";
 import { buildAlignSelection } from "../../lib/alignSelection";
 import { barBoxDots, objectBoundsDots, selectionUnionDots, isBarcode, type BoxOf } from "@zplab/core/lib/objectBounds";
-import { computePreflight, repeatCopyPlacementFindings, copyFindingsBySource, suppressPristineEmpty } from "@zplab/core/lib/preflight";
+import { computePreflight, findingsByRaiser, repeatCopyPlacementFindings, copyFindingsBySource, suppressPristineEmpty } from "@zplab/core/lib/preflight";
 import { valueFindings } from "@zplab/core/lib/valueFindings";
 import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
@@ -44,7 +44,8 @@ import { measuredBoundsMap, subscribeMeasuredBounds, getMeasuredSnapshot } from 
 import { isEditableTarget, isModalOpen } from "../../lib/dom";
 import { KonvaObject } from "./KonvaObject";
 import { RepeatCopy } from "./RepeatCopy";
-import { canDecoupleRepeats, exportableCopies, inPrintOrder, repeatToggle } from "@zplab/core/lib/repeatCopies";
+import { canDecoupleRepeats, inPrintOrder, repeatToggle } from "@zplab/core/lib/repeatCopies";
+import { labelsReached } from "@zplab/core/lib/labelsAcross";
 import { designIdOf, isRepeatCopy, repeatCopySource } from "@zplab/core/lib/repeatCopyId";
 import { PreflightOverlay } from "./PreflightOverlay";
 import { RfidPositionGuide } from "./RfidPositionGuide";
@@ -768,19 +769,32 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const preflightSuppressed = previewCoversCanvas || isDragging;
   const preflightLeaves = preflightSuppressed ? [] : exportableLeaves(objects);
   // Drawn in print order, as the liner prints.
-  const drawnObjects = inPrintOrder(objects, frameCtx);
+  // A capture draws a print, which stops at the last label with a record. The editor draws the whole row.
+  const drawnReach = labelsReached(label, scene?.active ?? null);
+  const drawn = inPrintOrder(objects, frameCtx, drawnReach);
+  // The encode checks run on the print the canvas previews, so a label past the last record reports nothing.
+  const checkedReach = labelsReached(label, scene ? scene.active : previewBinding.active);
+  const checked = checkedReach === drawnReach ? drawn : inPrintOrder(objects, frameCtx, checkedReach);
+  // A marker is checked against every print, so a field on a label this print does not reach still counts.
+  const everyLabel = drawnReach === undefined ? drawn : checkedReach === undefined ? checked : inPrintOrder(objects, frameCtx);
+  const drawnObjects = drawn.objects;
   const drawnLeaves = visibleLeaves(drawnObjects);
-  const copyLeaves = preflightSuppressed ? [] : exportableCopies(drawnObjects);
+  // A barcode is encoded as its label prints it, so a copy can raise a finding its source does not.
+  const valueFound = findingsByRaiser(
+    preflightSuppressed
+      ? []
+      : valueFindings(
+          preflightLeaves,
+          exportableLeaves(everyLabel.objects),
+          exportableLeaves(checked.objects),
+          { ...previewBinding, dataset, columnMapping },
+          canvasEncoder(scale, effDpmm, preflightLeaves),
+        ),
+  );
   const ownFindings = preflightSuppressed
     ? []
-    : suppressPristineEmpty(
-        [
-          ...computePreflight(preflightLeaves, frameCtx, unit),
-          ...valueFindings(preflightLeaves, { ...previewBinding, dataset, columnMapping }, canvasEncoder(scale, effDpmm)),
-        ],
-        pristineEmptyIds,
-      );
-  const copyFindings = repeatCopyPlacementFindings(copyLeaves, frameCtx, unit);
+    : suppressPristineEmpty([...computePreflight(preflightLeaves, frameCtx, unit), ...valueFound.own], pristineEmptyIds);
+  const copyFindings = preflightSuppressed ? [] : [...repeatCopyPlacementFindings(drawn, frameCtx, unit), ...valueFound.copies];
   // The list names an object once per kind.
   const preflightFindings = [...ownFindings, ...copyFindingsBySource(copyFindings, ownFindings)];
   // Off-label marks pair each off-label finding with its on-screen bbox: a

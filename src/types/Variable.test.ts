@@ -8,6 +8,9 @@ import {
   dbExcelParseOptions,
   isValidVariableName,
   isValidVariablePrompt,
+  isWritableSlot,
+  rowSlotOf,
+  slotOnLabel,
   PROMPT_MAX_LENGTH,
   type ColumnMapping,
   type Variable,
@@ -182,5 +185,24 @@ describe('isValidVariablePrompt', () => {
     for (const prompt of ['', '   ', 'Weight 0 kg', 'Lot, number', 'Größe', 'say "x"', 'a^b', 'a~b', lineBreak, 'a'.repeat(PROMPT_MAX_LENGTH + 1)]) {
       expect(isValidVariablePrompt(prompt), prompt).toBe(false);
     }
+  });
+});
+
+describe("the slots of a row of labels", () => {
+  it("reads the label and the design's slot off a slot of a row, and back", () => {
+    expect(rowSlotOf(101)).toEqual({ fnNumber: 1, labelIndex: 1 });
+    expect(rowSlotOf(1999)).toEqual({ fnNumber: 99, labelIndex: 19 });
+    expect(slotOnLabel(99, 19)).toBe(1999);
+    expect(slotOnLabel(7, 0)).toBe(7);
+  });
+
+  it("reads no label off a slot of the design or one past the last label", () => {
+    expect(rowSlotOf(99)).toBeNull();
+    expect(rowSlotOf(100)).toBeNull();
+    expect(rowSlotOf(2001)).toBeNull();
+  });
+
+  it("accepts every slot ^FN takes but ^FN0", () => {
+    expect([0, 1, 100, 101, 9999, 10000].map(isWritableSlot)).toEqual([false, true, true, true, true, false]);
   });
 });

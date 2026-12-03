@@ -1,10 +1,11 @@
 import { TableCellsIcon, ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { useT } from "../../hooks/useT";
-import { useLabelStore, selectEditorFrozen } from "../../store/labelStore";
+import { useLabelStore, selectEditorFrozen, selectPrintTarget, selectRecordsPerPrint } from "../../store/labelStore";
+import { printSpan, printSpanText } from "@zplab/core/lib/labelsAcross";
 import { datasetDisplayName } from "@zplab/core/types/DataSource";
 import { isDesktopShell } from "../../lib/platform";
 import {
-  buildActiveRow,
+  buildActiveRecord,
   getVariableSource,
   resolveVariableValue,
 } from "@zplab/core/lib/variableBinding";
@@ -25,7 +26,10 @@ export function VariableCsvPanel({
   const dataset = useLabelStore((s) => s.dataset);
   const columnMapping = useLabelStore((s) => s.columnMapping);
   const variables = useLabelStore((s) => s.variables);
-  const setActiveRow = useLabelStore((s) => s.setActiveRow);
+  const stepActivePrint = useLabelStore((s) => s.stepActivePrint);
+  const perPrint = useLabelStore(selectRecordsPerPrint);
+  const hasPrevPrint = useLabelStore((s) => selectPrintTarget(s, -1) !== null);
+  const hasNextPrint = useLabelStore((s) => selectPrintTarget(s, 1) !== null);
   const openMappingModal = useLabelStore((s) => s.openMappingModal);
   const dataSourceRef = useLabelStore((s) => s.dataSourceRef);
   // setActiveRow no-ops while the editor is frozen, so match VariablesPanel
@@ -62,8 +66,8 @@ export function VariableCsvPanel({
 
   const total = dataset.rows.length;
   const mapped = variables.filter((v) => getVariableSource(v, dataset, columnMapping) === "bound").length;
-  const active = buildActiveRow(dataset, columnMapping);
-  const rowNo = total > 0 ? dataset.activeRowIndex + 1 : 0;
+  const active = buildActiveRecord(dataset, columnMapping);
+  const span = printSpan(dataset.activeRowIndex, total, perPrint);
 
   const selectedVar = selectedVarName ? variables.find((v) => v.name === selectedVarName) : undefined;
   const selHeader = selectedVar ? columnMapping?.bindings[selectedVar.id] : undefined;
@@ -82,9 +86,9 @@ export function VariableCsvPanel({
       <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
         <span>{mapped} / {variables.length} {tv.mappedLabel}</span>
         <span className="inline-flex items-center gap-1.5">
-          <button type="button" aria-label={tv.prevRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={rowNo <= 1 || editorFrozen} onClick={() => setActiveRow(dataset.activeRowIndex - 1)}>‹</button>
-          <span className="font-mono text-text">{tv.rowLabel} {rowNo}/{total}</span>
-          <button type="button" aria-label={tv.nextRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={rowNo >= total || editorFrozen} onClick={() => setActiveRow(dataset.activeRowIndex + 1)}>›</button>
+          <button type="button" aria-label={perPrint > 1 ? t.variables.csvBadgePrevLabelRow : tv.prevRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasPrevPrint || editorFrozen} onClick={() => stepActivePrint(-1)}>‹</button>
+          <span className="font-mono text-text">{tv.rowLabel} {total === 0 ? 0 : printSpanText(span)}/{total}</span>
+          <button type="button" aria-label={perPrint > 1 ? t.variables.csvBadgeNextLabelRow : tv.nextRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasNextPrint || editorFrozen} onClick={() => stepActivePrint(1)}>›</button>
         </span>
       </div>
 
@@ -97,7 +101,7 @@ export function VariableCsvPanel({
                 <span className="text-muted"> ← {selHeader}</span>
               </div>
               <div className="text-[10px] text-muted">
-                {tv.rowLabel} {rowNo}: <span className="text-accent font-mono">{selValue}</span> · {tv.fallbackNote}
+                {tv.rowLabel} {dataset.activeRowIndex + 1}: <span className="text-accent font-mono">{selValue}</span> · {tv.fallbackNote}
               </div>
             </>
           ) : (

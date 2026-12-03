@@ -49,6 +49,7 @@ const LOSS_KEY: Record<ImportLossCause, keyof ReportStrings> = {
   fnPartialInsert: 'lossFnPartialInsert',
   recallFormat: 'lossRecallFormat',
   recallSlot: 'lossRecallSlot',
+  fnSlotsTaken: 'lossFnSlotsTaken',
   recallSettings: 'lossRecallSettings',
   droppedHostCommand: 'lossDroppedHostCommand',
   fnPrompt: 'lossFnPrompt',
@@ -104,6 +105,12 @@ export function describeFinding(
   }
   if (f.kind === 'fnDefaultDropped') {
     return { title: tr.fnDefaultDroppedTitleFmt.replace('{fn}', '^FN'), detail: f.command };
+  }
+  if (f.kind === 'rowSlotRenumbered') {
+    return { title: tr.rowSlotRenumberedTitleFmt.replace('{fn}', '^FN'), detail: f.command };
+  }
+  if (f.kind === 'rowDefaultDropped') {
+    return { title: tr.rowDefaultDroppedTitle, detail: f.command };
   }
   if (f.kind === 'unterminatedField') {
     return { title: tr.unterminatedFieldTitleFmt.replace('{fs}', '^FS'), detail: f.command };

@@ -11,7 +11,7 @@ import {
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/16/solid';
-import { useLabelStore, selectEditorFrozen, currentPageLabel } from '../../store/labelStore';
+import { useLabelStore, selectEditorFrozen, selectPrintTarget, selectRecordsPerPrint, currentPageLabel } from '../../store/labelStore';
 import { formatDelivery } from '@zplab/core/lib/storedFormat';
 import { datasetDisplayName, dbRefDisplayName } from '@zplab/core/types/DataSource';
 import { currentDataContext, isCurrentDataContext } from '../../store/datasetActions';
@@ -34,7 +34,7 @@ import { useT } from '../../hooks/useT';
 import type { Translations } from '../../locales';
 import {
   activeCellValue,
-  buildActiveRow,
+  buildActiveRecord,
   getVariableSource,
   type VariableSource,
 } from '@zplab/core/lib/variableBinding';
@@ -55,6 +55,12 @@ export function VariablesPanel() {
   const columnMapping = useLabelStore((s) => s.columnMapping);
   const clearDataset = useLabelStore((s) => s.clearDataset);
   const setActiveRow = useLabelStore((s) => s.setActiveRow);
+  const stepActivePrint = useLabelStore((s) => s.stepActivePrint);
+  const hasPrevPrint = useLabelStore((s) => selectPrintTarget(s, -1) !== null);
+  const hasNextPrint = useLabelStore((s) => selectPrintTarget(s, 1) !== null);
+  const stepsLabelRow = useLabelStore(selectRecordsPerPrint) > 1;
+  const prevStepName = stepsLabelRow ? tv.csvBadgePrevLabelRow : tv.csvBadgePrevRow;
+  const nextStepName = stepsLabelRow ? tv.csvBadgeNextLabelRow : tv.csvBadgeNextRow;
   const setColumnMapping = useLabelStore((s) => s.setColumnMapping);
   const openMappingModal = useLabelStore((s) => s.openMappingModal);
   const openConnectWizard = useLabelStore((s) => s.openConnectWizard);
@@ -89,7 +95,7 @@ export function VariablesPanel() {
   // Active row of the connected dataset; feeds each variable's default-field
   // placeholder. Follows the row stepper because dataset (with its
   // activeRowIndex) is a store subscription.
-  const activeRow = buildActiveRow(dataset, columnMapping);
+  const activeRow = buildActiveRecord(dataset, columnMapping);
 
   const [pendingDelete, setPendingDelete] = useState<Variable | null>(null);
 
@@ -320,11 +326,11 @@ export function VariablesPanel() {
           )}
           {dataset.rows.length > 0 && (
             <div className="flex items-center gap-1 pt-0.5">
-              <Tooltip content={tv.csvBadgePrevRow}>
+              <Tooltip content={prevStepName}>
                 <button
-                  onClick={() => setActiveRow(dataset.activeRowIndex - 1)}
-                  disabled={dataset.activeRowIndex === 0 || rowStepDisabled}
-                  aria-label={tv.csvBadgePrevRow}
+                  onClick={() => stepActivePrint(-1)}
+                  disabled={!hasPrevPrint || rowStepDisabled}
+                  aria-label={prevStepName}
                   className="p-0.5 rounded text-muted hover:text-text hover:bg-surface-2 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon className="w-3.5 h-3.5" />
@@ -344,11 +350,11 @@ export function VariablesPanel() {
                 className="w-10 bg-surface-2 border border-border rounded px-1 py-0 text-[10px] font-mono text-text focus:border-accent focus:outline-none text-center disabled:opacity-30 disabled:cursor-not-allowed"
               />
               <span className="text-muted">/ {dataset.rows.length}</span>
-              <Tooltip content={tv.csvBadgeNextRow}>
+              <Tooltip content={nextStepName}>
                 <button
-                  onClick={() => setActiveRow(dataset.activeRowIndex + 1)}
-                  disabled={dataset.activeRowIndex === dataset.rows.length - 1 || rowStepDisabled}
-                  aria-label={tv.csvBadgeNextRow}
+                  onClick={() => stepActivePrint(1)}
+                  disabled={!hasNextPrint || rowStepDisabled}
+                  aria-label={nextStepName}
                   className="p-0.5 rounded text-muted hover:text-text hover:bg-surface-2 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronRightIcon className="w-3.5 h-3.5" />

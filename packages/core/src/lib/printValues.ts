@@ -1,11 +1,11 @@
 import { exportableLeaves, pageLabelConfig, type LabelObject, type Page } from "../types/Group";
 import type { LabelConfig } from "../types/LabelConfig";
-import { stripMarkerDelimiters, type ColumnMapping, type Variable } from "../types/Variable";
+import { baseVariableOf, stripMarkerDelimiters, type ColumnMapping, type Variable } from "../types/Variable";
 import { dropPageOverlays } from "./pageOverlay";
 import { boundColumnIndex } from "./variableBinding";
 import { countBindings } from "./variableField";
 import { recallOnlyPath } from "./storedFormat";
-import { storedFormatSlots } from "./zplGenerator";
+import { storedFormatSlotVariables } from "./zplGenerator";
 
 type Dataset = { headers: readonly string[]; rows: readonly unknown[] } | null;
 type Mapping = Pick<ColumnMapping, "bindings"> | null;
@@ -43,9 +43,10 @@ export function askedByZplJob(
   const filled = new Set<Variable>();
   for (const page of pages) {
     const pageLabel = pageLabelConfig(label, page);
-    const slots = recallOnlyPath(pageLabel) === undefined ? undefined : storedFormatSlots(pageLabel, page.objects, variables);
+    // A field on a later label of a row fills the slot of that label.
+    const slotted = recallOnlyPath(pageLabel) === undefined ? undefined : new Set(storedFormatSlotVariables(pageLabel, page.objects, variables).map((v) => baseVariableOf(v).id));
     for (const v of askedVariables(variables, [page], dataset, columnMapping)) {
-      if (!slots || slots.has(v.fnNumber)) filled.add(v);
+      if (!slotted || slotted.has(v.id)) filled.add(v);
     }
   }
   return variables.filter((v) => filled.has(v));

@@ -12,6 +12,7 @@ import { isBarcode, isRightAnchoredField } from "@zplab/core/lib/objectBounds";
 import { boxCornerRadii } from "@zplab/core/lib/shapeGeometry";
 import {
   computePreflight,
+  findingsByRaiser,
   repeatCopyPlacementFindings,
   copyFindingsBySource,
   gs1NormalizationFindings,
@@ -32,7 +33,7 @@ import { isControlBody } from "@zplab/core/types/controlKey";
 import { markerRe } from "@zplab/core/types/Variable";
 import { CLOCK_BODY_RE } from "@zplab/core/types/clockMarker";
 import { clockBodyLength } from "@zplab/core/lib/fcTemplate";
-import { exportableCopies, inPrintOrder, type RepeatCtx } from "@zplab/core/lib/repeatCopies";
+import { inPrintOrder } from "@zplab/core/lib/repeatCopies";
 import {
   exportableLeaves,
   getAllLeaves,
@@ -86,12 +87,6 @@ const toWarning =
     ...(f.detail !== undefined ? { detail: f.detail } : {}),
   });
 
-/** Off-label copies of repeating objects under the id of the object they repeat. */
-function copyPlacementFindings(objects: LabelObject[], ctx: ObjectBoundsCtx & RepeatCtx, own: readonly PreflightFinding[]): PreflightFinding[] {
-  const copyLeaves = exportableCopies(inPrintOrder(objects, ctx));
-  return copyFindingsBySource(repeatCopyPlacementFindings(copyLeaves, ctx, "mm"), own);
-}
-
 function preflightOf(
   objects: LabelObject[],
   label: PageLabel,
@@ -103,15 +98,23 @@ function preflightOf(
   const warn = toWarning(pageIndex);
   const ctx = { label, measured, variables };
   const own = computePreflight(leaves, ctx, "mm");
+  const printed = inPrintOrder(objects, ctx);
+  // Not keyed on the probe, since a bad EAN measures fine and still fails to encode.
+  const value = findingsByRaiser(
+    valueFindings(
+      leaves,
+      exportableLeaves(printed.objects),
+      exportableLeaves(printed.objects),
+      { variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null },
+      (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
+    ),
+  );
+  // A copy's finding goes under the object it repeats.
+  const ofCopies = copyFindingsBySource([...repeatCopyPlacementFindings(printed, ctx, "mm"), ...value.copies], [...own, ...value.own]);
   return [
     ...own.map(warn),
-    ...copyPlacementFindings(objects, ctx, own).map(warn),
-    // Not keyed on the probe, since a bad EAN measures fine and still fails to encode.
-    ...valueFindings(
-      leaves,
-      { variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null },
-      (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
-    ).map(warn),
+    ...value.own.map(warn),
+    ...ofCopies.map(warn),
     ...gs1NormalizationFindings(leaves).map(warn),
     ...templateFieldFindings(leaves, variables).map(warn),
   ];

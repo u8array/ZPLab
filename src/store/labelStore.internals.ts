@@ -1,9 +1,10 @@
 import { cloneTree, isGroup, type LabelObject, type Page } from '@zplab/core/types/Group';
 import type { ObjectChanges } from '@zplab/core/types/LabelObject';
-import { NON_EMITTING_CONFIG_FIELDS } from '@zplab/core/types/LabelConfig';
+import { NON_EMITTING_CONFIG_FIELDS, type LabelConfig } from '@zplab/core/types/LabelConfig';
 import { isLocaleCode, type LocaleCode } from '../locales';
 export { rewriteTemplateMarkers, rewriteTemplateMarkersMap } from '@zplab/core/lib/templateObjects';
 import { applyChanges, changesNothing } from '@zplab/core/lib/anchorRepin';
+import { movesRowSlots } from '@zplab/core/lib/labelsAcross';
 import type { DeviceFontLabel } from '@zplab/core/lib/customFonts';
 import { probeBarcodeFootprint } from './anchorRepin';
 
@@ -46,11 +47,8 @@ export function changedConfigKeys(prev: Record<string, unknown>, patch: Record<s
 /** True when a config patch changes a field that reaches emitted ZPL. Used to
  *  drop page overlays: until config-segment linkage lands, an overlay replays
  *  config verbatim, so an emit-affecting edit must force full regeneration. */
-export function configPatchAffectsEmit(
-  prev: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): boolean {
-  return changedConfigKeys(prev, patch).some((k) => !NON_EMITTING_CONFIG_KEYS.has(k));
+export function configPatchAffectsEmit(prev: LabelConfig, patch: Partial<LabelConfig>): boolean {
+  return movesRowSlots(prev, { ...prev, ...patch }) || changedConfigKeys(prev, patch).some((k) => !NON_EMITTING_CONFIG_KEYS.has(k));
 }
 
 export function applyObjectChanges(

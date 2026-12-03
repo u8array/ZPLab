@@ -2,7 +2,7 @@
  *  committing to a parsed type. Migrations and the JSON-import path
  *  both need to visit leaves before the schema is locked in, so the
  *  walkers must accept `unknown`. */
-import { isValidVariableName, markerOf } from "../types/Variable";
+import { defaultVariableName, isValidVariableName, markerOf } from "../types/Variable";
 import { renameTemplateMarkers } from "./fnTemplate";
 
 interface UnknownNode {
@@ -93,7 +93,7 @@ export function foldSerialLeaf(leaf: UnknownNode): void {
 /** Pick a marker-safe, unique name: valid names keep their trimmed form, invalid
  *  ones fall back to `field_<fn>`; collisions get a `_n` suffix. Mutates `taken`. */
 function pickSafeName(original: string, fn: number, taken: Set<string>): string {
-  const base = isValidVariableName(original) ? original.trim() : `field_${fn}`;
+  const base = isValidVariableName(original) ? original.trim() : defaultVariableName(fn);
   let name = base;
   for (let n = 2; taken.has(name); n++) name = `${base}_${n}`;
   taken.add(name);

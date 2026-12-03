@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, storedFormatSlots } from "./zplGenerator";
+import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, storedFormatSlotVariables } from "./zplGenerator";
 import { pageLabelConfig } from "../types/Group";
 import type { LabelObject } from "../types/Group";
 import type { LabelConfig, PageLabel } from "../types/LabelConfig";
@@ -62,7 +62,7 @@ describe("a page that does not store its own format", () => {
 
   it("reads the declared slots off the stored block, so a field the export skips declares none", () => {
     const hidden = { ...text("lot"), includeInExport: false } as LabelObject;
-    expect([...storedFormatSlots(pageLabelConfig(label, page("setup")), [text("sku"), hidden], variables)]).toEqual([1]);
+    expect(storedFormatSlotVariables(pageLabelConfig(label, page("setup")), [text("sku"), hidden], variables).map((v) => v.fnNumber)).toEqual([1]);
   });
 
   it("stores the format for the setup script with every slot bare and without the uploads a job ships", () => {

@@ -1,7 +1,7 @@
 import {
-  FN_NUMBER_MIN,
-  FN_NUMBER_MAX,
+  defaultVariableName,
   isValidVariableName,
+  isWritableSlot,
   markerOf,
   type Variable,
 } from "../../types/Variable";
@@ -161,7 +161,7 @@ export function createCloseField(
     // The ^FX hint is untrusted: reject marker-unsafe / reserved names (e.g.
     // `clock:Y`, `sku»oops`) so the content-marker model stays consistent.
     const hinted = variableNameFromComment(commentHint);
-    const base = hinted && isValidVariableName(hinted) ? hinted : `field_${fnNumber}`;
+    const base = hinted && isValidVariableName(hinted) ? hinted : defaultVariableName(fnNumber);
     const v: Variable = {
       id: newId(),
       name: claimVariableName(s, base),
@@ -181,7 +181,7 @@ export function createCloseField(
     while ((m = embedRe.exec(payload)) !== null) {
       if (!m[1]) continue;
       const n = parseInt(m[1], 10);
-      if (n < FN_NUMBER_MIN || n > FN_NUMBER_MAX) continue;
+      if (!isWritableSlot(n)) continue;
       // A range insert takes PART of the slot; the model has no range
       // vocabulary, so the collapse loses information. Bytes compare against
       // the canonical emit form, so any variance counts (#02# included).

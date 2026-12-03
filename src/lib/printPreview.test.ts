@@ -4,6 +4,7 @@ import type { PageLabel } from "@zplab/core/types/LabelConfig";
 import { pageLabelConfig, type LabelObject } from "@zplab/core/types/Group";
 import { importZplText } from "@zplab/core/lib/zplImportService";
 import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
+import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 
 const label = { widthMm: 100, heightMm: 50, dpmm: 8 } as PageLabel;
 
@@ -89,5 +90,27 @@ describe("buildPreviewZpl on a row of labels", () => {
     const printed = order(generateMultiPageZPL(liner, [shown]));
     expect(printed).toEqual(["^FO20,30", "^FO276,30", "^FO532,30", "^FO280,35"]);
     expect(order(buildPreviewZpl(pageLabelConfig(liner, shown), shown.objects, [], null))).toEqual(printed);
+  });
+});
+
+describe("buildPreviewZpl on a row of separate labels", () => {
+  const row = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } } as PageLabel;
+  const sku = { id: "v", name: "sku", fnNumber: 1, defaultValue: "DEF" };
+  const dataset = { headers: ["SKU"], rows: [["a"], ["b"], ["c"]] };
+  const mapping = { bindings: { v: "SKU" }, headerSnapshot: ["SKU"] };
+  const field = (): LabelObject[] => {
+    const [text] = importZplText("^XA\n^FO20,30^A0N,30,30^FDx^FS\n^XZ", 8).pages[0]?.objects ?? [];
+    return [{ ...text, repeat: true, props: { ...(text as { props: object }).props, content: "«sku»" } } as LabelObject];
+  };
+  const fields = (zpl: string) => zpl.match(/\^FO\d+,\d+|\^FD[^^]*/g) ?? [];
+
+  it("shows every label the record it prints", () => {
+    const active = buildActiveRow({ ...dataset, activeRowIndex: 1 }, mapping, row);
+    expect(fields(buildPreviewZpl(row, field(), [sku], active))).toEqual(["^FO20,30", "^FDa", "^FO276,30", "^FDb"]);
+  });
+
+  it("shows no label past the last record, like the batch", () => {
+    const active = buildActiveRow({ ...dataset, activeRowIndex: 2 }, mapping, row);
+    expect(fields(buildPreviewZpl(row, field(), [sku], active))).toEqual(["^FO20,30", "^FDc"]);
   });
 });

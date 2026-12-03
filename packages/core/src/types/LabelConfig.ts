@@ -231,6 +231,8 @@ export const labelConfigSchema = z.object({
     .object({
       count: z.number().int().min(1).max(LABELS_ACROSS_MAX),
       gapMm: z.number().min(0),
+      /** Every label of the row is a label of its own, so a repeating counter counts on from label to label. */
+      separate: z.boolean().optional(),
     })
     .optional(),
   /** Emit x,y,1 (^FO/^FT) for right-justified 1D barcodes so the PRINTER
@@ -399,7 +401,9 @@ export const LABEL_CONFIG_FIELDS = {
   // dot value, so it is neither a per-label override nor itself scaled.
   dpmm: { scope: 'design', emits: true, scales: 'never' },
   safeAreaMm: { scope: 'design', emits: false, scales: 'never' },
-  // A repeating object prints by it, but its copies are generated on every export.
+  // A repeating object prints on every label of the row, but what each label prints is derived on every export,
+  // and a counter that changes there counts as changed and emits anew instead of replaying the imported bytes.
+  // A row of separate labels is the exception, see movesRowSlots.
   labelsAcross: { scope: 'design', emits: false, scales: 'never' },
   emit1dZJustify: { scope: 'design', emits: true, scales: 'never' },
   printQuantity: { scope: 'perLabel', emits: true, scales: 'never', perFormat: true },
