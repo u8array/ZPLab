@@ -8,7 +8,7 @@ drifts from the locked dependencies.
 
 ## Overview
 
-- MIT License (439)
+- MIT License (440)
 - Unicode License v3 (19)
 - Apache License 2.0 (7)
 - BSD 3-Clause "New" or "Revised" License (5)
@@ -5087,6 +5087,7 @@ SOFTWARE.
 Used by:
 
 - [cfb 0.14.0](https://github.com/mdsteele/rust-cfb)
+- [cfb 0.16.0](https://github.com/mdsteele/rust-cfb)
 ````
 MIT License
 
@@ -6730,7 +6731,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.38.0](https://github.com/tafia/calamine)
+- [calamine 0.39.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)
