@@ -20,6 +20,8 @@ export function AcrossFields({ label, onUpdate, unit }: Props) {
   const across = label.labelsAcross;
   const active = across !== undefined && across.count > 1 ? across : null;
   const widthMm = acrossWidthMm(label);
+  // A ticked option stays open so a narrowed liner can still drop it.
+  const locked = widthMm === null && !active?.separate;
   return (
     <div className="flex flex-col gap-1">
       <NumberInput
@@ -57,10 +59,11 @@ export function AcrossFields({ label, onUpdate, unit }: Props) {
       )}
       {active && widthMm === null && <p className="text-[10px] leading-snug text-error">{t.label.labelsAcrossTooNarrow}</p>}
       {active && (
-        <label className="flex items-start gap-2 cursor-pointer">
+        <label className={`flex items-start gap-2 ${locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
           <input
             type="checkbox"
             className="mt-0.5 accent-accent"
+            disabled={locked}
             checked={active.separate ?? false}
             onChange={(e) => onUpdate({ labelsAcross: { ...active, separate: e.target.checked || undefined } })}
           />

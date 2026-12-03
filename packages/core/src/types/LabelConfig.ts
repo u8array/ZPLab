@@ -403,6 +403,7 @@ export const LABEL_CONFIG_FIELDS = {
   safeAreaMm: { scope: 'design', emits: false, scales: 'never' },
   // A repeating object prints on every label of the row, but what each label prints is derived on every export,
   // and a counter that changes there counts as changed and emits anew instead of replaying the imported bytes.
+  // A row of separate labels is the exception, see movesRowSlots.
   labelsAcross: { scope: 'design', emits: false, scales: 'never' },
   emit1dZJustify: { scope: 'design', emits: true, scales: 'never' },
   printQuantity: { scope: 'perLabel', emits: true, scales: 'never', perFormat: true },

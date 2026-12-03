@@ -11,7 +11,7 @@ import {
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/16/solid';
-import { useLabelStore, selectEditorFrozen, selectPrintTarget, currentPageLabel } from '../../store/labelStore';
+import { useLabelStore, selectEditorFrozen, selectPrintTarget, selectRecordsPerPrint, currentPageLabel } from '../../store/labelStore';
 import { formatDelivery } from '@zplab/core/lib/storedFormat';
 import { datasetDisplayName, dbRefDisplayName } from '@zplab/core/types/DataSource';
 import { currentDataContext, isCurrentDataContext } from '../../store/datasetActions';
@@ -58,6 +58,9 @@ export function VariablesPanel() {
   const stepActivePrint = useLabelStore((s) => s.stepActivePrint);
   const hasPrevPrint = useLabelStore((s) => selectPrintTarget(s, -1) !== null);
   const hasNextPrint = useLabelStore((s) => selectPrintTarget(s, 1) !== null);
+  const stepsLabelRow = useLabelStore(selectRecordsPerPrint) > 1;
+  const prevStepName = stepsLabelRow ? tv.csvBadgePrevLabelRow : tv.csvBadgePrevRow;
+  const nextStepName = stepsLabelRow ? tv.csvBadgeNextLabelRow : tv.csvBadgeNextRow;
   const setColumnMapping = useLabelStore((s) => s.setColumnMapping);
   const openMappingModal = useLabelStore((s) => s.openMappingModal);
   const openConnectWizard = useLabelStore((s) => s.openConnectWizard);
@@ -323,11 +326,11 @@ export function VariablesPanel() {
           )}
           {dataset.rows.length > 0 && (
             <div className="flex items-center gap-1 pt-0.5">
-              <Tooltip content={tv.csvBadgePrevRow}>
+              <Tooltip content={prevStepName}>
                 <button
                   onClick={() => stepActivePrint(-1)}
                   disabled={!hasPrevPrint || rowStepDisabled}
-                  aria-label={tv.csvBadgePrevRow}
+                  aria-label={prevStepName}
                   className="p-0.5 rounded text-muted hover:text-text hover:bg-surface-2 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon className="w-3.5 h-3.5" />
@@ -347,11 +350,11 @@ export function VariablesPanel() {
                 className="w-10 bg-surface-2 border border-border rounded px-1 py-0 text-[10px] font-mono text-text focus:border-accent focus:outline-none text-center disabled:opacity-30 disabled:cursor-not-allowed"
               />
               <span className="text-muted">/ {dataset.rows.length}</span>
-              <Tooltip content={tv.csvBadgeNextRow}>
+              <Tooltip content={nextStepName}>
                 <button
                   onClick={() => stepActivePrint(1)}
                   disabled={!hasNextPrint || rowStepDisabled}
-                  aria-label={tv.csvBadgeNextRow}
+                  aria-label={nextStepName}
                   className="p-0.5 rounded text-muted hover:text-text hover:bg-surface-2 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <ChevronRightIcon className="w-3.5 h-3.5" />

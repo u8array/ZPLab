@@ -7,6 +7,8 @@ import { LABELS_ACROSS_MAX } from "./LabelConfig";
 /** The slots a variable of a design may take, the classic ZPL ^FN bounds. */
 export const FN_NUMBER_MIN = 1;
 export const FN_NUMBER_MAX = 99;
+/** The last slot ^FN takes, spec p.200. */
+const FN_SOURCE_MAX = 9999;
 
 export const variableSchema = z.object({
   id: z.string(),
@@ -34,6 +36,9 @@ export const baseVariableOf = (variable: PrintedVariable): Variable => variable.
 /** The index of the label whose record the variable reads. */
 export const labelIndexOf = (variable: Pick<PrintedVariable, "source">): number => variable.source?.labelIndex ?? 0;
 
+/** How many records a print reads, one more than the highest label index. */
+export const recordsRead = (variables: readonly PrintedVariable[]): number => variables.reduce((n, v) => Math.max(n, labelIndexOf(v) + 1), 1);
+
 // The slots of a label lie above every slot of the label before, so a slot names its variable without the design.
 // A full row of LABELS_ACROSS_MAX labels reaches ^FN1999, inside the 0 to 9999 of the spec, p.200.
 const ROW_FN_STEP = FN_NUMBER_MAX + 1;
@@ -48,8 +53,8 @@ export function rowSlotOf(fnNumber: number): { fnNumber: number; labelIndex: num
   return labelIndex >= 1 && labelIndex < LABELS_ACROSS_MAX && isUsableSlot(base) ? { fnNumber: base, labelIndex } : null;
 }
 
-/** Whether a source may write the slot, one of the design or of a later label of a row. */
-export const isWritableSlot = (fnNumber: number): boolean => isUsableSlot(fnNumber) || rowSlotOf(fnNumber) !== null;
+/** Whether a source may write the slot, from `FN_NUMBER_MIN` to `FN_SOURCE_MAX`. */
+export const isWritableSlot = (fnNumber: number): boolean => Number.isInteger(fnNumber) && fnNumber >= FN_NUMBER_MIN && fnNumber <= FN_SOURCE_MAX;
 
 /** The name a variable takes from its slot where the source gives none. */
 export const defaultVariableName = (fnNumber: number): string => `field_${fnNumber}`;

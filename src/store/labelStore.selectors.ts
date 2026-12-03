@@ -214,7 +214,7 @@ export const selectEditorFrozen = (s: LabelState): boolean =>
  *  no different from a single label: needs loaded rows and at least one LIVE
  *  binding (else an all-orphan mapping just prints N identical defaults). */
 export const selectBatchInputs = (
-  s: LabelState,
+  s: Pick<LabelState, "dataset" | "columnMapping" | "variables">,
 ): { dataset: Dataset; mapping: ColumnMapping } | null => {
   const { dataset, columnMapping } = s;
   if (!dataset || dataset.rows.length === 0) return null;

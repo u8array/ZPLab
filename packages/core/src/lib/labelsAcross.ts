@@ -96,6 +96,13 @@ export function printSpanText(span: { first: number; last: number }): string {
   return spansRecords(span) ? `${span.first}–${span.last}` : String(span.first);
 }
 
+/** Whether a change of the row renumbers slots, which a row of separate labels does. */
+export function movesRowSlots(before: AcrossLabel, after: AcrossLabel): boolean {
+  const [a, b] = [before.labelsAcross, after.labelsAcross];
+  const same = a?.count === b?.count && a?.gapMm === b?.gapMm && a?.separate === b?.separate;
+  return !same && (a?.separate === true || b?.separate === true);
+}
+
 /** How many labels a short print reaches, undefined where the row is full or there is no print. */
 export function labelsReached(label: AcrossLabel, print: { records: readonly unknown[] } | null): number | undefined {
   return print && print.records.length < recordsPerPrint(label) ? print.records.length : undefined;

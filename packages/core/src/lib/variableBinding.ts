@@ -1,6 +1,6 @@
 import type { LabelObject } from "../types/Group";
-import { baseVariableOf, bindingId, labelIndexOf, markerOf, type ColumnMapping, type PrintedVariable, type Variable } from "../types/Variable";
-import { resolveTemplateMarkers } from "./fnTemplate";
+import { baseVariableOf, bindingId, labelIndexOf, markerOf, recordsRead, type ColumnMapping, type PrintedVariable, type Variable } from "../types/Variable";
+import { extractTemplateRefs, resolveTemplateMarkers } from "./fnTemplate";
 import { printStart, recordsOfPrint, recordsPerPrint, type AcrossLabel } from "./labelsAcross";
 import { channelDatesFrom, hasClockMarkers, resolveClockMarkers } from "./fcTemplate";
 import { clockDatesThunk, resolveMarkerChain, type CtrlParity, type ClockResolveCtx } from "./markerResolve";
@@ -144,21 +144,35 @@ export function resolveForRow(
   });
 }
 
+/** The indexes of the records the label at `labelIndex` prints. */
+function recordsOnLabel(labelIndex: number, variables: readonly PrintedVariable[], dataset: { rows: readonly unknown[] }): number[] {
+  const perPrint = recordsRead(variables);
+  return dataset.rows.flatMap((_, index) => (index % perPrint === labelIndex ? [index] : []));
+}
+
+/** The indexes of the records the markers in `texts` read, on the label the highest of their variables sits. */
+export function recordsReadBy(texts: readonly string[], variables: readonly PrintedVariable[], dataset: { rows: readonly unknown[] }): number[] {
+  const names = new Set(texts.flatMap(extractTemplateRefs));
+  const labelIndex = variables.reduce((highest, v) => (names.has(v.name) ? Math.max(highest, labelIndexOf(v)) : highest), 0);
+  return recordsOnLabel(labelIndex, variables, dataset);
+}
+
 /** Every value a variable's marker can substitute at print time: its default
- *  plus, when bound, all cells of its dataset column. One tested place for the
- *  column-lookup/row-walk that validation consumers share. */
+ *  plus, when bound, the cells of its dataset column in the records its label prints.
+ *  `variables` are those of the print. One tested place for the column-lookup/row-walk that validation consumers share. */
 export function variableSubstitutions(
-  variable: Variable,
+  variable: PrintedVariable,
+  variables: readonly PrintedVariable[],
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null,
   columnMapping: ColumnMapping | null,
 ): string[] {
   const out = [variable.defaultValue];
   const col = boundColumnIndex(variable, dataset, columnMapping);
   if (col === -1 || !dataset) return out;
-  for (const row of dataset.rows) {
+  for (const index of recordsOnLabel(labelIndexOf(variable), variables, dataset)) {
     // An empty cell prints as empty (no default fallback), so it IS a
     // substitution; a short row's missing cell prints empty too.
-    out.push(row[col] ?? "");
+    out.push(dataset.rows[index]?.[col] ?? "");
   }
   return out;
 }

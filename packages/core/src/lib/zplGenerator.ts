@@ -27,9 +27,9 @@ import { formatLabelMetaComment, labelMetaOf } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
 import type { ZplEmitContext } from '../types/ZplEmit';
-import { labelIndexOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
+import { baseVariableOf, labelIndexOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
 import { exportableLeaves, isGroup, pageLabelConfig, withoutStoredFormat, type LabelObject, type LeafObject, type Page } from '../types/Group';
-import { printedPage, printedRow, type PrintedRow } from './repeatCopies';
+import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
 import { labelsReached, printsOf, recordsPerPrint, variablesOnRow } from './labelsAcross';
 import { repeatCopySource } from './repeatCopyId';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
@@ -250,7 +250,10 @@ export function generateMultiPageZplWithMap(
   design: readonly DesignVariable[] = variables,
 ): { text: string; spans: EmitSpan[]; blocks: BlockSpan[] } {
   // Before any walk, so replay, upload ledger and regeneration share one object list.
-  const printed = designPages.map((p) => printedPage(p, label, variables));
+  const printed = designPages.map((p) => {
+    const { page, row } = printedPage(p, label, variables);
+    return { page, row: askedWhereEmitted(pageLabelConfig(label, p), row) };
+  });
   const pages = printed.map((p) => p.page);
   let out = '';
   const spans: EmitSpan[] = [];
@@ -905,6 +908,24 @@ const shiftedByLabelHome = (label: PageLabel, objects: LabelObject[], variables:
 const slotLeaves = (label: PageLabel, shifted: LabelObject[], variables: readonly Variable[]): LeafObject[] =>
   exportableLeaves(shifted).filter((o) => !rotatedQrGraphic(o, variables, clockCtxFromLabel(label)));
 
+/** The row with each prompt on the first label whose field takes a slot. */
+function askedWhereEmitted(label: PageLabel, row: PrintedRow): PrintedRow {
+  if (!row.variables.some((v) => v.prompt !== undefined)) return row;
+  const emitted = slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
+  const read = new Set(emitted.flatMap((leaf) => extractTemplateRefs(getObjectStringContent(leaf) ?? '')));
+  const asked = new Set<Variable>();
+  const asking = new Set<PrintedVariable>();
+  for (const v of row.variables) {
+    const base = baseVariableOf(v);
+    if (base.prompt === undefined || read.has(base.name) || !read.has(v.name) || asked.has(base)) continue;
+    asked.add(base);
+    asking.add(v);
+  }
+  return asking.size === 0 ? row : { ...row, variables: row.variables.map((v) => (asking.has(v) ? { ...v, prompt: baseVariableOf(v).prompt } : v)) };
+}
+
+const emittedRow = (objects: LabelObject[], ctx: RepeatCtx & { label: PageLabel }, reach?: number): PrintedRow => askedWhereEmitted(ctx.label, printedRow(objects, ctx, reach));
+
 /** The leaves of a page that take a slot in its stored format. */
 export function storedFormatSlotLeaves(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): LeafObject[] {
   const row = printedRow(objects, { label, variables });
@@ -1014,7 +1035,7 @@ function recallFields(recalls: readonly RecallEntry[], records?: Records): strin
 
 /** The ^DF frame the setup script stores for a page, every slot bare and the preamble stripped. */
 export function generateStoredFormatBlock(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[] = []): string {
-  const { template } = planRecalls(label, printedRow(objects, { label, variables }), NO_ROWS, NO_BINDINGS);
+  const { template } = planRecalls(label, emittedRow(objects, { label, variables }), NO_ROWS, NO_BINDINGS);
   return template.block.slice(template.preamble?.length ?? 0);
 }
 
@@ -1029,7 +1050,7 @@ function shortRowBlock(
   shippedUploads: ReadonlySet<string>,
   shippedFonts: Set<string>,
 ): string {
-  const row = printedRow(objects, { label, variables }, reach);
+  const row = emittedRow(objects, { label, variables }, reach);
   const valued = row.variables.map((v) => ({ ...v, defaultValue: resolveVariableValue(v, print) }));
   // A recall asks the field questions through its format, so a short row asks them itself.
   const hostCommands = block === 'first' ? label.hostCommands : splitHostCommands(label.hostCommands).field;
@@ -1051,7 +1072,7 @@ export function generateBatchZpl(
   columnMapping: { bindings: Record<string, string> },
   design: readonly DesignVariable[] = variables,
 ): string {
-  const row = printedRow(objects, { label, variables });
+  const row = emittedRow(objects, { label, variables });
   const shippedFonts = new Set<string>();
   const { template, path, recalls: planned } = planRecalls(label, row, dataset, columnMapping, shippedFonts);
   const stores = recallOnlyPath(label) === undefined;
@@ -1104,7 +1125,7 @@ function shiftObjectsByHome(
  *  home/top shift (dropping negative origins) and the template/clock emit
  *  context, but emits no ^XA / label config / ^XZ. */
 export function planFieldEmission(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[] = []): { headerLines: string[]; bodies: EmittedBody[] } {
-  return planRowEmission(label, printedRow(objects, { label, variables }));
+  return planRowEmission(label, emittedRow(objects, { label, variables }));
 }
 
 function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>): { headerLines: string[]; bodies: EmittedBody[] } {
@@ -1144,7 +1165,7 @@ export function generateZPL(
   // Public single-block entry: callers own the page scope (generateMultiPageZPL
   // folds ^JM itself, the app passes currentPageLabel), so the brand starts here.
   const pageLabel = designAsPageLabel(label);
-  return generateZplBlock(pageLabel, printedRow(objects, { label: pageLabel, variables })).block;
+  return generateZplBlock(pageLabel, emittedRow(objects, { label: pageLabel, variables })).block;
 }
 
 /** Model emit plus the format head it wrote. The head is exact by construction

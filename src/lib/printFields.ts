@@ -10,8 +10,9 @@ import { exportableLeaves, pageLabelConfig } from "@zplab/core/types/Group";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
 import { baseVariableOf, type Variable } from "@zplab/core/types/Variable";
 import { printedRow } from "@zplab/core/lib/repeatCopies";
-import type { LabelState } from "../store/labelStore";
-import { sendsZpl, type OutputRoute } from "./outputChoice";
+import { labelsReached } from "@zplab/core/lib/labelsAcross";
+import { selectBatchInputs, type LabelState } from "../store/labelStore";
+import { sendsZpl, writesEveryRecord, type OutputRoute } from "./outputChoice";
 
 /** An asked variable holding the value it prints, and the findings on that value. */
 export interface PrintField {
@@ -38,18 +39,22 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
   if (asked.length === 0) return [];
   const askedIds = new Set(asked.map((v) => v.id));
   const found = new Map<string, PreflightFinding[]>();
+  const read = new Set<string>();
+  const batch = selectBatchInputs(doc);
   for (const page of written) {
     const pageLabel = pageLabelConfig(label, page);
     const dpmm = effectiveDpmm(pageLabel);
     // Only the slots of the format the printer holds take a typed value.
     const reached = sendsZpl(route) && recallOnlyPath(pageLabel) !== undefined ? new Set(storedFormatSlotLeaves(pageLabel, page.objects, variables).map((leaf) => leaf.id)) : null;
-    // Every label of a row prints its own record.
-    const row = printedRow(page.objects, { label: pageLabel, variables: printed });
+    const active = buildActiveRow(dataset, columnMapping, pageLabel);
+    // Every label of a row prints its own record, and a job of fewer records than labels reaches only as many.
+    const print = writesEveryRecord(route) ? batch && { records: batch.dataset.rows } : active;
+    const row = printedRow(page.objects, { label: pageLabel, variables: printed }, labelsReached(pageLabel, print));
     const leaves = exportableLeaves(row.objects).filter((leaf) => reached?.has(leaf.id) ?? true);
     // Only a field of an asked variable shows a finding, so the encoder runs on that field alone.
     const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, row.variables).some((v) => askedIds.has(baseVariableOf(v).id))).map((leaf) => leaf.id));
-    const active = buildActiveRow(dataset, columnMapping, pageLabel);
-    const findings = valueFindings(leaves, leaves, { variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
+    for (const leaf of leaves) for (const v of fieldVariableRefs(leaf, row.variables)) read.add(baseVariableOf(v).id);
+    const findings = valueFindings(leaves, leaves, leaves, { variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));
@@ -59,5 +64,5 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
       found.set(id, seen);
     }
   }
-  return printed.filter((v) => askedIds.has(v.id)).map((variable) => ({ variable, findings: found.get(variable.id) ?? [] }));
+  return printed.filter((v) => askedIds.has(v.id) && read.has(v.id)).map((variable) => ({ variable, findings: found.get(variable.id) ?? [] }));
 }

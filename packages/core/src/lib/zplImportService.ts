@@ -12,12 +12,14 @@ import { mergeSetupEntries } from "./setupEntries";
 import { releaseStaged, stageImages, type CachedImage } from "./imageCache";
 import { newId } from "./ids";
 import type { ImportLossCause } from "../catalog";
-import { renameTemplateMarkers } from "./fnTemplate";
+import { extractTemplateRefs, renameTemplateMarkers } from "./fnTemplate";
 import { PER_FORMAT_ZPL_FIELDS, type CustomFontMapping, type JmDensity, type LabelConfig } from "../types/LabelConfig";
 import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfile, type SetupGraphic } from "../types/PrinterProfile";
-import { exportableLeaves, type LabelObject, type Page, isGroup } from "../types/Group";
+import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
 import { defaultVariableName, isUsableSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
-import { recordsPerPrint, type AcrossLabel } from "./labelsAcross";
+import { recordsPerPrint } from "./labelsAcross";
+import { homeLabelIndex } from "./repeatCopies";
+import { getObjectStringContent } from "./variableBinding";
 import { substituteTemplateMarkersMap } from "./templateObjects";
 import type { DatasetInput } from "../types/DataSource";
 import { BARCODE_1D_TYPES } from "../registry";
@@ -99,9 +101,19 @@ const onRowOf = (fnNumber: number, perPrint: number): ReturnType<typeof rowSlotO
   return slot && slot.labelIndex < perPrint ? slot : null;
 };
 
-/** The page's slots by the design slot each stands for. */
-function designSlotsOf(written: readonly Variable[], perPrint: number): { slots: RowSlot[]; folded: RowSlot[] } {
-  const placed = written.map((v) => ({ v, onRow: onRowOf(v.fnNumber, perPrint) }));
+/** Whether every field of the page that reads the variable lies on the label at `labelIndex` of the row. */
+function readOnLabel(variable: Variable, labelIndex: number, page: ParsedPage, printed: LabelConfig): boolean {
+  const ctx = { label: pageLabelConfig(printed, {}), variables: page.variables };
+  const reads = (leaf: LabelObject) => extractTemplateRefs(getObjectStringContent(leaf) ?? "").includes(variable.name);
+  return getAllLeaves(page.objects).every((leaf) => !reads(leaf) || homeLabelIndex(leaf, ctx) === labelIndex);
+}
+
+/** The page's slots by the design slot each stands for. `printed` is the open design at the density and size the page prints with. */
+function designSlotsOf(page: ParsedPage, printed: LabelConfig | undefined): { slots: RowSlot[]; folded: RowSlot[] } {
+  const placed = page.variables.map((v) => {
+    const onRow = printed ? onRowOf(v.fnNumber, recordsPerPrint(printed)) : null;
+    return { v, onRow: onRow && printed && readOnLabel(v, onRow.labelIndex, page, printed) ? onRow : null };
+  });
   const held = new Set(placed.flatMap(({ v, onRow }) => (onRow ? [] : [v.fnNumber])));
   const slots: RowSlot[] = [];
   const folded: RowSlot[] = [];
@@ -141,12 +153,12 @@ function foldRecallPages(pages: readonly ParsedPage[]): RecallFold | null {
 }
 
 /** Imports into the open design at its density, folding the slots of its row of separate labels onto their variables. */
-export function importIntoDesign(zpl: string, design: AcrossLabel): ZplImportResult {
-  return importZplText(zpl, design.dpmm, recordsPerPrint(design));
+export function importIntoDesign(zpl: string, design: LabelConfig): ZplImportResult {
+  return importZplText(zpl, design.dpmm, design);
 }
 
-/** `perPrint` is how many records a print of the open design reads. */
-export function importZplText(zpl: string, dpmm: number, perPrint = 1): ZplImportResult {
+/** `open` is the open design the slots are read against. */
+export function importZplText(zpl: string, dpmm: number, open?: LabelConfig): ZplImportResult {
   // Single pass: stream-persistent state carries across ^XA blocks, see
   // resetFormatScopedState, and the parser owns the page boundaries,
   // prefix-aware unlike a literal ^XA split.
@@ -155,13 +167,15 @@ export function importZplText(zpl: string, dpmm: number, perPrint = 1): ZplImpor
   const imageOwner = newId();
   stageImages(imageOwner, r.decodedImages);
   try {
-    return assembleImport(r, dpmm, perPrint);
+    return assembleImport(r, dpmm, open);
   } finally {
     releaseStaged(imageOwner);
   }
 }
 
-function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImportResult {
+function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefined): ZplImportResult {
+  const perPrint = open ? recordsPerPrint(open) : 1;
+  const printedOf = (page: ParsedPage): LabelConfig | undefined => open && replaceImportLabel(open, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm });
   const pages: Page[] = [];
   const pageSources: PageSource[] = [];
   const findings: ImportFinding[] = [];
@@ -183,6 +197,9 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
   const rowFindingKeys = new Set<string>();
   // Rows are keyed by the slot as written, so the template's renumbered variables keep their source slot.
   let templateSlots: ImportedSlot[] = [];
+  let templatePerPrint = 1;
+  // The labels of the template's row whose fields read a variable, by its name.
+  const templateReads = new Map<string, Set<number>>();
   const templateVariableIds = new Set<string>();
 
   r.pages.forEach((page, i) => {
@@ -213,7 +230,8 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
     // OR a new fnNumber's name collides and gets disambiguated, its `«name»`
     // markers must be renamed to the kept variable's name.
     const nameRemap = new Map<string, string>();
-    const design = designSlotsOf(page.variables, perPrint);
+    const printed = printedOf(page);
+    const design = designSlotsOf(page, printed);
     const keptByDesignFn = new Map<number, Variable>();
     // A variable no slot can hold keeps its value as written.
     const literal = new Map<string, string>();
@@ -241,9 +259,9 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
         continue;
       }
       let fnNumber = designFn;
-      // A slot of a later label the design's row does not reach is a variable of its own.
-      const pastRow = !isUsableSlot(designFn);
-      if (slotMates.length > 0 || pastRow) {
+      // A slot the design cannot use and that does not fold is a variable of its own.
+      const aboveDesignSlots = !isUsableSlot(designFn);
+      if (slotMates.length > 0 || aboveDesignSlots) {
         const free = nextFreeFnNumber([...usedFns]);
         if (free === null) {
           // All 99 slots taken: merge into the first slot mate, else print the value as written.
@@ -263,7 +281,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
         fnNumber = free;
         const to = slotOnLabel(free, labelIndex);
         movedSlots.set(sourceFn, to);
-        findings.push({ kind: pastRow ? "rowSlotRenumbered" : "fnRenumbered", command: `^FN${sourceFn} → ^FN${to}`, pageIndex: outIndex(i) });
+        findings.push({ kind: aboveDesignSlots ? "rowSlotRenumbered" : "fnRenumbered", command: `^FN${sourceFn} → ^FN${to}`, pageIndex: outIndex(i) });
       }
       const uniqueName = uniqueVariableName(v.name, variables);
       if (uniqueName !== writtenName) nameRemap.set(writtenName, uniqueName);
@@ -306,6 +324,16 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
     // helper is shape-agnostic.
     if (nameRemap.size > 0) {
       rewireBindings(page.objects, nameRemap);
+    }
+    if (i === fold?.templateIndex) {
+      if (printed) templatePerPrint = recordsPerPrint(printed);
+      const ctx = printed && { label: pageLabelConfig(printed, {}), variables };
+      for (const leaf of getAllLeaves(page.objects)) {
+        const labelIndex = ctx ? homeLabelIndex(leaf, ctx) : 0;
+        for (const name of extractTemplateRefs(getObjectStringContent(leaf) ?? "")) {
+          templateReads.set(name, (templateReads.get(name) ?? new Set()).add(labelIndex));
+        }
+      }
     }
     // ^FO/^FT + rotation N (ZD230-verified mirror); rotated z needs the
     // axis-aware shift first. Text unshifted (import measurement fragile).
@@ -398,9 +426,12 @@ function assembleImport(r: ParsedZPL, dpmm: number, perPrint: number): ZplImport
   const foldedRows = fold?.rows.filter((row) => folded.has(row.pageIndex)) ?? [];
   // A recall of the design's row of separate labels carries one record for every label.
   const recordsOfRecall = (values: ReadonlyMap<number, string>): string[][] =>
-    Array.from({ length: perPrint }, (_, labelIndex) =>
+    Array.from({ length: templatePerPrint }, (_, labelIndex) =>
       templateVars.map((kept) => {
-        const slot = templateSlots.find((s) => s.kept === kept && s.labelIndex === labelIndex);
+        const slotOn = (index: number) => templateSlots.find((s) => s.kept === kept && s.labelIndex === index);
+        // A variable no field of the template reads stays on the first label, and a label without a slot of its own prints the design slot.
+        const read = templateReads.get(kept.name)?.has(labelIndex) ?? labelIndex === 0;
+        const slot = read ? slotOn(labelIndex) ?? slotOn(0) : undefined;
         // A slot the block left out prints the template's own ^FD, as on the printer.
         return slot ? values.get(slot.sourceFn) ?? kept.defaultValue : "";
       }),

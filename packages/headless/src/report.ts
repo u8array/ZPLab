@@ -104,6 +104,7 @@ function preflightOf(
     valueFindings(
       leaves,
       exportableLeaves(printed.objects),
+      exportableLeaves(printed.objects),
       { variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null },
       (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
     ),

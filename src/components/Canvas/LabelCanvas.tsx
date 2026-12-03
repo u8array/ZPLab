@@ -772,16 +772,24 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // A capture draws a print, which stops at the last label with a record. The editor draws the whole row.
   const drawnReach = labelsReached(label, scene?.active ?? null);
   const drawn = inPrintOrder(objects, frameCtx, drawnReach);
-  // The checks read the print the canvas previews, so a label past the last record raises nothing.
+  // The encode checks run on the print the canvas previews, so a label past the last record reports nothing.
   const checkedReach = labelsReached(label, scene ? scene.active : previewBinding.active);
   const checked = checkedReach === drawnReach ? drawn : inPrintOrder(objects, frameCtx, checkedReach);
+  // A marker is checked against every print, so a field on a label this print does not reach still counts.
+  const everyLabel = drawnReach === undefined ? drawn : checkedReach === undefined ? checked : inPrintOrder(objects, frameCtx);
   const drawnObjects = drawn.objects;
   const drawnLeaves = visibleLeaves(drawnObjects);
   // A barcode is encoded as its label prints it, so a copy can raise a finding its source does not.
   const valueFound = findingsByRaiser(
     preflightSuppressed
       ? []
-      : valueFindings(preflightLeaves, exportableLeaves(checked.objects), { ...previewBinding, dataset, columnMapping }, canvasEncoder(scale, effDpmm, preflightLeaves)),
+      : valueFindings(
+          preflightLeaves,
+          exportableLeaves(everyLabel.objects),
+          exportableLeaves(checked.objects),
+          { ...previewBinding, dataset, columnMapping },
+          canvasEncoder(scale, effDpmm, preflightLeaves),
+        ),
   );
   const ownFindings = preflightSuppressed
     ? []

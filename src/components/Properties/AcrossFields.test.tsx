@@ -36,6 +36,12 @@ describe("AcrossFields", () => {
     expect(gap).toBeUndefined();
   });
 
+  it("locks separate labels on a liner too narrow for the row, open once ticked", () => {
+    expect(mount({ ...liner, widthMm: 3 }).separate?.disabled).toBe(true);
+    expect(mount().separate?.disabled).toBe(false);
+    expect(mount({ ...liner, widthMm: 3, labelsAcross: { count: 3, gapMm: 2, separate: true } }).separate?.disabled).toBe(false);
+  });
+
   it("offers no separate labels on a single label", () => {
     expect(mount({ ...liner, labelsAcross: undefined }).separate).toBeNull();
   });

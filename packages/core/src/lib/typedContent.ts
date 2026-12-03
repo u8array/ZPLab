@@ -12,7 +12,7 @@
 import { extractTemplateRefs, hasTemplateMarkers, mapLiteralSpans } from "./fnTemplate";
 import { validateGs1Segments, type Gs1SetError } from "./gs1";
 import { DL_DEFAULT_DOMAIN, DL_DOMAIN_UNSAFE, DL_UNSAFE, digitalLinkIssue, digitalLinkUri, isLinkDomain, linkAis, linkAisSegments, linkSegmentIssue, normalizeDomain, parseDigitalLink, type DigitalLinkIssue } from "./gs1DigitalLink";
-import { resolveForRow, variableSubstitutions } from "./variableBinding";
+import { recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import type { ColumnMapping, Variable } from "../types/Variable";
 
 // The array is the single source; the union derives from it so the two can't
@@ -181,7 +181,7 @@ export function typedContentMarkerFindings(
     for (const name of new Set(extractTemplateRefs(raw))) {
       const variable = byName.get(name);
       if (!variable) continue;
-      for (const value of variableSubstitutions(variable, dataset, columnMapping)) {
+      for (const value of variableSubstitutions(variable, variables, dataset, columnMapping)) {
         const chars = markerUnsafeChars(type, key, value);
         if (chars) for (const c of chars.split(" ")) hits.add(c);
       }
@@ -192,7 +192,7 @@ export function typedContentMarkerFindings(
 }
 
 /** Rows whose print-time substitution yields an incomplete payload (e.g. an
- *  empty CSV cell blanking a required WiFi SSID). Each row is checked, but with
+ *  empty CSV cell blanking a required WiFi SSID). Each record the field prints is checked, but with
  *  no dataset OR a 0-row one the defaults print, so those validate `-1` instead.
  *  Clock markers are never empty. */
 export function typedContentIncompleteRows(
@@ -203,7 +203,7 @@ export function typedContentIncompleteRows(
   columnMapping: ColumnMapping | null,
 ): number[] {
   if (!Object.values(fields).some(hasTemplateMarkers)) return [];
-  const rows = dataset && columnMapping && dataset.rows.length > 0 ? dataset.rows.map((_, i) => i) : [-1];
+  const rows = dataset && columnMapping && dataset.rows.length > 0 ? recordsReadBy(Object.values(fields), variables, dataset) : [-1];
   const bad: number[] = [];
   for (const rowIdx of rows) {
     const resolved = Object.fromEntries(

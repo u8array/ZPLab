@@ -202,9 +202,7 @@ describe("the slots of a row of labels", () => {
     expect(rowSlotOf(2001)).toBeNull();
   });
 
-  it("writes a slot of the design or of a row, but not 100", () => {
-    expect(isWritableSlot(100)).toBe(false);
-    expect(isWritableSlot(101)).toBe(true);
-    expect(isWritableSlot(1)).toBe(true);
+  it("accepts every slot ^FN takes but ^FN0", () => {
+    expect([0, 1, 100, 101, 9999, 10000].map(isWritableSlot)).toEqual([false, true, true, true, true, false]);
   });
 });

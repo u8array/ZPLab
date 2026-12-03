@@ -86,9 +86,9 @@ export function VariableCsvPanel({
       <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
         <span>{mapped} / {variables.length} {tv.mappedLabel}</span>
         <span className="inline-flex items-center gap-1.5">
-          <button type="button" aria-label={tv.prevRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasPrevPrint || editorFrozen} onClick={() => stepActivePrint(-1)}>‹</button>
+          <button type="button" aria-label={perPrint > 1 ? t.variables.csvBadgePrevLabelRow : tv.prevRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasPrevPrint || editorFrozen} onClick={() => stepActivePrint(-1)}>‹</button>
           <span className="font-mono text-text">{tv.rowLabel} {total === 0 ? 0 : printSpanText(span)}/{total}</span>
-          <button type="button" aria-label={tv.nextRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasNextPrint || editorFrozen} onClick={() => stepActivePrint(1)}>›</button>
+          <button type="button" aria-label={perPrint > 1 ? t.variables.csvBadgeNextLabelRow : tv.nextRow} className="px-1 leading-none hover:text-text disabled:opacity-30" disabled={!hasNextPrint || editorFrozen} onClick={() => stepActivePrint(1)}>›</button>
         </span>
       </div>
 

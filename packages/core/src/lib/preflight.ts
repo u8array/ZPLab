@@ -21,9 +21,9 @@ import { hasClockMarkers, pickClockChars } from "./fcTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
-import { isLoneMarker } from "../types/Variable";
+import { isLoneMarker, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
-import { getObjectStringContent, resolveForRow, variableSubstitutions } from "./variableBinding";
+import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
@@ -64,10 +64,10 @@ interface MarkerValueDeps {
 }
 
 // Per-leaf cache: the row-walk over a large CSV must not rerun every render.
-// The key holds only the variables the leaf reads, so a typed value does not invalidate it.
+// The key holds the variables the leaf reads and the records a print reads, so a typed value does not invalidate it.
 const markerValueCache = new WeakMap<
   LeafObject,
-  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; findings: PreflightFinding[] }
+  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
 >();
 
 const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
@@ -89,6 +89,7 @@ export function markerValueFindings(
     detail,
   });
   const byName = new Map(deps.variables.map((v) => [v.name, v]));
+  const perPrint = recordsRead(deps.variables);
   for (const leaf of leaves) {
     const content = getObjectStringContent(leaf);
     if (content === undefined || !hasTemplateMarkers(content)) continue;
@@ -109,6 +110,7 @@ export function markerValueFindings(
       hit &&
       hit.dataset === deps.dataset &&
       hit.columnMapping === deps.columnMapping &&
+      hit.perPrint === perPrint &&
       hit.refs.length === refs.length &&
       hit.refs.every((v, i) => sameVariable(v, refs[i]))
     ) {
@@ -122,7 +124,7 @@ export function markerValueFindings(
         // badge already covers the ACTIVE substitution (defaults, or the
         // active row), so only the OTHER CSV rows need checking here; without
         // a dataset there is nothing the badge doesn't see.
-        const rows = deps.dataset && deps.columnMapping ? deps.dataset.rows.map((_, i) => i) : [];
+        const rows = deps.dataset && deps.columnMapping ? recordsReadBy([content], deps.variables, deps.dataset) : [];
         const details: string[] = [];
         for (const rowIdx of rows) {
           const resolved = resolveForRow(content, rowIdx, deps.variables, deps.dataset, deps.columnMapping);
@@ -146,15 +148,14 @@ export function markerValueFindings(
         if (segments === null) {
           findings.push(finding(leaf, "gs1ValueInvalid", "variable widths no longer fit the AI structure"));
         } else {
-          // Structure parses: validate every printing substitution (each CSV
-          // row, else the defaults) per marker segment against the AI's
+          // Structure parses: validate every printing substitution per marker segment against the AI's
           // length/charset/date rules. The resolved value IS the runtime
           // value here, so an empty variable-AI value is a real error.
           // A 0-row dataset prints the defaults too, so validate them like the
           // no-dataset case rather than iterating an empty row set.
           const rows =
             deps.dataset && deps.columnMapping && deps.dataset.rows.length > 0
-              ? deps.dataset.rows.map((_, i) => i)
+              ? recordsReadBy([content], deps.variables, deps.dataset)
               : [-1];
           const details: string[] = [];
           outer: for (const rowIdx of rows) {
@@ -202,7 +203,7 @@ export function markerValueFindings(
       for (const name of new Set(extractTemplateRefs(content))) {
         const v = byName.get(name);
         if (!v) continue;
-        if (variableSubstitutions(v, deps.dataset, deps.columnMapping).some((val) => val.includes(blockHazard))) {
+        if (variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping).some((val) => val.includes(blockHazard))) {
           dirty.push(v.name);
         }
       }
@@ -214,7 +215,7 @@ export function markerValueFindings(
         ));
       }
     }
-    markerValueCache.set(leaf, { refs, dataset: deps.dataset, columnMapping: deps.columnMapping, findings });
+    markerValueCache.set(leaf, { refs, perPrint, dataset: deps.dataset, columnMapping: deps.columnMapping, findings });
     out.push(...findings);
   }
   // ^FN slot-value checks (cross-leaf state, so outside the per-leaf cache):
@@ -227,7 +228,7 @@ export function markerValueFindings(
   const subsOf = (v: Variable) => {
     let subs = subsCache.get(v.id);
     if (!subs) {
-      const raw = variableSubstitutions(v, deps.dataset, deps.columnMapping);
+      const raw = variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping);
       subs = { raw, resolved: raw.map(resolveControlMarkers) };
       subsCache.set(v.id, subs);
     }

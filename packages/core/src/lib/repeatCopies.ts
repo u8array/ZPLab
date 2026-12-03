@@ -49,6 +49,9 @@ function homeIndex(leaf: LeafObject, labels: readonly BoundingBoxDots[], ctx: Me
   return reached === -1 ? labels.length - 1 : reached;
 }
 
+/** The index of the label a leaf prints on. */
+export const homeLabelIndex = (leaf: LeafObject, ctx: MeasureCtx): number => homeIndex(leaf, labelRectsDots(ctx.label), ctx);
+
 /** Turns a leaf into the leaf the label at `labelIndex` of the row holds. */
 type ForLabel = (leaf: LeafObject, labelIndex: number, labelCount: number, ctx: MeasureCtx) => LeafObject;
 
@@ -76,17 +79,21 @@ type Reaches = (labelIndex: number) => boolean;
 
 const everyLabel: Reaches = () => true;
 
+/** A counter steps by the labels a print reaches. */
+const labelsPrinted = (labels: readonly unknown[], reaches: Reaches): number => labels.filter((_, k) => reaches(k)).length;
+
 /** A leaf on every label of the row a print reaches, itself first, then its copies in label order. */
 function leafOnRow(leaf: LeafObject, ctx: MeasureCtx, forLabel: ForLabel, reaches: Reaches): LeafObject[] {
   const labels = labelRectsDots(ctx.label);
   const home = homeIndex(leaf, labels, ctx);
   const own = labels[home];
   if (!own) return [leaf];
+  const printed = labelsPrinted(labels, reaches);
   const copies = labels.flatMap((r, k) => {
     if (k === home || !reaches(k)) return [];
-    return [withoutRepeat(cloneTree(forLabel(leaf, k, labels.length, ctx), r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))];
+    return [withoutRepeat(cloneTree(forLabel(leaf, k, printed, ctx), r.x - own.x, 0, (o) => repeatCopyId(o.id, k)))];
   });
-  return reaches(home) ? [forLabel(leaf, home, labels.length, ctx), ...copies] : copies;
+  return reaches(home) ? [forLabel(leaf, home, printed, ctx), ...copies] : copies;
 }
 
 /** The object with every leaf on the labels a print reaches. */
@@ -112,7 +119,7 @@ function onOwnLabels(obj: LabelObject, ctx: MeasureCtx, own: OwnLabel): LabelObj
   if (!own.needsHome(obj)) return [obj];
   const labels = labelRectsDots(ctx.label);
   const home = homeIndex(obj, labels, ctx);
-  return own.reaches(home) ? [own.forLabel(obj, home, labels.length, ctx)] : [];
+  return own.reaches(home) ? [own.forLabel(obj, home, labelsPrinted(labels, own.reaches), ctx)] : [];
 }
 
 /** A page as the liner prints it. The objects resolve with these variables alone. */
