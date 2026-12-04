@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { createApp } from "./app.js";
 import { withDesigner } from "./designer.js";
@@ -75,6 +76,15 @@ describe("the designer around the API", () => {
     expect(policy).toBeTruthy();
     expect((await app.request("/assets/index-abc123.js")).headers.get("content-security-policy")).toBe(policy);
     expect((await app.request("/api/v1/health")).headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("sends the security headers of docker/security-headers.conf with the same values", async () => {
+    const image = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../docker/security-headers.conf"), "utf8");
+    const lines = image.split(/\r?\n/).filter((line) => line !== "" && !line.startsWith("#"));
+    const sent = lines.map((line) => /^add_header (\S+) "(.*)" always;$/.exec(line)?.slice(1, 3));
+    expect(sent.map((header) => header?.[0])).toEqual(["Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"]);
+    const res = await app.request("/");
+    expect(sent.map((header) => [header?.[0], res.headers.get(header?.[0] ?? "")])).toEqual(sent);
   });
 
   it("forbids framing and leaves HSTS to the proxy in front", async () => {
