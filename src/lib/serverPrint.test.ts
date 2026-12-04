@@ -259,6 +259,38 @@ describe("a server that stays silent", () => {
     expect(texts).toEqual(["half"]);
   });
 
+  it("stops a query in a browser without AbortSignal.any", async () => {
+    const any = vi.spyOn(AbortSignal, "any");
+    Reflect.deleteProperty(AbortSignal, "any");
+    try {
+      silent();
+      const unanswered = query();
+      await asked(1);
+      giveUp?.();
+      expect((await unanswered).result).toEqual({ kind: "server_unreachable" });
+
+      silent();
+      const stop = new AbortController();
+      const stopped = query(stop.signal);
+      await asked(2);
+      stop.abort();
+      expect((await stopped).result).toMatchObject({ kind: "done", end: "stopped" });
+
+      const { signal } = new AbortController();
+      const added = vi.spyOn(signal, "addEventListener");
+      const removed = vi.spyOn(signal, "removeEventListener");
+      silent();
+      const outlived = query(signal);
+      await asked(3);
+      giveUp?.();
+      await outlived;
+      expect(added).toHaveBeenCalledTimes(1);
+      expect(removed.mock.calls).toEqual(added.mock.calls);
+    } finally {
+      any.mockRestore();
+    }
+  });
+
   it("gives a megabyte its upload time on top of the deadline", async () => {
     const font = "0".repeat(1_000_000);
     silent();
