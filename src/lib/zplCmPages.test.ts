@@ -84,6 +84,7 @@ describe("generator blocks and parser spans", () => {
     const recalled = { objects: [text("b", "two")], hostCommands: ["~HS"], storedFormatPath: "R:NEW.ZPL", storedFormatDelivery: "printer" as const };
     const emitted = generateMultiPageZplWithMap(label, [pages[0]!, recalled], []);
     expect(emitted.text).toMatch(/~HS\n\^XA\n\^XFR:NEW\.ZPL/);
+    expect(emitted.text.split("~HS")).toHaveLength(2);
     expect(blockPageSpans(emitted.blocks, emitted.text.length)).toEqual(importZplText(emitted.text, 8).pageSources.map((s) => s.span));
   });
 
