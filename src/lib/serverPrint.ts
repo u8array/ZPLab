@@ -70,10 +70,23 @@ async function call(path: string, signal: AbortSignal, init: RequestInit = {}): 
   }
 }
 
+/** Aborts with the first of the two signals. The build target lacks AbortSignal.any. */
+function firstOf(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if ("any" in AbortSignal) return AbortSignal.any([a, b]);
+  const either = new AbortController();
+  const first = () => {
+    for (const signal of [a, b]) signal.removeEventListener("abort", first);
+    either.abort((a.aborted ? a : b).reason);
+  };
+  if (a.aborted || b.aborted) first();
+  else for (const signal of [a, b]) signal.addEventListener("abort", first);
+  return either.signal;
+}
+
 function post(path: string, json: unknown, answerMs: number, signal?: AbortSignal): Promise<Response | ServerFailure> {
   const body = new TextEncoder().encode(JSON.stringify(json));
   const bound = AbortSignal.timeout(uploadMs(body) + answerMs);
-  return call(path, signal ? AbortSignal.any([signal, bound]) : bound, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+  return call(path, signal ? firstOf(signal, bound) : bound, { method: "POST", headers: { "Content-Type": "application/json" }, body });
 }
 
 const httpError = (res: Response): ServerFailure => ({ kind: "error", message: `HTTP ${res.status}` });
