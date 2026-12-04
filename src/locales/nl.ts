@@ -1156,6 +1156,7 @@ const nl = {
     deletePageConfirm: 'Huidige pagina verwijderen?',
     openDesign: 'Ontwerp openen',
     saveDesign: 'Ontwerp opslaan',
+    sessionNotStored: 'De sessie kon niet worden opgeslagen, dus bij opnieuw laden kunnen wijzigingen verloren gaan. Sla het ontwerp op in een bestand.',
     propertiesTab: 'Eigenschappen',
     layersTab: 'Lagen',
     fontsTab: 'Lettertypen',

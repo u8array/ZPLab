@@ -35,13 +35,25 @@ export function hydrateLocalStoragePrefix<T>(
   }
 }
 
-/** Caller's in-memory copy is authoritative; localStorage is reload-only. */
-export function safeLocalStorageSet(key: string, value: string): void {
-  if (!hasLocalStorage()) return;
+/** Null where storage is absent or blocked. */
+export function safeLocalStorageGet(key: string): string | null {
+  if (!hasLocalStorage()) return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Caller's in-memory copy is authoritative; localStorage is reload-only. Returns false when the write did not land. */
+export function safeLocalStorageSet(key: string, value: string): boolean {
+  if (!hasLocalStorage()) return false;
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
     // quota full
+    return false;
   }
 }
 

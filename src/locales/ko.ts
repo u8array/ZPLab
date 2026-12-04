@@ -1156,6 +1156,7 @@ const ko = {
     deletePageConfirm: '현재 페이지를 삭제하시겠습니까?',
     openDesign: '디자인 열기',
     saveDesign: '디자인 저장',
+    sessionNotStored: '세션을 저장할 수 없어 새로 고침하면 변경 내용이 사라질 수 있습니다. 디자인을 파일로 저장하세요.',
     propertiesTab: '속성',
     layersTab: '레이어',
     fontsTab: '글꼴',

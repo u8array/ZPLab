@@ -1156,6 +1156,7 @@ const es = {
     deletePageConfirm: '¿Eliminar la página actual?',
     openDesign: 'Abrir diseño',
     saveDesign: 'Guardar diseño',
+    sessionNotStored: 'No se pudo guardar la sesión, así que al recargar podrías perder cambios. Guarda el diseño en un archivo.',
     propertiesTab: 'Propiedades',
     layersTab: 'Capas',
     fontsTab: 'Fuentes',

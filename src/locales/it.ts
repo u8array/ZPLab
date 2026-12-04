@@ -1156,6 +1156,7 @@ const it = {
     deletePageConfirm: 'Eliminare la pagina corrente?',
     openDesign: 'Apri design',
     saveDesign: 'Salva design',
+    sessionNotStored: 'Non è stato possibile memorizzare la sessione, quindi ricaricando potresti perdere modifiche. Salva il design in un file.',
     propertiesTab: 'Proprietà',
     layersTab: 'Livelli',
     fontsTab: 'Caratteri',

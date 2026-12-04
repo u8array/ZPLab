@@ -1156,6 +1156,7 @@ const sv = {
     deletePageConfirm: 'Ta bort aktuell sida?',
     openDesign: 'Öppna design',
     saveDesign: 'Spara design',
+    sessionNotStored: 'Sessionen kunde inte lagras, så ändringar kan gå förlorade vid omladdning. Spara designen i en fil.',
     propertiesTab: 'Egenskaper',
     layersTab: 'Lager',
     fontsTab: 'Typsnitt',

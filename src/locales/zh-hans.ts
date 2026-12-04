@@ -1156,6 +1156,7 @@ const zhHans = {
     deletePageConfirm: '删除当前页面？',
     openDesign: '打开设计',
     saveDesign: '保存设计',
+    sessionNotStored: '无法存储会话，重新加载可能会丢失更改。请将设计保存到文件。',
     propertiesTab: '属性',
     layersTab: '图层',
     fontsTab: '字体',

@@ -1156,6 +1156,7 @@ const de = {
     deletePageConfirm: 'Aktuelle Seite löschen?',
     openDesign: 'Design öffnen',
     saveDesign: 'Design speichern',
+    sessionNotStored: 'Die Sitzung ließ sich nicht speichern. Beim Neuladen können Änderungen verloren gehen. Speichere das Design in eine Datei.',
     propertiesTab: 'Eigenschaften',
     layersTab: 'Ebenen',
     fontsTab: 'Schriften',

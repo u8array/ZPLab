@@ -1156,6 +1156,7 @@ const tr = {
     deletePageConfirm: 'Geçerli sayfa silinsin mi?',
     openDesign: 'Tasarım Aç',
     saveDesign: 'Tasarım Kaydet',
+    sessionNotStored: 'Oturum saklanamadı, bu yüzden sayfa yeniden yüklenirse değişiklikler kaybolabilir. Tasarımı bir dosyaya kaydedin.',
     propertiesTab: 'Özellikler',
     layersTab: 'Katmanlar',
     fontsTab: 'Yazı Tipleri',

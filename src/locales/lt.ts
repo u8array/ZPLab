@@ -1156,6 +1156,7 @@ const lt = {
     deletePageConfirm: 'Ištrinti dabartinį puslapį?',
     openDesign: 'Atidaryti dizainą',
     saveDesign: 'Išsaugoti dizainą',
+    sessionNotStored: 'Sesijos nepavyko išsaugoti, todėl perkrovus puslapį pakeitimai gali būti prarasti. Išsaugokite dizainą faile.',
     propertiesTab: 'Savybės',
     layersTab: 'Sluoksniai',
     fontsTab: 'Šriftai',

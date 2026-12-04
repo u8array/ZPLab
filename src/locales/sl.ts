@@ -1156,6 +1156,7 @@ const sl = {
     deletePageConfirm: 'Izbrišem trenutno stran?',
     openDesign: 'Odpri dizajn',
     saveDesign: 'Shrani dizajn',
+    sessionNotStored: 'Seje ni bilo mogoče shraniti, zato se lahko ob ponovnem nalaganju spremembe izgubijo. Shranite dizajn v datoteko.',
     propertiesTab: 'Lastnosti',
     layersTab: 'Plasti',
     fontsTab: 'Pisave',

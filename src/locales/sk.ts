@@ -1156,6 +1156,7 @@ const sk = {
     deletePageConfirm: 'Odstrániť aktuálnu stránku?',
     openDesign: 'Otvoriť návrh',
     saveDesign: 'Uložiť návrh',
+    sessionNotStored: 'Reláciu sa nepodarilo uložiť, takže pri opätovnom načítaní sa môžu zmeny stratiť. Uložte návrh do súboru.',
     propertiesTab: 'Vlastnosti',
     layersTab: 'Vrstvy',
     fontsTab: 'Písma',

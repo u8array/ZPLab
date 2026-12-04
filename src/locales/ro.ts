@@ -1156,6 +1156,7 @@ const ro = {
     deletePageConfirm: 'Ștergeți pagina curentă?',
     openDesign: 'Deschide design',
     saveDesign: 'Salvează design',
+    sessionNotStored: 'Sesiunea nu a putut fi stocată, așa că la reîncărcare se pot pierde modificări. Salvează designul într-un fișier.',
     propertiesTab: 'Proprietăți',
     layersTab: 'Straturi',
     fontsTab: 'Fonturi',

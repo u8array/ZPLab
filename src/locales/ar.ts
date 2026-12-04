@@ -1156,6 +1156,7 @@ const ar = {
     deletePageConfirm: 'حذف الصفحة الحالية؟',
     openDesign: 'فتح تصميم',
     saveDesign: 'حفظ تصميم',
+    sessionNotStored: 'تعذّر حفظ الجلسة، لذا قد تضيع التغييرات عند إعادة التحميل. احفظ التصميم في ملف.',
     propertiesTab: 'الخصائص',
     layersTab: 'الطبقات',
     fontsTab: 'الخطوط',

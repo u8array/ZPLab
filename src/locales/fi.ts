@@ -1156,6 +1156,7 @@ const fi = {
     deletePageConfirm: 'Poistetaanko nykyinen sivu?',
     openDesign: 'Avaa rakenne',
     saveDesign: 'Tallenna rakenne',
+    sessionNotStored: 'Istuntoa ei voitu tallentaa, joten muutoksia voi kadota uudelleenlatauksessa. Tallenna rakenne tiedostoon.',
     propertiesTab: 'Ominaisuudet',
     layersTab: 'Tasot',
     fontsTab: 'Fontit',
