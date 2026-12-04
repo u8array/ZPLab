@@ -1150,6 +1150,7 @@ const ca = {
     deletePageConfirm: 'Vols eliminar la pàgina actual?',
     openDesign: 'Obre un disseny',
     saveDesign: 'Desa el disseny',
+    sessionNotStored: 'No s’ha pogut desar la sessió, de manera que en recarregar es podrien perdre canvis. Desa el disseny en un fitxer.',
     propertiesTab: 'Propietats',
     layersTab: 'Capes',
     fontsTab: 'Tipus de lletra',

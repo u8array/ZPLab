@@ -1156,6 +1156,7 @@ const no = {
     deletePageConfirm: 'Slette gjeldende side?',
     openDesign: 'Åpne design',
     saveDesign: 'Lagre design',
+    sessionNotStored: 'Økten kunne ikke lagres, så endringer kan gå tapt ved ny innlasting. Lagre designet i en fil.',
     propertiesTab: 'Egenskaper',
     layersTab: 'Lag',
     fontsTab: 'Skrifter',

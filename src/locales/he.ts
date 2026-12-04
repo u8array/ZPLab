@@ -1156,6 +1156,7 @@ const he = {
     deletePageConfirm: 'למחוק את הדף הנוכחי?',
     openDesign: 'פתח עיצוב',
     saveDesign: 'שמור עיצוב',
+    sessionNotStored: 'לא ניתן היה לשמור את הסשן, ולכן טעינה מחדש עלולה לגרום לאובדן שינויים. שמור את העיצוב בקובץ.',
     propertiesTab: 'מאפיינים',
     layersTab: 'שכבות',
     fontsTab: 'גופנים',

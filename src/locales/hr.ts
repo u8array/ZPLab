@@ -1156,6 +1156,7 @@ const hr = {
     deletePageConfirm: 'Izbrisati trenutnu stranicu?',
     openDesign: 'Otvori dizajn',
     saveDesign: 'Spremi dizajn',
+    sessionNotStored: 'Sesiju nije bilo moguće spremiti, pa bi se ponovnim učitavanjem mogle izgubiti promjene. Spremite dizajn u datoteku.',
     propertiesTab: 'Svojstva',
     layersTab: 'Slojevi',
     fontsTab: 'Fontovi',

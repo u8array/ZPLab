@@ -1156,6 +1156,7 @@ const hu = {
     deletePageConfirm: 'Törli az aktuális oldalt?',
     openDesign: 'Terv megnyitása',
     saveDesign: 'Terv mentése',
+    sessionNotStored: 'A munkamenetet nem sikerült tárolni, így újratöltéskor elveszhetnek módosítások. Mentse a tervet fájlba.',
     propertiesTab: 'Tulajdonságok',
     layersTab: 'Rétegek',
     fontsTab: 'Betűtípusok',

@@ -1156,6 +1156,7 @@ const fr = {
     deletePageConfirm: 'Supprimer la page actuelle ?',
     openDesign: 'Ouvrir le design',
     saveDesign: 'Enregistrer le design',
+    sessionNotStored: "La session n'a pas pu être enregistrée, un rechargement peut donc faire perdre des modifications. Enregistrez le design dans un fichier.",
     propertiesTab: 'Propriétés',
     layersTab: 'Calques',
     fontsTab: 'Polices',

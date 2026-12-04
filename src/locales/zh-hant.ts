@@ -1156,6 +1156,7 @@ const zhHant = {
     deletePageConfirm: '刪除目前頁面？',
     openDesign: '開啟設計',
     saveDesign: '儲存設計',
+    sessionNotStored: '無法儲存工作階段，重新載入可能會遺失變更。請將設計儲存到檔案。',
     propertiesTab: '屬性',
     layersTab: '圖層',
     fontsTab: '字體',

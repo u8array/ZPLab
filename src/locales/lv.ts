@@ -1156,6 +1156,7 @@ const lv = {
     deletePageConfirm: 'Dzēst pašreizējo lapu?',
     openDesign: 'Atvērt dizainu',
     saveDesign: 'Saglabāt dizainu',
+    sessionNotStored: 'Sesiju neizdevās saglabāt, tāpēc pārlādējot var tikt zaudētas izmaiņas. Saglabājiet dizainu failā.',
     propertiesTab: 'Īpašības',
     layersTab: 'Slāņi',
     fontsTab: 'Fonti',

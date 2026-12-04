@@ -62,6 +62,7 @@ import { useT } from "../hooks/useT";
 import { kbd } from "../lib/kbd";
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
 import { useDesignFileActions } from "../hooks/useDesignFileActions";
+import { useSessionCopyStale } from "../hooks/useSessionCopyStale";
 import { useMcpBridge } from "../hooks/useMcpBridge";
 import { useCsvImportActions } from "../hooks/useCsvImportActions";
 import { useZplImportExport } from "../hooks/useZplImportExport";
@@ -146,6 +147,7 @@ export function AppShell() {
   useGlobalShortcuts();
   useMcpBridge();
   const { handleNew, handleSave, handleOpen, handleLoad, loadInputRef } = useDesignFileActions();
+  const sessionCopyStale = useSessionCopyStale();
   const {
     csvInputRef,
     handleCsvImport,
@@ -214,6 +216,7 @@ export function AppShell() {
     includeQuit: isDesktopShell && !isMacDesktop,
   };
   const menuModel = buildMenuModel(t, menuFlags);
+  const canSave = menuModel.file.flat().some((item) => item.id === "saveDesign" && item.enabled);
   const menuHandlers: MenuHandlers = {
     new: handleNew,
     addPage,
@@ -414,6 +417,16 @@ export function AppShell() {
               <XMarkIcon className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+      )}
+      {sessionCopyStale && (
+        <div role="status" className="shrink-0 flex items-center gap-3 px-4 py-2 bg-warning/10 border-b border-warning/40 font-mono text-[10px] text-warning">
+          <span className="flex-1">{t.app.sessionNotStored}</span>
+          <Tooltip content={sourceEditing ? t.printerSettings.frozenHint : undefined}>
+            <button onClick={handleSave} disabled={!canSave} className="text-warning hover:text-text disabled:opacity-40 transition-colors shrink-0">
+              {t.app.saveDesign}
+            </button>
+          </Tooltip>
         </div>
       )}
       {replacedDesign && (

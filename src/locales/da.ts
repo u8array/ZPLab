@@ -1156,6 +1156,7 @@ const da = {
     deletePageConfirm: 'Slet den aktuelle side?',
     openDesign: 'Åbn design',
     saveDesign: 'Gem design',
+    sessionNotStored: 'Sessionen kunne ikke gemmes, så ændringer kan gå tabt ved genindlæsning. Gem designet i en fil.',
     propertiesTab: 'Egenskaber',
     layersTab: 'Lag',
     fontsTab: 'Skrifttyper',

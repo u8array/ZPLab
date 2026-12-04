@@ -1156,6 +1156,7 @@ const pl = {
     deletePageConfirm: 'Usunąć bieżącą stronę?',
     openDesign: 'Otwórz projekt',
     saveDesign: 'Zapisz projekt',
+    sessionNotStored: 'Nie udało się zapisać sesji, więc po przeładowaniu zmiany mogą przepaść. Zapisz projekt do pliku.',
     propertiesTab: 'Właściwości',
     layersTab: 'Warstwy',
     fontsTab: 'Czcionki',

@@ -1,6 +1,7 @@
 import { create, useStore } from 'zustand';
 import { temporal } from 'zundo';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { sessionCopyStorage } from './sessionCopy';
 import { dirtyTracking } from './dirtyTracking';
 import type { ObjectChanges } from '@zplab/core/types/LabelObject';
 import { PRINTER_PROFILE_FIELDS, repairPrinterProfile } from '@zplab/core/types/PrinterProfile';
@@ -528,9 +529,6 @@ const temporalEquality = (a: TemporalSlice, b: TemporalSlice) =>
     (k) => TEMPORAL_VIEW_KEYS.has(k) || a[k] === b[k],
   );
 
-// Undefined where the browser blocks storage, and persist then exposes no api to hydrate through.
-const sessionStore = createJSONStorage(() => localStorage);
-
 export const useLabelStore = create<LabelState>()(
   temporal(
     dirtyTracking(
@@ -560,7 +558,7 @@ export const useLabelStore = create<LabelState>()(
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
       version: 21,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
-      storage: sessionStore,
+      storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,
       skipHydration: true,
     }
@@ -576,11 +574,9 @@ export const useLabelStore = create<LabelState>()(
 
 // During create() the wrappers' get() is still undefined, so persist's own hydration threw inside the undo and
 // dirty wrappers and never wrote a migration back. Hydrating here lands in a finished store.
-if (sessionStore) {
-  void useLabelStore.persist.rehydrate();
-  // The hydrating set is not an undo step.
-  useLabelStore.temporal.getState().clear();
-}
+void useLabelStore.persist.rehydrate();
+// The hydrating set is not an undo step.
+useLabelStore.temporal.getState().clear();
 
 // First-deselect latch for pristineEmptyIds: one subscription instead of a
 // prune in each of the dozen actions that write selectedIds. Dropping out of

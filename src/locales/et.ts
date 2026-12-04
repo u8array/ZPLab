@@ -1156,6 +1156,7 @@ const et = {
     deletePageConfirm: 'Kustuta praegune leht?',
     openDesign: 'Ava kujundus',
     saveDesign: 'Salvesta kujundus',
+    sessionNotStored: 'Seanssi ei õnnestunud salvestada, seega võivad muudatused uuesti laadimisel kaduda. Salvesta kujundus faili.',
     propertiesTab: 'Omadused',
     layersTab: 'Kihid',
     fontsTab: 'Fondid',

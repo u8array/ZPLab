@@ -1156,6 +1156,7 @@ const ja = {
     deletePageConfirm: '現在のページを削除しますか?',
     openDesign: 'デザインを開く',
     saveDesign: 'デザインを保存',
+    sessionNotStored: 'セッションを保存できなかったため、再読み込みすると変更が失われる可能性があります。デザインをファイルに保存してください。',
     propertiesTab: 'プロパティ',
     layersTab: 'レイヤー',
     fontsTab: 'フォント',

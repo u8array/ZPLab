@@ -1156,6 +1156,7 @@ const fa = {
     deletePageConfirm: 'صفحه فعلی حذف شود؟',
     openDesign: 'باز کردن طرح',
     saveDesign: 'ذخیره طرح',
+    sessionNotStored: 'ذخیره نشست ممکن نشد، بنابراین ممکن است تغییرات با بارگذاری دوباره از بین بروند. طرح را در یک فایل ذخیره کنید.',
     propertiesTab: 'ویژگی‌ها',
     layersTab: 'لایه‌ها',
     fontsTab: 'فونت‌ها',
