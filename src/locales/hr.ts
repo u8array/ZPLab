@@ -2040,7 +2040,7 @@ const hr = {
     noPrinters: 'Nisu pronađeni pisači',
     agentNotFound: 'Agent Zebra Browser Print nije pokrenut. Preuzmite sa zebra.com.',
     success: 'ZPL uspješno poslan',
-    sentNoResponse: 'Poslano. Provjerite na pisaču.',
+    noReply: 'Preglednik nije dobio odgovor. Provjerite na pisaču je li naljepnica izašla. Pogrešna adresa izgleda potpuno isto.',
     errorRefused: 'Veza odbijena, provjerite IP i port',
     errorNoResponse: 'Pisač ne odgovara, provjerite IP i mrežu',
     errorGeneric: 'Slanje ZPL-a nije uspjelo',

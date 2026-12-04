@@ -2040,7 +2040,7 @@ const nl = {
     noPrinters: 'Geen printers gevonden',
     agentNotFound: 'Zebra Browser Print-agent niet actief. Download op zebra.com.',
     success: 'ZPL succesvol verzonden',
-    sentNoResponse: 'Verzonden. Controleer op de printer.',
+    noReply: 'De browser kreeg geen antwoord. Controleer bij de printer of het etiket eruit kwam. Een verkeerd adres ziet er precies hetzelfde uit.',
     errorRefused: 'Verbinding geweigerd, controleer IP en poort',
     errorNoResponse: 'Printer reageerde niet, controleer IP en netwerk',
     errorGeneric: 'ZPL verzenden mislukt',

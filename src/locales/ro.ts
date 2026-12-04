@@ -2040,7 +2040,7 @@ const ro = {
     noPrinters: 'Nu s-au găsit imprimante',
     agentNotFound: 'Agentul Zebra Browser Print nu rulează. Descărcați de pe zebra.com.',
     success: 'ZPL trimis cu succes',
-    sentNoResponse: 'Trimis. Verifică pe imprimantă.',
+    noReply: 'Browserul nu a primit niciun răspuns. Verifică la imprimantă dacă eticheta a ieșit. O adresă greșită arată exact la fel.',
     errorRefused: 'Conexiune refuzată, verificați IP şi portul',
     errorNoResponse: 'Imprimanta nu a răspuns, verificați IP-ul și rețeaua',
     errorGeneric: 'Trimiterea ZPL a eşuat',

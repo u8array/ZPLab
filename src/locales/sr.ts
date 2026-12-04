@@ -2040,7 +2040,7 @@ const sr = {
     noPrinters: 'Nisu pronađeni štampači',
     agentNotFound: 'Agent Zebra Browser Print nije pokrenut. Preuzmite sa zebra.com.',
     success: 'ZPL uspešno poslat',
-    sentNoResponse: 'Poslato. Proverite na štampaču.',
+    noReply: 'Прегледач није добио одговор. Проверите на штампачу да ли је налепница изашла. Погрешна адреса изгледа потпуно исто.',
     errorRefused: 'Veza odbijena, proverite IP i port',
     errorNoResponse: 'Штампач не одговара, проверите IP и мрежу',
     errorGeneric: 'Slanje ZPL-a nije uspelo',

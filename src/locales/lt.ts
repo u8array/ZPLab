@@ -2040,7 +2040,7 @@ const lt = {
     noPrinters: 'Spausdintuvų nerasta',
     agentNotFound: 'Zebra Browser Print agentas neveikia. Atsisiųskite iš zebra.com.',
     success: 'ZPL sėkmingai išsiųsta',
-    sentNoResponse: 'Išsiųsta. Patikrinkite spausdintuvą.',
+    noReply: 'Naršyklė negavo atsakymo. Patikrinkite prie spausdintuvo, ar etiketė išėjo. Neteisingas adresas atrodo lygiai taip pat.',
     errorRefused: 'Ryšys atmestas, patikrinkite IP ir prievadą',
     errorNoResponse: 'Spausdintuvas neatsakė, patikrinkite IP ir tinklą',
     errorGeneric: 'ZPL siuntimas nepavyko',

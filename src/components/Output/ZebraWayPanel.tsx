@@ -22,13 +22,14 @@ import { PrinterCheck } from "./PrinterCheck";
 import { submitsPrintForm } from "./printFormSubmit";
 import type { PrinterQueryFailure } from "../../lib/printerQuery";
 
-interface Status { type: "idle" | "sending" | "success" | "error"; message?: string }
+interface Status { type: "idle" | "sending" | "success" | "unconfirmed" | "error"; message?: string }
+
+const STATUS_TONE = { success: "text-green-400", unconfirmed: "text-yellow-400", error: "text-red-400" };
 
 function StatusMessage({ status }: { status: Status }) {
   if (status.type === "idle" || status.type === "sending") return null;
-  const success = status.type === "success";
   return (
-    <p role={success ? "status" : "alert"} className={`font-mono text-[10px] ${success ? "text-green-400" : "text-red-400"}`}>
+    <p role={status.type === "error" ? "alert" : "status"} className={`font-mono text-[10px] ${STATUS_TONE[status.type]}`}>
       {status.message}
     </p>
   );
@@ -121,9 +122,8 @@ export function ZebraWayPanel({ zpl, way, devices, query, onStarted }: Props) {
         }
         return;
       case "no_response":
-        // Web raw-socket printers never reply over HTTP, so a timeout is the
-        // typical success yet indistinguishable from an unreachable host.
-        setNetStatus({ type: "success", message: t.zebraPrint.sentNoResponse });
+        // A raw socket gives no HTTP reply, so an arrived job looks like a host that is not there.
+        setNetStatus({ type: "unconfirmed", message: t.zebraPrint.noReply });
         return;
       case "unreachable":
         setNetStatus({ type: "error", message: t.zebraPrint.errorNoResponse });

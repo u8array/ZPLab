@@ -2040,7 +2040,7 @@ const he = {
     noPrinters: 'לא נמצאו מדפסות',
     agentNotFound: 'סוכן Zebra Browser Print אינו פועל. הורד מזברא.com.',
     success: 'ZPL נשלח בהצלחה',
-    sentNoResponse: 'נשלח. בדוק במדפסת.',
+    noReply: 'הדפדפן לא קיבל תשובה. בדוק במדפסת אם התווית יצאה. כתובת שגויה נראית בדיוק אותו דבר.',
     errorRefused: 'החיבור סורב, בדוק IP ופורט',
     errorNoResponse: 'המדפסת לא הגיבה, בדוק את כתובת ה-IP והרשת',
     errorGeneric: 'שליחת ZPL נכשלה',

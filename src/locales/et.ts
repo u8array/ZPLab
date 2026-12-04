@@ -2040,7 +2040,7 @@ const et = {
     noPrinters: 'Printereid ei leitud',
     agentNotFound: 'Zebra Browser Print agent ei tööta. Laadige alla aadressilt zebra.com.',
     success: 'ZPL edukalt saadetud',
-    sentNoResponse: 'Saadetud. Kontrolli printerit.',
+    noReply: 'Brauser ei saanud vastust. Kontrolli printeri juures, kas silt tuli välja. Vale aadress näeb välja täpselt samamoodi.',
     errorRefused: 'Ühendus keeldutud, kontrollige IP-d ja porti',
     errorNoResponse: 'Printer ei vastanud, kontrolli IP-d ja võrku',
     errorGeneric: 'ZPL saatmine ebaõnnestus',

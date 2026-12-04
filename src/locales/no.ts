@@ -2040,7 +2040,7 @@ const no = {
     noPrinters: 'Ingen skrivere funnet',
     agentNotFound: 'Zebra Browser Print-agenten kjører ikke. Last ned fra zebra.com.',
     success: 'ZPL sendt',
-    sentNoResponse: 'Sendt. Sjekk på skriveren.',
+    noReply: 'Nettleseren fikk ikke noe svar. Sjekk ved skriveren om etiketten kom ut. En feil adresse ser helt lik ut.',
     errorRefused: 'Tilkobling nektet, sjekk IP og port',
     errorNoResponse: 'Skriveren svarte ikke, sjekk IP og nettverk',
     errorGeneric: 'Sending av ZPL mislyktes',

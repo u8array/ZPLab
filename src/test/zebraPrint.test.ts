@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   discoverBrowserPrintDevices,
-  isConnectionRefused,
   sendViaBrowserPrint,
   sendViaNetwork,
   type BrowserPrintDevice,
@@ -30,25 +29,6 @@ const DEVICE: BrowserPrintDevice = {
   name: "ZT411",
   version: 2,
 };
-
-// ── isConnectionRefused ───────────────────────────────────────────────────────
-
-describe("isConnectionRefused", () => {
-  it("returns true for TypeError with 'refused' in message", () => {
-    expect(isConnectionRefused(new TypeError("Connection refused"))).toBe(true);
-    expect(isConnectionRefused(new TypeError("ECONNREFUSED"))).toBe(true);
-  });
-
-  it("returns false for TypeError without 'refused'", () => {
-    expect(isConnectionRefused(new TypeError("network error"))).toBe(false);
-  });
-
-  it("returns false for non-TypeError errors", () => {
-    expect(isConnectionRefused(new Error("Connection refused"))).toBe(false);
-    expect(isConnectionRefused(new DOMException("AbortError"))).toBe(false);
-    expect(isConnectionRefused(null)).toBe(false);
-  });
-});
 
 // ── discoverBrowserPrintDevices ───────────────────────────────────────────────
 
@@ -140,28 +120,18 @@ describe("sendViaNetwork", () => {
     expect(init.body).toBe("^XA^XZ");
   });
 
-  it("returns no_response on a generic TypeError (raw-socket printer's typical case)", async () => {
+  it("returns no_response when fetch throws a TypeError", async () => {
     vi.stubGlobal("fetch", mockFetchThrow(new TypeError("network error")));
     await expect(sendViaNetwork("192.168.1.50", 9100, "^XA^XZ")).resolves.toEqual({
       kind: "no_response",
     });
   });
 
-  it("returns no_response on AbortError (timeout — host unreachable or printer silent)", async () => {
-    const abort = new DOMException("signal timed out", "AbortError");
+  it("returns no_response when fetch throws a TimeoutError", async () => {
+    const abort = new DOMException("signal timed out", "TimeoutError");
     vi.stubGlobal("fetch", mockFetchThrow(abort));
     await expect(sendViaNetwork("192.168.1.50", 9100, "^XA^XZ")).resolves.toEqual({
       kind: "no_response",
-    });
-  });
-
-  it("returns refused on a TypeError with 'refused' in the message", async () => {
-    vi.stubGlobal(
-      "fetch",
-      mockFetchThrow(new TypeError("Connection refused")),
-    );
-    await expect(sendViaNetwork("192.168.1.50", 9100, "^XA^XZ")).resolves.toEqual({
-      kind: "refused",
     });
   });
 

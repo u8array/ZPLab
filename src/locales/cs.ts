@@ -2040,7 +2040,7 @@ const cs = {
     noPrinters: 'Nenalezeny žádné tiskárny',
     agentNotFound: 'Agent Zebra Browser Print není spuštěn. Stáhněte z zebra.com.',
     success: 'ZPL úspěšně odesláno',
-    sentNoResponse: 'Odesláno. Zkontrolujte tiskárnu.',
+    noReply: 'Prohlížeč nedostal žádnou odpověď. Zkontrolujte na tiskárně, zda štítek vyjel. Chybná adresa vypadá úplně stejně.',
     errorRefused: 'Připojení odmítnuto, zkontrolujte IP a port',
     errorNoResponse: 'Tiskárna neodpovídá, zkontrolujte IP a síť',
     errorGeneric: 'Odeslání ZPL selhalo',

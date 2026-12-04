@@ -2040,7 +2040,7 @@ const tr = {
     noPrinters: 'Yazıcı bulunamadı',
     agentNotFound: 'Zebra Browser Print aracısı çalışmıyor. zebra.com adresinden indirin.',
     success: 'ZPL başarıyla gönderildi',
-    sentNoResponse: 'Gönderildi. Yazıcıdan doğrulayın.',
+    noReply: 'Tarayıcı yanıt almadı. Etiketin çıkıp çıkmadığını yazıcıda kontrol edin. Yanlış bir adres de tamamen aynı görünür.',
     errorRefused: 'Bağlantı reddedildi, IP ve portu kontrol edin',
     errorNoResponse: 'Yazıcı yanıt vermedi, IP ve ağı kontrol edin',
     errorGeneric: 'ZPL gönderilemedi',
