@@ -274,14 +274,14 @@ export function generateMultiPageZplWithMap(
     const recallPath = recallOnlyPath(pageLabel);
     if (recallPath !== undefined) {
       // The printer holds the format, so the job keeps only the uploads it still ships and fills every slot.
-      const regen = regenPage();
-      ledger.settle(carried, regen.uploads ?? []);
+      const held = generateZplBlock(askingFieldQuestions(pageLabel), row, undefined, policy.omit, shippedFonts);
+      ledger.settle(carried, held.uploads ?? []);
       if (out.length > 0 && !out.endsWith('\n')) out += '\n';
       const base = out.length;
       const recalls = heldRecalls(pageLabel, row, design, NO_ROWS, NO_BINDINGS);
       const asks = recallHostCommands(pageLabel, 'first');
-      out += `${regen.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), asks)}`;
-      const lead = (regen.preamble?.length ?? 0) + asks.immediate.reduce((n, line) => n + line.length + 1, 0);
+      out += `${held.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), asks)}`;
+      const lead = (held.preamble?.length ?? 0) + asks.immediate.reduce((n, line) => n + line.length + 1, 0);
       blocks.push({ start: base, end: out.length, formatStart: base + lead });
       wireUnknown = true;
       return;
@@ -878,6 +878,9 @@ function emitPageBlock(
 /** Where a batch stores its template when the design names none ^XF could recall: R: is volatile RAM, matching a single run. */
 const BATCH_TEMPLATE_PATH = 'R:LBL.ZPL';
 
+/** The label with only its field questions, for a recall whose block asks the rest. */
+const askingFieldQuestions = (label: PageLabel): PageLabel => ({ ...label, hostCommands: splitHostCommands(label.hostCommands).field });
+
 function recallBlock(path: string, fields: readonly string[], asks: HostCommandPlacement): string {
   return [...asks.immediate, '^XA', ...asks.head, `^XF${path}`, ...fields, ...asks.field, '^XZ'].join('\n');
 }
@@ -992,8 +995,7 @@ function planRecalls(
   // Supplied slots stay bare in the stored format; the recall fills them.
   const bareFns = new Set(entries.map((e) => e.fn));
   const path = recallOnlyPath(label) ?? (label.storedFormatPath && isRecallableFormatPath(label.storedFormatPath) ? label.storedFormatPath : BATCH_TEMPLATE_PATH);
-  // Only the field questions are stored, the recall asks the rest, so no question goes out twice.
-  const template = generateZplBlock({ ...label, storedFormatPath: path, hostCommands: splitHostCommands(label.hostCommands).field }, row, bareFns, undefined, shippedFonts);
+  const template = generateZplBlock({ ...askingFieldQuestions(label), storedFormatPath: path }, row, bareFns, undefined, shippedFonts);
   // A recall for a slot the stored format never declares prints as a stray field (ZD230).
   const stored = declaredSlots(template.block);
   return { template, path, recalls: entries.filter((e) => stored.has(e.fn)) };

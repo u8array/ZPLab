@@ -174,6 +174,7 @@ describe("host commands on a page", () => {
     const doc = generateMultiPageZPL(label, [{ ...page, storedFormatDelivery: "printer" }], r.variables);
     expect(doc.indexOf("^XFR:A.ZPL")).toBeLessThan(doc.indexOf("^HV1,20,H,E,F"));
     expect(doc.split("^HV")).toHaveLength(2);
+    expect(doc.split("~HS")).toHaveLength(2);
   });
 
   it("stay ahead of a ^DF when the block's tilde was remapped", () => {

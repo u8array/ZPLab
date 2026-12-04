@@ -191,6 +191,16 @@ describe("what a row of separate labels checks and asks", () => {
     expect(last).not.toContain("^FN101");
   });
 
+  it("asks the field questions itself in a short row", () => {
+    const asking = { ...held, hostCommands: ["~HS", "^HV1,20,H,E,F"] };
+    const rows = (count: number) => generateBatchZpl(asking, [text(markerOf("sku"))], [sku], { ...dataset, rows: dataset.rows.slice(0, count) }, mapping);
+    const short = rows(3).split("\n^XA").at(-1);
+    expect(short).not.toContain("^XF");
+    expect(short).toContain("^HV1,20,H,E,F");
+    expect(rows(3).split("~HS")).toHaveLength(2);
+    expect(rows(1)).toMatch(/^~HS\n\^XA[^]*\^HV1,20,H,E,F/);
+  });
+
   it("repairs the name and refuses the id of a loaded variable that reads as the variable of another label", () => {
     const page = { id: "p", objects: [] } as Page;
     const named = parseDesignFile(serializeDesign(row, [page], [{ ...sku, name: "sku~label1" }], null, null));
