@@ -3187,7 +3187,7 @@ describe('printerProfile actions', () => {
       imported: { labelConfig: { widthMm: 50, heightMm: 30 }, pages: [{ objects: [] }], variables: [] },
       profile: { setupFonts: [{ path: 'E:A.TTF' }] },
     });
-    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0 });
+    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0, findings: [] });
     expect(state().label.widthMm).toBe(50);
     expect(state().printerProfile.setupFonts).toEqual([{ path: 'E:A.TTF' }]);
     expect(state().previewMode.status).toBe('idle');
@@ -3201,7 +3201,7 @@ describe('printerProfile actions', () => {
       imported: { labelConfig: { widthMm: 50 }, pages: [], variables: [] },
       profile: { setupFonts: [{ path: 'E:A.TTF' }] },
     });
-    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0 });
+    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0, findings: [] });
     expect(state().pages).toBe(before);
     expect(state().label.widthMm).not.toBe(50);
   });
@@ -3213,7 +3213,7 @@ describe('printerProfile actions', () => {
       imported: { labelConfig: {}, pages: [], variables: [] },
       profile: { setupFonts: [{ path: 'E:A.TTF' }] },
     });
-    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0 });
+    expect(changed).toEqual({ fonts: 1, graphics: 0, settings: 0, findings: [] });
     expect(state().sourceEdit.status).toBe('editing');
     expect(state().printerProfile.setupFonts).toEqual([{ path: 'E:A.TTF' }]);
     useLabelStore.setState({ sourceEdit: { status: 'off' } });
@@ -3225,13 +3225,13 @@ describe('printerProfile actions', () => {
       imported: { labelConfig: {}, pages: [], variables: [] },
       profile: { printerName: 'P1' },
     });
-    expect(first).toEqual({ fonts: 0, graphics: 0, settings: 1 });
+    expect(first).toEqual({ fonts: 0, graphics: 0, settings: 1, findings: [] });
     const again = state().applyZplImport({
       mode: 'replace',
       imported: { labelConfig: {}, pages: [], variables: [] },
       profile: { printerName: 'P1' },
     });
-    expect(again).toEqual({ fonts: 0, graphics: 0, settings: 0 });
+    expect(again).toEqual({ fonts: 0, graphics: 0, settings: 0, findings: [] });
     expect(state().printerProfile.printerName).toBe('P1');
   });
 
@@ -3257,7 +3257,7 @@ describe('printerProfile actions', () => {
       imported: { labelConfig: {}, pages: [{ objects: [] }], variables: [] },
       profile: {},
     });
-    expect(changed).toEqual({ fonts: 0, graphics: 0, settings: 0 });
+    expect(changed).toEqual({ fonts: 0, graphics: 0, settings: 0, findings: [] });
     expect(state().pages).toHaveLength(2);
     expect(state().sourceEdit.status).toBe('off');
   });

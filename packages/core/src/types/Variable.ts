@@ -59,6 +59,9 @@ export const isWritableSlot = (fnNumber: number): boolean => Number.isInteger(fn
 /** The name a variable takes from its slot where the source gives none. */
 export const defaultVariableName = (fnNumber: number): string => `field_${fnNumber}`;
 
+/** The name of a variable whose slot moved. A name taken from the slot follows it. */
+export const nameOnSlot = (name: string, from: number, to: number): string => (name === defaultVariableName(from) ? defaultVariableName(to) : name);
+
 /** The variable the label at `labelIndex` of a row prints, with a slot of its own. Only the first label asks its prompt. */
 export function variableOnLabel(variable: DesignVariable, labelIndex: number): PrintedVariable {
   if (labelIndex === 0) return variable;

@@ -12,7 +12,8 @@ import { selectEditorFrozen, selectSourceEditDirty, selectSourceEditing } from '
 import { endSourceSession } from './sourceEditSlice';
 import { resetDocumentUi } from './uiSlice';
 import { NO_RULER_GUIDES } from '../../lib/rulerGuides';
-import { mergeSetupUploads, rebaseAppendedPageDensity, replaceImportLabel, type ZplImportResult } from '@zplab/core/lib/zplImportService';
+import { joinOpenDocument, mergeSetupUploads, rebaseAppendedPageDensity, replaceImportLabel, type ZplImportResult } from '@zplab/core/lib/zplImportService';
+import type { ImportFinding } from '@zplab/core/lib/importReport';
 import type { PrinterProfile } from '@zplab/core/types/PrinterProfile';
 import { countChangedProfileSettings } from '@zplab/core/types/PrinterProfile';
 import { applyProfilePatch } from './printerProfileSlice';
@@ -46,8 +47,8 @@ export interface LabelConfigSlice {
    *  on a text that is no design file, so the MCP bridge can report it back. */
   loadDesignText: (text: string) => boolean;
   /** Lands imported pages and profile in one step, like opening a file.
-   *  Null when refused, else what the profile merge changed. */
-  applyZplImport: (input: ImportInput) => { fonts: number; graphics: number; settings: number } | null;
+   *  Null when refused, else the profile merge counts and the appended variables' findings. */
+  applyZplImport: (input: ImportInput) => { fonts: number; graphics: number; settings: number; findings: ImportFinding[] } | null;
   /** Change print density and proportionally rescale every dot-valued field so
    *  the physical size is preserved (one undo step). `configPatch` stamps extra
    *  label fields with the same commit (a preset also carries the new size). */
@@ -153,6 +154,7 @@ export const createLabelConfigSlice: StateCreator<LabelState, [], [], LabelConfi
     const merge = mergeSetupUploads(get().printerProfile, profile);
     const profilePatch = applyProfilePatch(get(), () => merge.patch);
     const settings = profilePatch ? countChangedProfileSettings(get().printerProfile, profilePatch.printerProfile) : 0;
+    let findings: ImportFinding[] = [];
     // A setup-only import lands only the profile: nothing replaces the document, nothing ends a session.
     if (imported.pages.length === 0) {
       if (profilePatch) set(profilePatch);
@@ -163,16 +165,19 @@ export const createLabelConfigSlice: StateCreator<LabelState, [], [], LabelConfi
       // The profile and the rows belong to the same replacement as loadDesign, not to a step after it.
       (api as unknown as WithTemporal).temporal.getState().clear();
     } else {
-      // The current config, variables and dataset all stay unchanged: recall rows belong to the template they came with.
+      // The recall rows stay with the template they came with.
       const ended = endSourceSession();
+      const joined = joinOpenDocument(get().variables, imported);
+      findings = joined.findings;
       set((state) => ({
         // The imported ^JM re-pins each page's density before the pages append.
-        ...appendPagesPatch(state, rebaseAppendedPageDensity(imported.pages, imported.labelConfig.jmDensity, state.label.jmDensity)),
+        ...appendPagesPatch(state, rebaseAppendedPageDensity(joined.pages, imported.labelConfig.jmDensity, state.label.jmDensity)),
+        variables: joined.variables,
         ...(profilePatch ?? {}),
         ...ended,
       }));
     }
-    return profilePatch ? { ...merge.changed, settings } : { fonts: 0, graphics: 0, settings: 0 };
+    return { ...(profilePatch ? { ...merge.changed, settings } : { fonts: 0, graphics: 0, settings: 0 }), findings };
   },
 
   rescaleDensity: (toDpmm, configPatch) =>

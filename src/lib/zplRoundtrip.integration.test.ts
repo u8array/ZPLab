@@ -324,6 +324,25 @@ describe("round-trip integration (real import -> store -> export)", () => {
     expect(appended.overlay).toBeUndefined();
   });
 
+  it("append-mode keeps the variables of the appended pages", () => {
+    importInto('^XA^FO10,10^A0N,30,30^FN1"sku"^FDS1^FS^XZ');
+    const r = importZplText('^XA^FO20,20^A0N,30,30^FN2"qty"^FD5^FS^XZ', store().label.dpmm);
+    const changed = store().applyZplImport({ mode: "append", imported: { labelConfig: r.labelConfig, pages: r.pages, variables: r.variables }, profile: r.printerProfile });
+    expect(changed?.findings).toEqual([]);
+    expect(store().variables.map((v) => v.fnNumber)).toEqual([1, 2]);
+    const out = exportZpl();
+    expect(out).toContain('^FN2"qty"^FD5');
+    expect(out).not.toContain("«");
+  });
+
+  it("append-mode reports the slot it moved off a variable of the open document", () => {
+    importInto('^XA^FO10,10^A0N,30,30^FN1"sku"^FDS1^FS^XZ');
+    const r = importZplText('^XA^FO20,20^A0N,30,30^FN1"qty"^FD5^FS^XZ', store().label.dpmm);
+    const changed = store().applyZplImport({ mode: "append", imported: { labelConfig: r.labelConfig, pages: r.pages, variables: r.variables }, profile: r.printerProfile });
+    expect(changed?.findings.map((f) => f.command)).toEqual(["^FN1 → ^FN2"]);
+    expect(exportZpl()).toContain('^FN2"qty"^FD5');
+  });
+
   it("append-mode keeps the current gate; appended z fields re-emit z-less in place", () => {
     importInto("^XA^FO10,10^A0N,30,30^FDbase^FS^XZ");
     const r = importZplText("^XA^FT300,150,1^BCN,100,Y,N,N^FD123^FS^XZ", store().label.dpmm);

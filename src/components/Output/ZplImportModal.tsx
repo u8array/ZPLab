@@ -6,7 +6,7 @@ import { readFileAsZplText } from '../../lib/readFile';
 import { useLabelStore } from '../../store/labelStore';
 import { commitUsedImages } from '@zplab/core/lib/imageUsage';
 import { formatReportAsText, type ImportResult } from '../../lib/importReport';
-import { replayRiskFindings, printerCommandFindings, resolveRoutedReport, commandsLostByRouting, type ImportReport } from '@zplab/core/lib/importReport';
+import { replayRiskFindings, printerCommandFindings, reportOf, resolveRoutedReport, commandsLostByRouting, type ImportReport } from '@zplab/core/lib/importReport';
 import { ImportSummaryBody } from './ImportSummary';
 import { ImportSetupChoice } from './ImportSetupChoice';
 import { useT } from '../../hooks/useT';
@@ -40,8 +40,9 @@ export function ZplImportModal({ onClose }: Props) {
   const hasExistingContent = pages.length > 1 || (pages[0] !== undefined && pageEmits(pages[0]));
 
   // Stop on the result view only for what the changed canvas cannot show: findings, uploads parked in the profile, rows left behind.
-  const finishImport = (totalObjects: number, report: ImportReport, changed: { fonts: number; graphics: number; settings: number }, droppedRows: number) => {
-    const { settings, ...profileUploads } = changed;
+  const finishImport = (totalObjects: number, imported: ImportReport, changed: NonNullable<ReturnType<typeof applyZplImport>>, droppedRows: number) => {
+    const { settings, findings, ...profileUploads } = changed;
+    const report = findings.length > 0 ? reportOf([...imported.findings, ...findings]) : imported;
     if (report.findings.length === 0 && profileUploads.fonts + profileUploads.graphics + settings + droppedRows === 0) {
       onClose();
     } else {

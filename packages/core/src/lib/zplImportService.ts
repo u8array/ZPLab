@@ -16,7 +16,7 @@ import { extractTemplateRefs, renameTemplateMarkers } from "./fnTemplate";
 import { PER_FORMAT_ZPL_FIELDS, type CustomFontMapping, type JmDensity, type LabelConfig } from "../types/LabelConfig";
 import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfile, type SetupGraphic } from "../types/PrinterProfile";
 import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
-import { defaultVariableName, isUsableSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
+import { isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
 import { recordsPerPrint } from "./labelsAcross";
 import { homeLabelIndex } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
@@ -239,7 +239,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     const borrowed = new Set<Variable>();
     for (const { written, designFn, labelIndex } of design.slots) {
       const { fnNumber: sourceFn, name: writtenName } = written;
-      const name = designFn !== sourceFn && writtenName === defaultVariableName(sourceFn) ? defaultVariableName(designFn) : writtenName;
+      const name = nameOnSlot(writtenName, sourceFn, designFn);
       const v = { ...written, fnNumber: designFn, name };
       const slotMates = variablesByDesignFn.get(designFn) ?? [];
       // An empty default is a bare slot declaration, not a divergent value, as the parser's in-page backfill reads it.
@@ -354,7 +354,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     const bareQuery = page.bare === true && r.unbalanced === null && page.overlay !== undefined && questions !== undefined;
     if (!page.bare || pageHasContent(page)) {
       const overlay = bareQuery && page.overlay !== undefined && needsOpenFormat(overlayText(page.overlay)) ? wrapBareOverlay(page.overlay) : page.overlay;
-      const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, movedSlots) };
+      const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, (slot) => movedSlots.get(slot)) };
       const own: Page = { objects: page.objects, jmDensity, storedFormatPath, ...asked };
       pages.push(page.bare && !bareQuery ? own : { ...own, overlay });
       pageSources.push({ span: page.span, objectSpans: page.objectSpans, objectFrames: page.objectFrames });
@@ -540,6 +540,57 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     unbalanced: r.unbalanced,
     decodedImages: r.decodedImages,
   };
+}
+
+/** Whether a variable on a slot the open document holds is that variable. Its default and prompt are unset or those of the document. */
+const declaresOpenSlot = (open: Variable, joining: Variable): boolean =>
+  (joining.defaultValue === "" || joining.defaultValue === open.defaultValue) && (joining.prompt === undefined || joining.prompt === open.prompt);
+
+/** The imported pages and variables as they join an open document. */
+export function joinOpenDocument(
+  open: readonly Variable[],
+  imported: { pages: Page[]; variables: readonly Variable[] },
+): { pages: Page[]; variables: Variable[]; findings: ImportFinding[] } {
+  const variables = [...open];
+  const findings: ImportFinding[] = [];
+  const renames = new Map<string, string>();
+  const moves = new Map<number, number>();
+  const used = new Set([...open, ...imported.variables].map((v) => v.fnNumber));
+  const pageReading = (name: string): number => {
+    const at = imported.pages.findIndex((page) => getAllLeaves(page.objects).some((leaf) => extractTemplateRefs(getObjectStringContent(leaf) ?? "").includes(name)));
+    return at < 0 ? DOCUMENT_FINDING : at;
+  };
+  for (const joining of imported.variables) {
+    const held = open.find((v) => v.fnNumber === joining.fnNumber);
+    const free = held && !declaresOpenSlot(held, joining) ? nextFreeFnNumber([...used]) : null;
+    if (held && free === null) {
+      if (joining.name !== held.name) renames.set(joining.name, held.name);
+      if (!declaresOpenSlot(held, joining)) findings.push({ kind: "fnDefaultDropped", command: `^FN${joining.fnNumber}`, pageIndex: pageReading(joining.name) });
+      continue;
+    }
+    const fnNumber = free ?? joining.fnNumber;
+    const moved = fnNumber !== joining.fnNumber;
+    if (moved) {
+      moves.set(joining.fnNumber, fnNumber);
+      findings.push({ kind: "fnRenumbered", command: `^FN${joining.fnNumber} → ^FN${fnNumber}`, pageIndex: pageReading(joining.name) });
+    }
+    const name = uniqueVariableName(nameOnSlot(joining.name, joining.fnNumber, fnNumber), variables);
+    if (name !== joining.name) renames.set(joining.name, name);
+    used.add(fnNumber);
+    variables.push({ ...joining, fnNumber, name });
+  }
+  if (renames.size === 0 && moves.size === 0) return { pages: imported.pages, variables, findings };
+  // A slot moves on every label of its row.
+  const movedTo = (slot: number): number | undefined => {
+    const onRow = rowSlotOf(slot);
+    const to = moves.get(onRow?.fnNumber ?? slot);
+    return to === undefined ? undefined : slotOnLabel(to, onRow?.labelIndex ?? 0);
+  };
+  const pages = structuredClone(imported.pages).map((page) => {
+    rewireBindings(page.objects, renames);
+    return page.hostCommands === undefined ? page : { ...page, hostCommands: renumberFieldHostCommands(page.hostCommands, movedTo) };
+  });
+  return { pages, variables, findings };
 }
 
 /** Whether the stream is worth committing: content on a page, a setting, or a profile value. */

@@ -35,10 +35,10 @@ function withFieldSlot(line: string, slot: number): string {
 }
 
 /** The ^HV lines follow a renumbered slot, since the field they name moved with it. */
-export function renumberFieldHostCommands(lines: readonly string[], slots: ReadonlyMap<number, number>): string[] {
+export function renumberFieldHostCommands(lines: readonly string[], movedTo: (slot: number) => number | undefined): string[] {
   return lines.map((line) => {
     if (!isFieldHostCommand(hostCommandParts(line).id)) return line;
-    const moved = slots.get(fieldSlotOf(line));
+    const moved = movedTo(fieldSlotOf(line));
     return moved === undefined ? line : withFieldSlot(line, moved);
   });
 }
