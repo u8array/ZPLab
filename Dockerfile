@@ -42,5 +42,7 @@ CMD ["node", "zplab-server.cjs"]
 # Last stage, so a build without --target still yields the designer.
 FROM nginxinc/nginx-unprivileged:1.31-alpine-slim AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+# Outside conf.d, which nginx loads whole at the http level.
+COPY docker/security-headers.conf /etc/nginx/security-headers.conf
 # Own root so the served directory holds only the app's files.
 COPY --from=build /app/dist /srv/zplab

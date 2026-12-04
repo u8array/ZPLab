@@ -88,3 +88,16 @@ jobs:
           # Only the server build carries /api/v1, the plain designer build does not.
           docker exec zplab-server-smoke grep -rq /api/v1 /app/designer/assets
           docker stop zplab-server-smoke
+
+      - name: smoke the web container
+        if: matrix.target == 'web' && github.event_name != 'release'
+        run: |
+          docker run -d --rm --name zplab-web-smoke -p 127.0.0.1:8080:8080 "${{ matrix.image }}:ci"
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          for path in / /assets/ /assets/missing.js; do
+            curl -s -D - -o /dev/null "http://127.0.0.1:8080$path" > headers.txt
+            grep -qi "^content-security-policy: default-src 'self'" headers.txt
+            grep -qi '^x-frame-options: DENY' headers.txt
+          done
+          docker stop zplab-web-smoke
