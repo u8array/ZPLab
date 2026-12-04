@@ -1270,7 +1270,7 @@ const ca = {
     noPrinters: 'No s’han trobat impressores',
     agentNotFound: 'L’agent Zebra Browser Print no està en execució. Descarrega’l de zebra.com.',
     success: 'ZPL enviat correctament',
-    sentNoResponse: 'Enviat. Comprova-ho a la impressora.',
+    noReply: 'El navegador no ha rebut cap resposta. Comprova a la impressora si ha sortit l’etiqueta. Una adreça incorrecta es veu igual.',
     errorRefused: 'Connexió refusada; comprova la IP i el port',
     errorNoResponse: 'La impressora no ha respost; comprova la IP i la xarxa',
     errorGeneric: 'No s’ha pogut enviar el ZPL',

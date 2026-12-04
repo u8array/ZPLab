@@ -2040,7 +2040,7 @@ const zhHant = {
     noPrinters: '未找到印表機',
     agentNotFound: 'Zebra Browser Print 代理程式未執行。請從 zebra.com 下載。',
     success: 'ZPL 傳送成功',
-    sentNoResponse: '已傳送。請在印表機上確認。',
+    noReply: '瀏覽器未收到回覆。請在印表機上確認標籤是否已印出。位址錯誤時看起來也完全一樣。',
     errorRefused: '連線遭拒，請確認 IP 和連接埠',
     errorNoResponse: '印表機無回應，請檢查 IP 與網路',
     errorGeneric: '傳送 ZPL 失敗',

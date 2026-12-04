@@ -1277,7 +1277,7 @@ const en = {
     noPrinters: 'No printers found',
     agentNotFound: 'Zebra Browser Print agent not running. Download it from zebra.com.',
     success: 'ZPL sent successfully',
-    sentNoResponse: 'Sent. Verify on the printer.',
+    noReply: 'The browser got no reply. Check at the printer whether the label printed. A wrong address looks the same.',
     errorRefused: 'Connection refused, check IP and port',
     errorNoResponse: 'Printer did not respond, check IP and network',
     errorGeneric: 'Failed to send ZPL',

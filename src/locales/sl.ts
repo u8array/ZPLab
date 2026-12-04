@@ -2040,7 +2040,7 @@ const sl = {
     noPrinters: 'Ni najdenih tiskalnikov',
     agentNotFound: 'Agent Zebra Browser Print ne deluje. Prenesite s zebra.com.',
     success: 'ZPL uspešno poslan',
-    sentNoResponse: 'Poslano. Preverite na tiskalniku.',
+    noReply: 'Brskalnik ni prejel odgovora. Na tiskalniku preverite, ali je etiketa prišla ven. Napačen naslov je videti povsem enako.',
     errorRefused: 'Povezava zavrnjena, preverite IP in vrata',
     errorNoResponse: 'Tiskalnik se ni odzval, preverite IP in omrežje',
     errorGeneric: 'Pošiljanje ZPL ni uspelo',

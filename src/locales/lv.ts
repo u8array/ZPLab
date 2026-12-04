@@ -2040,7 +2040,7 @@ const lv = {
     noPrinters: 'Printeri nav atrasti',
     agentNotFound: 'Zebra Browser Print aģents nedarbojas. Lejupielādējiet no zebra.com.',
     success: 'ZPL veikmīgi nosūtīts',
-    sentNoResponse: 'Nosūtīts. Pārbaudiet printerī.',
+    noReply: 'Pārlūkprogramma nesaņēma atbildi. Pārbaudiet pie printera, vai etiķete iznāca. Nepareiza adrese izskatās tieši tāpat.',
     errorRefused: 'Savienojums atteikts, pārbaudiet IP un portu',
     errorNoResponse: 'Printeris neatbildēja, pārbaudiet IP un tīklu',
     errorGeneric: 'ZPL nosūtīšana neizdevās',

@@ -2040,7 +2040,7 @@ const pl = {
     noPrinters: 'Nie znaleziono drukarek',
     agentNotFound: 'Agent Zebra Browser Print nie działa. Pobierz ze strony zebra.com.',
     success: 'ZPL wysłany pomyślnie',
-    sentNoResponse: 'Wysłano. Sprawdź na drukarce.',
+    noReply: 'Przeglądarka nie otrzymała odpowiedzi. Sprawdź przy drukarce, czy etykieta wyszła. Błędny adres wygląda dokładnie tak samo.',
     errorRefused: 'Odmowa połączenia, sprawdź IP i port',
     errorNoResponse: 'Drukarka nie odpowiedziała, sprawdź adres IP i sieć',
     errorGeneric: 'Błąd wysyłania ZPL',

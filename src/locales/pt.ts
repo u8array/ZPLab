@@ -2040,7 +2040,7 @@ const pt = {
     noPrinters: 'Nenhuma impressora encontrada',
     agentNotFound: 'Agente Zebra Browser Print não está em execução. Baixe em zebra.com.',
     success: 'ZPL enviado com sucesso',
-    sentNoResponse: 'Enviado. Verifique na impressora.',
+    noReply: 'O navegador não recebeu resposta. Verifique na impressora se a etiqueta saiu. Um endereço errado parece exatamente igual.',
     errorRefused: 'Conexão recusada, verifique IP e porta',
     errorNoResponse: 'A impressora não respondeu, verifique o IP e a rede',
     errorGeneric: 'Falha ao enviar ZPL',

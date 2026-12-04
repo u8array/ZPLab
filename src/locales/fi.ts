@@ -2040,7 +2040,7 @@ const fi = {
     noPrinters: 'Tulostimia ei löydy',
     agentNotFound: 'Zebra Browser Print -agentti ei ole käynnissä. Lataa osoitteesta zebra.com.',
     success: 'ZPL lähetetty onnistuneesti',
-    sentNoResponse: 'Lähetetty. Tarkista tulostimelta.',
+    noReply: 'Selain ei saanut vastausta. Tarkista tulostimelta, tuliko etiketti. Väärä osoite näyttää täsmälleen samalta.',
     errorRefused: 'Yhteys evätty, tarkista IP ja portti',
     errorNoResponse: 'Tulostin ei vastannut, tarkista IP ja verkko',
     errorGeneric: 'ZPL:n lähetys epäonnistui',

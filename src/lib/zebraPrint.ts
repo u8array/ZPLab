@@ -44,16 +44,12 @@ export async function sendViaBrowserPrint(
   if (!res.ok) throw new Error(`Agent write failed: ${res.status}`);
 }
 
-export function isConnectionRefused(e: unknown): boolean {
-  return e instanceof TypeError && /refused/i.test(e.message);
-}
-
 /** sent = desktop raw TCP, write confirmed; unreachable = desktop TCP could not
- *  complete (connect/write timeout, no route); no_response = web timeout, which
- *  fetch cannot tell from raw-socket success (so it stays a soft success);
- *  refused = TCP RST; responded = HTTP came back; error = desktop shell rejected
- *  (write broke mid-payload, bad arg). Each kind carries its own meaning so the
- *  UI never needs to know which transport ran. */
+ *  complete (connect/write timeout, no route); no_response = the browser got no
+ *  HTTP reply, which a raw socket never gives, so the job may or may not have arrived;
+ *  refused = desktop TCP RST; responded = HTTP came back; error = desktop shell
+ *  rejected (write broke mid-payload, bad arg). Each kind carries its own meaning
+ *  so the UI never needs to know which transport ran. */
 export type NetworkPrintResult =
   | { kind: "sent" }
   | { kind: "unreachable" }
@@ -63,8 +59,7 @@ export type NetworkPrintResult =
   | { kind: "error" };
 
 /** Browser transport: HTTP POST at a raw TCP port. The ZPL parser skips the
- *  header bytes, so it prints, but success stays indistinguishable from an
- *  unreachable host. */
+ *  header bytes, so it prints. */
 async function sendViaNetworkWeb(
   ip: string,
   port: number,
@@ -78,8 +73,7 @@ async function sendViaNetworkWeb(
       signal: AbortSignal.timeout(4000),
     });
     return { kind: "responded", status: res.status };
-  } catch (e) {
-    if (isConnectionRefused(e)) return { kind: "refused" };
+  } catch {
     return { kind: "no_response" };
   }
 }

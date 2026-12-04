@@ -2040,7 +2040,7 @@ const hu = {
     noPrinters: 'Nem találhatók nyomtatók',
     agentNotFound: 'A Zebra Browser Print ügynök nem fut. Töltse le a zebra.com oldalról.',
     success: 'ZPL sikeresen elküldve',
-    sentNoResponse: 'Elküldve. Ellenőrizze a nyomtatón.',
+    noReply: 'A böngésző nem kapott választ. Ellenőrizze a nyomtatónál, hogy kijött-e a címke. Egy hibás cím pontosan ugyanígy néz ki.',
     errorRefused: 'Kapcsolat megtagadva, ellenőrizze az IP-t és a portot',
     errorNoResponse: 'A nyomtató nem válaszolt, ellenőrizze az IP-címet és a hálózatot',
     errorGeneric: 'ZPL küldése sikertelen',

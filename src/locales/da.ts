@@ -2040,7 +2040,7 @@ const da = {
     noPrinters: 'Ingen printere fundet',
     agentNotFound: 'Zebra Browser Print-agenten kører ikke. Download fra zebra.com.',
     success: 'ZPL sendt',
-    sentNoResponse: 'Sendt. Kontrollér printeren.',
+    noReply: 'Browseren fik intet svar. Kontrollér ved printeren, om etiketten kom ud. En forkert adresse ser ud på samme måde.',
     errorRefused: 'Forbindelse nægtet, kontroller IP og port',
     errorNoResponse: 'Printeren svarer ikke, kontrollér IP og netværk',
     errorGeneric: 'Afsendelse af ZPL mislykkedes',

@@ -2040,7 +2040,7 @@ const ja = {
     noPrinters: 'プリンターが見つかりません',
     agentNotFound: 'Zebra Browser Print エージェントが起動していません。zebra.com からダウンロードしてください。',
     success: 'ZPL を送信しました',
-    sentNoResponse: '送信しました。プリンターで確認してください。',
+    noReply: 'ブラウザに応答がありませんでした。ラベルが出たかどうかプリンターで確認してください。アドレスが間違っている場合も同じように見えます。',
     errorRefused: '接続が拒否されました、IP とポートを確認してください',
     errorNoResponse: 'プリンターが応答しませんでした。IP とネットワークを確認してください',
     errorGeneric: 'ZPL の送信に失敗しました',

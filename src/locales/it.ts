@@ -2040,7 +2040,7 @@ const it = {
     noPrinters: 'Nessuna stampante trovata',
     agentNotFound: 'Agente Zebra Browser Print non attivo. Scaricalo su zebra.com.',
     success: 'ZPL inviato con successo',
-    sentNoResponse: 'Inviato. Verifica sulla stampante.',
+    noReply: "Il browser non ha ricevuto risposta. Controlla sulla stampante se l'etichetta è uscita. Un indirizzo errato appare esattamente allo stesso modo.",
     errorRefused: 'Connessione rifiutata, verifica IP e porta',
     errorNoResponse: 'La stampante non ha risposto, controlla IP e rete',
     errorGeneric: 'Invio ZPL non riuscito',

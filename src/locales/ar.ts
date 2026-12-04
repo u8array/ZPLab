@@ -2040,7 +2040,7 @@ const ar = {
     noPrinters: 'لم يتم العثور على طابعات',
     agentNotFound: 'عميل Zebra Browser Print غير نشط. قم بتنزيله من zebra.com.',
     success: 'تم إرسال ZPL بنجاح',
-    sentNoResponse: 'تم الإرسال. تحقق من الطابعة.',
+    noReply: 'لم يتلقَّ المتصفح أي رد. تحقق عند الطابعة مما إذا كان الملصق قد خرج. العنوان الخاطئ يبدو بالشكل نفسه.',
     errorRefused: 'الاتصال مرفوض، تحقق من IP والمنفذ',
     errorNoResponse: 'الطابعة لا تستجيب، تحقق من عنوان IP والشبكة',
     errorGeneric: 'فشل إرسال ZPL',

@@ -2040,7 +2040,7 @@ const ko = {
     noPrinters: '프린터를 찾을 수 없습니다',
     agentNotFound: 'Zebra Browser Print 에이전트가 실행 중이 아닙니다. zebra.com에서 다운로드하세요.',
     success: 'ZPL이 전송되었습니다',
-    sentNoResponse: '전송됨. 프린터에서 확인하세요.',
+    noReply: '브라우저가 응답을 받지 못했습니다. 라벨이 나왔는지 프린터에서 확인하세요. 주소가 잘못된 경우에도 똑같이 보입니다.',
     errorRefused: '연결이 거부되었습니다, IP와 포트를 확인하세요',
     errorNoResponse: '프린터가 응답하지 않습니다. IP와 네트워크를 확인하세요',
     errorGeneric: 'ZPL 전송에 실패했습니다',
