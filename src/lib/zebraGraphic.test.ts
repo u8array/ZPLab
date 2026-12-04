@@ -32,18 +32,9 @@ describe("buildPrinterPreviewZpl", () => {
     expect(buildPrinterPreviewZpl("^XA^FDx^FS")).toMatch(/\^ISR:ZL[0-9A-F]{6}\.GRF,N\^XZ/);
   });
 
-  it("forces ^LL onto all media so the render matches the design length", () => {
-    expect(buildPrinterPreviewZpl("^XA^PW400^LL600^FDx^FS^XZ")).toContain("^LL600,Y");
-  });
-
-  it("leaves an already-parameterised ^LL untouched", () => {
-    const out = buildPrinterPreviewZpl("^XA^LL600,N^FDx^FS^XZ");
-    expect(out).toContain("^LL600,N");
-    expect(out).not.toContain("^LL600,Y");
-  });
-
-  it("leaves a design with no ^LL unchanged apart from the preview wrapper", () => {
-    expect(buildPrinterPreviewZpl("^XA^FDx^FS^XZ")).not.toContain(",Y");
+  it("sends the label length as the design writes it and leaves a parameterised ^LL alone", () => {
+    expect(buildPrinterPreviewZpl("^XA^PW400^LL600^FDx^FS^XZ")).toMatch(/^\^XA\^PW400\^LL600\^FDx\^FS\^IS/);
+    expect(buildPrinterPreviewZpl("^XA^LL600,N^FDx^FS^XZ")).toContain("^LL600,N^FDx");
   });
 });
 

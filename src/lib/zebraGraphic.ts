@@ -13,12 +13,9 @@ export interface PrinterBitmap {
  *  uploads it (^HY) and drops it (^ID). The `^IS` goes before the label's final `^XZ` so it
  *  captures the rendered format. The reply is a ~DY for {@link decodeDyGraphic}. */
 export function buildPrinterPreviewZpl(designZpl: string): string {
-  // `^LL` applies to continuous media only; `,Y` forces the design length onto
-  // gap/notch media too. Preview-only; the print path respects real media.
-  const sized = designZpl.replace(/(\^LL\d+)(?![\d,])/g, "$1,Y");
   // A fixed name would overwrite a graphic the user keeps on R:.
   const scratch = `R:ZL${Math.floor(Math.random() * 0x1000000).toString(16).toUpperCase().padStart(6, "0")}.GRF`;
-  const store = /\^XZ\s*$/.test(sized) ? sized.replace(/\^XZ\s*$/, `^IS${scratch},N^XZ`) : `${sized}^IS${scratch},N^XZ`;
+  const store = /\^XZ\s*$/.test(designZpl) ? designZpl.replace(/\^XZ\s*$/, `^IS${scratch},N^XZ`) : `${designZpl}^IS${scratch},N^XZ`;
   // The ^ID rides in the same transmission, so the scratch goes without a second query.
   return `${store}\n^XA^HY${scratch}^XZ^XA^ID${scratch}^FS^XZ`;
 }

@@ -14,7 +14,6 @@ export interface PrinterRenderDims {
   height: number;
   contentLeft: number;
   contentRight: number;
-  contentTop: number;
   contentBottom: number;
 }
 
@@ -25,7 +24,6 @@ export function printerRenderDims(bmp: PrinterBitmap): PrinterRenderDims {
     height: bmp.height,
     contentLeft: c.left,
     contentRight: c.right,
-    contentTop: c.top,
     contentBottom: c.bottom,
   };
 }
@@ -38,15 +36,15 @@ export interface Rect {
 }
 
 export interface PrinterPreviewLayout {
-  /** Bitmap region to draw; x/y skip the firmware padding. */
+  /** Bitmap region to draw; x skips the firmware padding. */
   crop: Rect;
   /** Mismatch zones, in dots from the label origin. */
   hatches: Rect[];
 }
 
-/** Crop one axis' padding, but never past where content starts, so an
+/** Crop the padding across the head, but not past where content starts, so an
  *  edge-justified firmware is not cropped into. */
-function reconcileAxis(
+function acrossHead(
   bitmap: number,
   labelSize: number,
   contentStart: number,
@@ -60,15 +58,15 @@ function reconcileAxis(
 
 /** Reconcile render against label (dots). The firmware centers the print in
  *  the full head raster (measured ZD230: 800-dot print, 832-dot head), so crop
- *  the padding per axis; whatever is left over becomes a mismatch hatch. */
+ *  that padding. Along the feed the label starts at the first row. The rest is
+ *  hatched as a mismatch. */
 export function printerPreviewLayout(
   dims: PrinterRenderDims,
   label: { width: number; height: number },
 ): PrinterPreviewLayout {
-  const x = reconcileAxis(dims.width, label.width, dims.contentLeft, dims.contentRight);
-  const y = reconcileAxis(dims.height, label.height, dims.contentTop, dims.contentBottom);
+  const x = acrossHead(dims.width, label.width, dims.contentLeft, dims.contentRight);
   const drawWidth = x.drawSize;
-  const drawHeight = y.drawSize;
+  const drawHeight = Math.min(dims.height, Math.max(label.height, dims.contentBottom));
 
   // Two non-overlapping bands so a mismatch corner is hatched exactly once:
   // no gap, no double-opacity overlap.
@@ -90,7 +88,7 @@ export function printerPreviewLayout(
       height: Math.abs(drawHeight - label.height),
     });
   }
-  return { crop: { x: x.offset, y: y.offset, width: drawWidth, height: drawHeight }, hatches };
+  return { crop: { x: x.offset, y: 0, width: drawWidth, height: drawHeight }, hatches };
 }
 
 /** Rasterize the printer's 1bpp upload to a PNG data URL (canvas-backed, like

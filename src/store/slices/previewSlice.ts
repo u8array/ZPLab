@@ -8,7 +8,7 @@ import {
 } from '../../lib/printerPreview';
 import { buildActiveRow } from '@zplab/core/lib/variableBinding';
 import { printerFailureMessage } from '../../lib/printerQuery';
-import { queryTargetKey, resolveQueryTarget, type QueryTarget } from '../../lib/printTarget';
+import { resolveQueryTarget, type QueryTarget } from '../../lib/printTarget';
 import { buildPreviewZpl } from '../../lib/printPreview';
 import { currentObjects, currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint, selectSourceEditing } from '../labelStore.selectors';
 import type { LabelState } from '../labelStore';
@@ -27,10 +27,8 @@ export type PreviewMode =
   | ({ status: 'active' } & PreviewRender)
   | { status: 'error'; error: string };
 
-/** Single-entry render cache keyed by provider + the ZPL that produced it.
- *  Module-level: blob URLs are non-serialisable, persisting them would
- *  resurrect stale identifiers across reloads. (revokeObjectURL on the
- *  printer provider's data URLs is a harmless no-op.) */
+/** Single-entry cache of the Labelary render. Module-level: blob URLs are non-serialisable,
+ *  persisting them would resurrect stale identifiers across reloads. */
 const previewCache = (() => {
   let entry: { key: string; render: PreviewRender } | null = null;
   return {
@@ -92,8 +90,6 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
     const pageLabel = currentPageLabel(state);
     const active = buildActiveRow(state.dataset, state.columnMapping, pageLabel);
     const zpl = buildPreviewZpl(pageLabel, objs, printDocumentOf(state).variables, active, { blankSamples: true });
-    // The printer target resolves before the cache lookup so the key can fold
-    // the device in; an unconfigured target fails here, before 'loading'.
     let printerTarget: QueryTarget | null = null;
     if (provider === 'printer') {
       const resolved = resolveQueryTarget(state.printTarget);
@@ -103,21 +99,19 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
       }
       printerTarget = resolved.target;
     }
-    // Cache the render so an off/on toggle doesn't re-fetch when nothing changed.
-    // Labelary folds host+key in so a runtime endpoint change invalidates the old
-    // render; the printer path folds the target in instead. NUL-joined so a ':'
-    // inside any field can't shift a boundary and collide.
+    // Cache the Labelary render so an off/on toggle doesn't re-fetch when nothing changed.
+    // Host and key fold in so a runtime endpoint change invalidates the old render.
+    // NUL-joined so a ':' inside any field can't shift a boundary and collide.
+    // A printer render depends on the loaded media, which no key holds, so it is asked anew.
     const endpoint = selectLabelaryEndpoint(state);
-    const printerKey = (t: QueryTarget): string => [provider, queryTargetKey(t), zpl].join('\0');
-    const serveCached = (k: string): boolean => {
-      const hit = previewCache.get(k);
-      if (hit) set({ previewMode: { status: 'active', ...hit } });
-      return hit !== null;
-    };
-    const cacheKey = printerTarget
-      ? printerKey(printerTarget)
-      : [provider, endpoint.host, endpoint.apiKey ?? '', String(state.labelaryKeyEpoch), zpl].join('\0');
-    if (serveCached(cacheKey)) return;
+    const cacheKey = [provider, endpoint.host, endpoint.apiKey ?? '', String(state.labelaryKeyEpoch), zpl].join('\0');
+    if (!printerTarget) {
+      const hit = previewCache.get(cacheKey);
+      if (hit) {
+        set({ previewMode: { status: 'active', ...hit } });
+        return;
+      }
+    }
     set({ previewMode: { status: 'loading' } });
     const request = ++previewRequests;
     // Stale-request guard: status check catches an exit mid-fetch; the
@@ -137,18 +131,13 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
       const fail = (error: string): void => {
         if (!isStale()) set({ previewMode: { status: 'error', error } });
       };
-      let target = printerTarget;
-      let key = cacheKey;
-      let result = await fetchPrinterPreview(target, zpl);
+      let result = await fetchPrinterPreview(printerTarget, zpl);
       if (isStale()) return;
       // USB device gone: preview over network without touching the persisted USB choice.
-      if (target.kind === 'usb' && result.kind === 'not_found') {
+      if (printerTarget.kind === 'usb' && result.kind === 'not_found') {
         const net = get().printTarget;
         if (net.host) {
-          target = { kind: 'network', host: net.host, port: net.port };
-          key = printerKey(target);
-          if (serveCached(key)) return;
-          result = await fetchPrinterPreview(target, zpl);
+          result = await fetchPrinterPreview({ kind: 'network', host: net.host, port: net.port }, zpl);
           if (isStale()) return;
         }
       }
@@ -159,12 +148,7 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
             fail('Could not decode the printer preview.');
             return;
           }
-          const render: PreviewRender = {
-            url,
-            printerDims: printerRenderDims(result.value),
-          };
-          previewCache.set(key, render);
-          set({ previewMode: { status: 'active', ...render } });
+          set({ previewMode: { status: 'active', url, printerDims: printerRenderDims(result.value) } });
           return;
         }
         default:

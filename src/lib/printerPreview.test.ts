@@ -1,14 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { printerPreviewLayout, type PrinterRenderDims } from "./printerPreview";
 
-// The measured ZD230 shape: 832-dot head, ^PW800 centered at x 16..815, content
-// from the top (contentTop 0).
+// The measured ZD230 shape: 832-dot head, ^PW800 centered at x 16..815.
 const dims = (over: Partial<PrinterRenderDims>): PrinterRenderDims => ({
   width: 832,
   height: 800,
   contentLeft: 40,
   contentRight: 700,
-  contentTop: 0,
   contentBottom: 750,
   ...over,
 });
@@ -35,10 +33,10 @@ describe("printerPreviewLayout", () => {
     expect(layout.crop.x).toBe(0);
   });
 
-  it("crops top padding symmetrically for a vertically-centered render", () => {
-    const centered = dims({ height: 1000, contentTop: 100, contentBottom: 900 });
-    const layout = printerPreviewLayout(centered, label);
-    expect(layout.crop).toEqual({ x: 16, y: 100, width: 800, height: 800 });
+  it("keeps the first row of media longer than the label", () => {
+    const long = dims({ height: 1219, contentBottom: 700 });
+    const layout = printerPreviewLayout(long, label);
+    expect(layout.crop).toEqual({ x: 16, y: 0, width: 800, height: 800 });
     expect(layout.hatches).toEqual([]);
   });
 
@@ -87,7 +85,7 @@ describe("printerPreviewLayout", () => {
   });
 
   it("handles a blank render without shifting or hatching", () => {
-    const blank = dims({ contentLeft: 0, contentRight: 0, contentTop: 0, contentBottom: 0 });
+    const blank = dims({ contentLeft: 0, contentRight: 0, contentBottom: 0 });
     const layout = printerPreviewLayout(blank, label);
     expect(layout.crop).toEqual({ x: 0, y: 0, width: 800, height: 800 });
     expect(layout.hatches).toEqual([]);
