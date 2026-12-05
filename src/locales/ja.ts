@@ -1149,6 +1149,8 @@ const ja = {
     nextPage: '次のページ (Page Down)',
     prevPage: '前のページ (Page Up)',
     rotateView: 'ビューを回転',
+    zoomLevel: 'ズームレベル',
+    zoomFit: 'ビューに合わせる',
     toggleSnap: 'スナップ',
     toggleGrid: 'グリッド',
     toggleGuides: 'ガイド線',

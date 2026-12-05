@@ -1149,6 +1149,8 @@ const fa = {
     nextPage: 'صفحه بعدی (Page Down)',
     prevPage: 'صفحه قبلی (Page Up)',
     rotateView: 'چرخش نما',
+    zoomLevel: 'سطح بزرگ‌نمایی',
+    zoomFit: 'جای‌دادن در نما',
     toggleSnap: 'چفت‌شدن',
     toggleGrid: 'شبکه',
     toggleGuides: 'خطوط راهنما',

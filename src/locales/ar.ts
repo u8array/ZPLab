@@ -1149,6 +1149,8 @@ const ar = {
     nextPage: 'الصفحة التالية (Page Down)',
     prevPage: 'الصفحة السابقة (Page Up)',
     rotateView: 'تدوير العرض',
+    zoomLevel: 'مستوى التكبير',
+    zoomFit: 'ملاءمة العرض',
     toggleSnap: 'محاذاة',
     toggleGrid: 'الشبكة',
     toggleGuides: 'خطوط الإرشاد',

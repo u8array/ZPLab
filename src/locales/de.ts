@@ -1149,6 +1149,8 @@ const de = {
     nextPage: 'Nächste Seite (Page Down)',
     prevPage: 'Vorherige Seite (Page Up)',
     rotateView: 'Ansicht drehen',
+    zoomLevel: 'Zoomstufe',
+    zoomFit: 'Ansicht einpassen',
     toggleSnap: 'Einrasten',
     toggleGrid: 'Raster',
     toggleGuides: 'Hilfslinien',

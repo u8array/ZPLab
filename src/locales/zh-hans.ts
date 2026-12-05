@@ -1149,6 +1149,8 @@ const zhHans = {
     nextPage: '下一页 (Page Down)',
     prevPage: '上一页 (Page Up)',
     rotateView: '旋转视图',
+    zoomLevel: '缩放比例',
+    zoomFit: '适合视图',
     toggleSnap: '对齐',
     toggleGrid: '网格',
     toggleGuides: '参考线',

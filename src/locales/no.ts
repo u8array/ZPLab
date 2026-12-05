@@ -1149,6 +1149,8 @@ const no = {
     nextPage: 'Neste side (Page Down)',
     prevPage: 'Forrige side (Page Up)',
     rotateView: 'Roter visning',
+    zoomLevel: 'Zoomnivå',
+    zoomFit: 'Tilpass til visning',
     toggleSnap: 'Fest',
     toggleGrid: 'Rutenett',
     toggleGuides: 'Hjelpelinjer',

@@ -41,6 +41,7 @@ import { copyText } from "../../lib/clipboard";
 import { tryFinally } from "../../lib/tryFinally";
 import { safeAreaRectsDots } from "../../lib/safeArea";
 import { measuredBoundsMap, subscribeMeasuredBounds, getMeasuredSnapshot } from "../../lib/measuredBoundsCache";
+import { ArrowsPointingOutIcon } from "@heroicons/react/16/solid";
 import { isEditableTarget, isModalOpen } from "../../lib/dom";
 import { KonvaObject } from "./KonvaObject";
 import { RepeatCopy } from "./RepeatCopy";
@@ -85,6 +86,7 @@ import type { Bounds } from "./nodeRect";
 import { useSelectionGuides } from "./hooks/useSelectionGuides";
 import { useRulerGuideGestures } from "./hooks/useRulerGuideGestures";
 import { RulerGuideInput } from "./RulerGuideInput";
+import { ZoomEntry } from "./ZoomEntry";
 import { RulerGuideLines, RulerGuideMarks, RulerStrips } from "./RulerGuides";
 import { guideAtStage, guideSnapLinesStage, guideToStage, stageRulerGuides, type RulerGuideView, type StageRulerGuide } from "../../lib/rulerGuides";
 import { guideLineAtReading, guideReadingDots } from "./rulerGuideLayout";
@@ -534,6 +536,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     zoomIn,
     zoomOut,
     zoomFit,
+    zoomTo,
     onMouseDown: onPanMouseDown,
     onMouseMove: onPanMouseMove,
     onMouseUp: onPanMouseUp,
@@ -1562,18 +1565,22 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
           >
             −
           </button>
-          <button
-            onClick={zoomFit}
-            className="font-mono text-[10px] text-muted hover:text-accent w-10 text-center transition-colors"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
+          <ZoomEntry zoom={zoom} label={t.app.zoomLevel} onEnter={zoomTo} />
           <button
             onClick={zoomIn}
             className="w-6 h-6 flex items-center justify-center text-muted hover:text-text font-mono text-sm transition-colors"
           >
             +
           </button>
+          <Tooltip content={t.app.zoomFit}>
+            <button
+              onClick={zoomFit}
+              aria-label={t.app.zoomFit}
+              className="w-6 h-6 flex items-center justify-center text-muted hover:text-text transition-colors"
+            >
+              <ArrowsPointingOutIcon className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
           <div className="w-px h-3.5 bg-border mx-0.5" />
           <Tooltip content={`${t.app.rotateView} (R)`}>
             {/* Degree readout lives inside the button so the whole chip is one

@@ -32,6 +32,21 @@ test('the page buttons lie clear of the view bar at the default window', async (
   }
 });
 
+test('a typed zoom stays in the readout until a fit replaces it', async ({ page }) => {
+  await page.goto('/');
+  const readout = page.getByRole('button', { name: /^\d+%$/ });
+  const fitted = await readout.textContent();
+  expect(fitted).not.toBe('137%');
+
+  await readout.click();
+  await page.getByRole('textbox', { name: 'Zoom level' }).fill('137');
+  await page.keyboard.press('Enter');
+  await expect(readout).toHaveText('137%');
+
+  await page.getByRole('button', { name: 'Fit to view', exact: true }).click();
+  await expect(readout).toHaveText(fitted ?? '');
+});
+
 test.describe(() => {
   // Slovak's snap label is long enough that 600 px makes the bar narrower than it.
   test.use({ locale: 'sk-SK' });

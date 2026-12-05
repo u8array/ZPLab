@@ -1149,6 +1149,8 @@ const zhHant = {
     nextPage: '下一頁 (Page Down)',
     prevPage: '上一頁 (Page Up)',
     rotateView: '旋轉檢視',
+    zoomLevel: '縮放比例',
+    zoomFit: '符合檢視',
     toggleSnap: '貼齊',
     toggleGrid: '格線',
     toggleGuides: '參考線',

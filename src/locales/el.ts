@@ -1149,6 +1149,8 @@ const el = {
     nextPage: 'Επόμενη σελίδα (Page Down)',
     prevPage: 'Προηγούμενη σελίδα (Page Up)',
     rotateView: 'Περιστροφή προβολής',
+    zoomLevel: 'Επίπεδο ζουμ',
+    zoomFit: 'Προσαρμογή στην προβολή',
     toggleSnap: 'Προσκόλληση',
     toggleGrid: 'Πλέγμα',
     toggleGuides: 'Οδηγοί',

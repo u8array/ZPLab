@@ -1149,6 +1149,8 @@ const bg = {
     nextPage: 'Следваща страница (Page Down)',
     prevPage: 'Предишна страница (Page Up)',
     rotateView: 'Завъртане на изгледа',
+    zoomLevel: 'Ниво на мащабиране',
+    zoomFit: 'Побиране в изгледа',
     toggleSnap: 'Прилепване',
     toggleGrid: 'Мрежа',
     toggleGuides: 'Направляващи',

@@ -43,4 +43,14 @@ describe("useCanvasPanZoom zoom range", () => {
     at8.wheelIn();
     expect(at8.onZoomChange).toHaveBeenLastCalledWith(8);
   });
+
+  it.each([
+    [2.74, 2.74],
+    [20, 8],
+    [0, 0.25],
+  ])("a set zoom of %s lands on %s", (asked, landed) => {
+    const { result, onZoomChange } = setup(1);
+    result.current.zoomTo(asked);
+    expect(onZoomChange).toHaveBeenLastCalledWith(landed);
+  });
 });

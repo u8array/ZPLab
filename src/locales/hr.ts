@@ -1149,6 +1149,8 @@ const hr = {
     nextPage: 'Sljedeća stranica (Page Down)',
     prevPage: 'Prethodna stranica (Page Up)',
     rotateView: 'Zakreni prikaz',
+    zoomLevel: 'Razina zumiranja',
+    zoomFit: 'Prilagodi prikazu',
     toggleSnap: 'Privlačenje',
     toggleGrid: 'Mreža',
     toggleGuides: 'Vodilice',
