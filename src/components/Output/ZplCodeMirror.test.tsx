@@ -787,11 +787,10 @@ describe("ZplCodeMirror caret page", () => {
 
   it("marks the first line of each page after the first with a seam", () => {
     const { view } = mount();
-    const seams = (mark: string) => [...view.dom.querySelectorAll(mark)].map((e) => e.textContent);
-    expect(seams(".cm-zplPageSeam")).toEqual(["^XA"]);
-    expect(seams(".cm-lineNumbers .cm-zplPageSeamGutter")).toEqual(["4"]);
+    const seams = () => [...view.dom.querySelectorAll(".cm-zplPageSeam")].map((e) => view.state.doc.lineAt(view.posAtDOM(e)).number);
+    expect(seams()).toEqual([4]);
     act(() => view.dispatch({ changes: { from: 0, insert: "^FX\n" } }));
-    expect(seams(".cm-lineNumbers .cm-zplPageSeamGutter")).toEqual(["5"]);
+    expect(seams()).toEqual([5]);
   });
 
   it("reports nothing for a range", () => {

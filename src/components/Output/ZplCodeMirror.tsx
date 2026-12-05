@@ -73,10 +73,11 @@ const theme = EditorView.theme({
   '.cm-content': { caretColor: 'currentColor', padding: '8px 0' },
   '.cm-line': { padding: '0 12px' },
   '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'var(--color-muted)', paddingLeft: '3px' },
-  '.cm-zplPageSeam, .cm-zplPageSeamGutter': {
-    backgroundImage: 'repeating-linear-gradient(to right, color-mix(in srgb, var(--color-text) 40%, transparent) 0 4px, transparent 4px 8px)',
-    backgroundSize: '100% 1px',
-    backgroundRepeat: 'no-repeat',
+  '.cm-zplPageSeam': {
+    // One dash and one gap per tile, so the seam keeps its spacing at any line width.
+    backgroundImage: 'linear-gradient(to right, color-mix(in srgb, var(--color-text) 40%, transparent) 50%, transparent 50%)',
+    backgroundSize: '8px 1px',
+    backgroundRepeat: 'repeat-x',
   },
   '.cm-lineNumbers .cm-zplPageGutter': { color: 'var(--color-text)', boxShadow: 'inset 2px 0 0 var(--color-accent)' },
   '.cm-activeLine': { backgroundColor: 'transparent' },
@@ -146,10 +147,6 @@ function pageGutter(state: EditorState, lines: LineRange | null): RangeSet<Gutte
   return builder.finish();
 }
 
-const pageSeamMark = new (class extends GutterMarker {
-  elementClass = 'cm-zplPageSeamGutter';
-})();
-
 /** The first line of every page after the first. */
 function seamStarts(state: EditorState): number[] {
   const starts = state
@@ -159,18 +156,11 @@ function seamStarts(state: EditorState): number[] {
   return [...new Set(starts)].sort((a, b) => a - b);
 }
 
-const pageSeamExt = [
-  EditorView.decorations.compute([pageSpansField], (state) => {
-    const builder = new RangeSetBuilder<Decoration>();
-    for (const from of seamStarts(state)) builder.add(from, from, Decoration.line({ class: 'cm-zplPageSeam' }));
-    return builder.finish();
-  }),
-  gutterLineClass.compute([pageSpansField], (state) => {
-    const builder = new RangeSetBuilder<GutterMarker>();
-    for (const from of seamStarts(state)) builder.add(from, from, pageSeamMark);
-    return builder.finish();
-  }),
-];
+const pageSeamExt = EditorView.decorations.compute([pageSpansField], (state) => {
+  const builder = new RangeSetBuilder<Decoration>();
+  for (const from of seamStarts(state)) builder.add(from, from, Decoration.line({ class: 'cm-zplPageSeam' }));
+  return builder.finish();
+});
 
 const NO_LINES: ReadonlySet<number> = new Set();
 
