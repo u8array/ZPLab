@@ -69,7 +69,8 @@ const listening = new Promise((resolve, reject) => {
     if (String(d).includes("listening on")) resolve();
   });
   child.on("exit", (code) => reject(new Error(`binary exited with code ${code} before listening`)));
-  setTimeout(() => reject(new Error("no listening line within 15 s")), 15000).unref();
+  // Rosetta translates a new x86_64 binary before its first start. That took 20 s on the arm64 runner.
+  setTimeout(() => reject(new Error("no listening line within 60 s")), 60000).unref();
 });
 
 try {
