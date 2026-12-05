@@ -587,8 +587,8 @@ describe("ZplCodeMirror payload folding", () => {
       <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" insertPage={page} pageLines={lines} highlightLines={new Set(selected)} />
     );
     const { container, rerender } = render(editor(0, { first: 0, last: 2 }));
-    const marked = () => [...container.querySelectorAll(".cm-zplPageLine")].map((line) => line.textContent);
-    expect(marked()).toEqual(["^XA", "^FDone^FS", "^XZ"]);
+    const marked = () => [...container.querySelectorAll(".cm-lineNumbers .cm-zplPageGutter")].map((number) => number.textContent);
+    expect(marked()).toEqual(["1", "2", "3"]);
     const view = EditorView.findFromDOM(container as HTMLElement)!;
     const dispatches = vi.spyOn(view, "dispatch");
     // A page switch sends the mark and the scroll together and any other change sends the mark alone.
@@ -598,10 +598,10 @@ describe("ZplCodeMirror payload folding", () => {
     expect(dispatches).not.toHaveBeenCalled();
     // An edit above or inside the block moves the range without a page switch.
     rerender(editor(0, { first: 0, last: 1 }));
-    expect(marked()).toEqual(["^XA", "^FDone^FS"]);
+    expect(marked()).toEqual(["1", "2"]);
     expect(effects()).toEqual([1]);
     rerender(editor(1, { first: 3, last: 5 }));
-    expect(marked()).toEqual(["^XA", "^FDtwo^FS", "^XZ"]);
+    expect(marked()).toEqual(["4", "5", "6"]);
     expect(effects()).toEqual([1, 2]);
     // The scroll target runs from the block's end to its start.
     const target = (dispatches.mock.calls[1]![0] as unknown as { effects: { value: { range: { anchor: number; head: number } } }[] }).effects[1]!.value.range;
@@ -732,11 +732,12 @@ describe("ZplCodeMirror sidecar lines", () => {
     ["a hidden CRLF sidecar line", ["^XA", sidecar, "^PW560", "^XZ"].join("\r\n"), 2, 1],
   ])("keeps the line marks of the line after %s", (_name, doc, line, shown) => {
     const { container } = render(
-      <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" hideSidecars pageLines={{ first: 0, last: line + 1 }} highlightLines={new Set([line])} />,
+      <ZplCodeMirror value={doc} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" hideSidecars pageLines={{ first: line, last: line }} highlightLines={new Set([line])} />,
     );
     const after = [...container.querySelectorAll(".cm-line")][shown];
-    expect(after?.classList.contains("cm-zplPageLine")).toBe(true);
     expect(after?.classList.contains("cm-zplSelectedLine")).toBe(true);
+    const number = [...container.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].slice(1)[shown];
+    expect(number?.classList.contains("cm-zplPageGutter")).toBe(true);
   });
 
   it.each([["without", ""], ["with", "\n"]])("shows no empty line for a sidecar on the last line %s a break", (_name, tail) => {
@@ -782,6 +783,15 @@ describe("ZplCodeMirror caret page", () => {
     expect(onCursorPage).not.toHaveBeenCalled();
     click("^FDtwo");
     expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+
+  it("marks the first line of each page after the first with a seam", () => {
+    const { view } = mount();
+    const seams = (mark: string) => [...view.dom.querySelectorAll(mark)].map((e) => e.textContent);
+    expect(seams(".cm-zplPageSeam")).toEqual(["^XA"]);
+    expect(seams(".cm-lineNumbers .cm-zplPageSeamGutter")).toEqual(["4"]);
+    act(() => view.dispatch({ changes: { from: 0, insert: "^FX\n" } }));
+    expect(seams(".cm-lineNumbers .cm-zplPageSeamGutter")).toEqual(["5"]);
   });
 
   it("reports nothing for a range", () => {

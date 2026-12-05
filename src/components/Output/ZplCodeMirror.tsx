@@ -2,13 +2,15 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObj
 import {
   EditorView,
   Decoration,
+  GutterMarker,
+  gutterLineClass,
   keymap,
   lineNumbers,
   placeholder,
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { Annotation, Compartment, EditorSelection, EditorState, RangeSetBuilder, Transaction, type Extension, type StateEffect } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, RangeSetBuilder, Transaction, type Extension, type RangeSet, type StateEffect } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { codeFolding, foldable, foldGutter, foldKeymap, foldEffect, foldedRanges } from '@codemirror/language';
 import { setDiagnostics, diagnosticCount, forEachDiagnostic, lintKeymap, type Diagnostic } from '@codemirror/lint';
@@ -70,12 +72,14 @@ const theme = EditorView.theme({
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.625' },
   '.cm-content': { caretColor: 'currentColor', padding: '8px 0' },
   '.cm-line': { padding: '0 12px' },
-  '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'inherit', opacity: '0.4' },
-  '.cm-activeLine': { backgroundColor: 'transparent' },
-  '.cm-zplPageLine': {
-    backgroundColor: 'color-mix(in srgb, var(--color-accent) 5%, transparent)',
+  '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'var(--color-muted)', paddingLeft: '3px' },
+  '.cm-zplPageSeam, .cm-zplPageSeamGutter': {
+    backgroundImage: 'repeating-linear-gradient(to right, color-mix(in srgb, var(--color-text) 40%, transparent) 0 4px, transparent 4px 8px)',
+    backgroundSize: '100% 1px',
+    backgroundRepeat: 'no-repeat',
   },
-  // After the page block, so the selection tint overrides the page tint on a shared line.
+  '.cm-lineNumbers .cm-zplPageGutter': { color: 'var(--color-text)', boxShadow: 'inset 2px 0 0 var(--color-accent)' },
+  '.cm-activeLine': { backgroundColor: 'transparent' },
   '.cm-zplSelectedLine': {
     backgroundColor: 'color-mix(in srgb, var(--color-accent) 14%, transparent)',
   },
@@ -127,16 +131,46 @@ function highlightDecorations(state: EditorState, lines: ReadonlySet<number>): D
   return builder.finish();
 }
 
-function pageDecorations(state: EditorState, lines: LineRange | null): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>();
+const pageGutterMark = new (class extends GutterMarker {
+  elementClass = 'cm-zplPageGutter';
+})();
+
+function pageGutter(state: EditorState, lines: LineRange | null): RangeSet<GutterMarker> {
+  const builder = new RangeSetBuilder<GutterMarker>();
   if (lines) {
     for (let idx = Math.max(0, lines.first); idx <= lines.last && idx < state.doc.lines; idx++) {
       const from = state.doc.line(idx + 1).from;
-      builder.add(from, from, Decoration.line({ class: 'cm-zplPageLine' }));
+      builder.add(from, from, pageGutterMark);
     }
   }
   return builder.finish();
 }
+
+const pageSeamMark = new (class extends GutterMarker {
+  elementClass = 'cm-zplPageSeamGutter';
+})();
+
+/** The first line of every page after the first. */
+function seamStarts(state: EditorState): number[] {
+  const starts = state
+    .field(pageSpansField)
+    .filter((s) => s.page > 0 && s.from < s.to)
+    .map((s) => state.doc.lineAt(s.from).from);
+  return [...new Set(starts)].sort((a, b) => a - b);
+}
+
+const pageSeamExt = [
+  EditorView.decorations.compute([pageSpansField], (state) => {
+    const builder = new RangeSetBuilder<Decoration>();
+    for (const from of seamStarts(state)) builder.add(from, from, Decoration.line({ class: 'cm-zplPageSeam' }));
+    return builder.finish();
+  }),
+  gutterLineClass.compute([pageSpansField], (state) => {
+    const builder = new RangeSetBuilder<GutterMarker>();
+    for (const from of seamStarts(state)) builder.add(from, from, pageSeamMark);
+    return builder.finish();
+  }),
+];
 
 const NO_LINES: ReadonlySet<number> = new Set();
 
@@ -145,7 +179,7 @@ const NO_LINES: ReadonlySet<number> = new Set();
 const readOnlyExt = (ro: boolean) => [EditorState.readOnly.of(ro), EditorView.editable.of(!ro)];
 const highlightExt = (lines: ReadonlySet<number>) =>
   EditorView.decorations.of((v) => highlightDecorations(v.state, lines));
-const pageExt = (lines: LineRange | null) => EditorView.decorations.of((v) => pageDecorations(v.state, lines));
+const pageExt = (lines: LineRange | null) => gutterLineClass.compute(['doc'], (state) => pageGutter(state, lines));
 // One compartment: the three strings change together, on a locale switch or the preview lock.
 const localeExt = (ariaLabel: string, placeholderText: string, blankFieldHint: string | undefined) => [
   EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
@@ -327,6 +361,7 @@ export default function ZplCodeMirror({
         readOnlyCompartment.of(readOnlyExt(readOnly)),
         highlightCompartment.of(highlightExt(highlightLines)),
         pageCompartment.of(pageExt(pageLines)),
+        pageSeamExt,
         sidecarCompartment.of(hideSidecarsExt(hideSidecars)),
         commandMarksCompartment.of(commandMarksExt(catalogRow)),
         localeCompartment.of(localeExt(ariaLabel, placeholderText, blankFieldHint)),

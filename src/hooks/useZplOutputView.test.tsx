@@ -102,6 +102,17 @@ describe("useZplOutputView selection resolution", () => {
   });
 });
 
+describe("the page mark of useZplOutputView", () => {
+  it("starts at the page's ^XA, with an upload block ahead of it", () => {
+    const stored = { id: "img", type: "image", x: 10, y: 60, rotation: 0, props: { imageId: "", widthDots: 8, heightDots: 4, threshold: 128, _gfaCache: "^GFA,4,4,1,00FFFF00", storedAs: { device: "R", name: "LOGO" } } } as unknown as LabelObject;
+    seed([{ objects: [text("a", "Alpha")] }, { objects: [stored] }], { currentPageIndex: 1 });
+    const { result } = renderHook(() => useZplOutputView(false));
+    const lines = result.current.zpl.split("\n");
+    expect(lines.some((line) => line.startsWith("~DY"))).toBe(true);
+    expect(lines[result.current.pageLines?.first ?? -1]).toBe("^XA");
+  });
+});
+
 describe("useZplOutputView and the export sidecar setting", () => {
   it("keeps the sidecars in the source pane even when exports drop them", () => {
     seed([{ objects: [text("a", "Alpha")] }], { keepExportMetadata: false });
