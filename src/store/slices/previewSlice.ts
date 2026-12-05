@@ -135,9 +135,9 @@ export const createPreviewSlice: StateCreator<LabelState, [], [], PreviewSlice> 
       if (isStale()) return;
       // USB device gone: preview over network without touching the persisted USB choice.
       if (printerTarget.kind === 'usb' && result.kind === 'not_found') {
-        const net = get().printTarget;
-        if (net.host) {
-          result = await fetchPrinterPreview({ kind: 'network', host: net.host, port: net.port }, zpl);
+        const net = resolveQueryTarget(get().printTarget, 'network');
+        if ('target' in net) {
+          result = await fetchPrinterPreview(net.target, zpl);
           if (isStale()) return;
         }
       }

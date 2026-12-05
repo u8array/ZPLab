@@ -567,11 +567,10 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
   openOutput: (source) => set({ outputSource: source }),
   closeOutput: () => set({ outputSource: null }),
   setOutputChoice: (patch) => set((state) => ({ outputChoice: { ...state.outputChoice, ...patch } })),
-  chooseOutputWay: (way) =>
-    set((state) => ({
-      outputChoice: { ...state.outputChoice, printWay: way === "system" ? "system" : null },
-      printTarget: way === "system" ? state.printTarget : { ...state.printTarget, transport: way },
-    })),
+  chooseOutputWay: (way) => {
+    set((state) => ({ outputChoice: { ...state.outputChoice, printWay: way === "system" ? "system" : null } }));
+    if (way !== "system") get().setPrintTarget({ transport: way });
+  },
   openGs1Builder: (objectId) => set({ gs1BuilderObjectId: objectId }),
   closeGs1Builder: () => set({ gs1BuilderObjectId: null }),
   openContentBuilder: (objectId) => set({ contentBuilderObjectId: objectId }),
