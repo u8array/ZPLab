@@ -16,11 +16,50 @@ Drag objects onto the canvas, edit their properties, then copy or export the ZPL
 
 ---
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-light.png">
-  <img alt="ZPLab with a release label on the canvas, the object palette on the left and the Properties tab on the right" src="docs/screenshot-light.png">
-</picture>
+<a href="docs/screenshot-light.png">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-light.png">
+    <img alt="ZPLab with a release label on the canvas, the object palette on the left and the Properties tab on the right" src="docs/screenshot-light.png">
+  </picture>
+</a>
+
+<table>
+  <tr>
+    <td width="33%">
+      <a href="docs/screenshot-source-light.png">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-source-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-source-light.png">
+          <img alt="The ZPL panel under the canvas, with the command list on the left, the code in the middle and the ZPL reference on the right" src="docs/screenshot-source-light.png">
+        </picture>
+      </a>
+    </td>
+    <td width="33%">
+      <a href="docs/screenshot-settings-light.png">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-settings-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-settings-light.png">
+          <img alt="The Settings dialog on the Per Label tab, with the media and feed options" src="docs/screenshot-settings-light.png">
+        </picture>
+      </a>
+    </td>
+    <td width="33%">
+      <a href="docs/screenshot-adopt-light.png">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-adopt-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-adopt-light.png">
+          <img alt="The Printer settings dialog, listing the values read from the printer next to those of the app" src="docs/screenshot-adopt-light.png">
+        </picture>
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>ZPL panel</b> with command list and reference</td>
+    <td align="center"><b>Settings</b> for media, print quality and output</td>
+    <td align="center"><b>Adopt from printer</b> reads the printer's own settings</td>
+  </tr>
+</table>
 
 ---
 
