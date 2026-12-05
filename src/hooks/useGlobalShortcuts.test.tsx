@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { renderHook, cleanup, fireEvent } from "@testing-library/react";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
-import { useLabelStore } from "../store/labelStore";
+import { selectRenderPageIndex, useLabelStore } from "../store/labelStore";
 import type { Page } from "@zplab/core/types/Group";
 
 afterEach(cleanup);
@@ -92,7 +92,7 @@ describe("useGlobalShortcuts paging", () => {
     });
     renderHook(() => useGlobalShortcuts());
     key("PageUp");
-    expect(useLabelStore.getState().currentPageIndex).toBe(0);
+    expect(selectRenderPageIndex(useLabelStore.getState())).toBe(0);
   });
 });
 

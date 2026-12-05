@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { getAllImages, getImage, removeImage, stageImages } from "@zplab/core/lib/imageCache";
 import { SHADOW_IMAGE_OWNER } from "./sourceEditSlice";
-import { useLabelStore } from "../labelStore";
+import { selectRenderPageIndex, useLabelStore } from "../labelStore";
 import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
 import { prepareSourceApply } from "@zplab/core/lib/zplSourceEdit";
 import type { ColumnMapping, Variable } from "@zplab/core/types/Variable";
@@ -102,9 +102,8 @@ describe("applyZplSource", () => {
     expect(useLabelStore.getState().currentPageIndex).toBe(0);
   });
 
-  it("cancel clamps a page index that only the shadow had", () => {
+  it("cancel lands on the last page of the document", () => {
     useLabelStore.getState().enterSourceEdit("^XA^FDone^FS^XZ");
-    // The session allows paging through shadow pages the live doc lacks.
     useLabelStore.setState({
       sourceShadow: {
         doc: { label: { widthMm: 70, heightMm: 40, dpmm: 8 }, pages: [basePages[0]!, { objects: [] }], variables: [], columnMapping: null, text: "", pageSpans: [] },
@@ -112,10 +111,21 @@ describe("applyZplSource", () => {
         findings: [],
         draft: "^XA^FDone^FS^XZ",
       },
-      currentPageIndex: 1,
     });
+    useLabelStore.getState().setCurrentPage(1);
+    expect(selectRenderPageIndex(useLabelStore.getState())).toBe(1);
+    expect(useLabelStore.getState().currentPageIndex).toBe(0);
     useLabelStore.getState().cancelSourceEdit();
     expect(useLabelStore.getState().currentPageIndex).toBe(0);
+  });
+
+  it("the document's page follows the session to a page it has", () => {
+    useLabelStore.setState({ pages: [basePages[0]!, { objects: [] }] });
+    useLabelStore.getState().enterSourceEdit("^XA^FDone^FS^XZ");
+    useLabelStore.getState().setCurrentPage(1);
+    expect(useLabelStore.getState().currentPageIndex).toBe(1);
+    useLabelStore.getState().cancelSourceEdit();
+    expect(useLabelStore.getState().currentPageIndex).toBe(1);
   });
 
   it("keeps the dataset and remaps the mapping onto the new variable ids", () => {
@@ -270,5 +280,27 @@ describe("the shadow's image rows", () => {
     stageImages(SHADOW_IMAGE_OWNER, [row]);
     useLabelStore.getState().loadDesign({ widthMm: 70, heightMm: 40, dpmm: 8 }, [{ objects: [] }], []);
     expect(getImage("shadow-row")).toBeUndefined();
+  });
+});
+
+describe("undo of an apply made on a page only the shadow had", () => {
+  it("returns to a page of the document, where a new object lands", () => {
+    const s = useLabelStore.getState();
+    s.enterSourceEdit(generateMultiPageZPL(s.label, s.pages, s.variables));
+    const text = generateMultiPageZPL(s.label, [...basePages, { objects: [] }], variables);
+    const plan = prepareSourceApply({ text, current: currentSnapshot() });
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    useLabelStore.getState().setSourceShadow({ doc: { ...plan.next, text, pageSpans: [] }, refusal: null, findings: [], draft: text });
+    useLabelStore.getState().setCurrentPage(1);
+    expect(useLabelStore.getState().currentPageIndex).toBe(0);
+    useLabelStore.getState().applyZplSource(plan, liveSession());
+    expect(useLabelStore.getState().currentPageIndex).toBe(1);
+    expect(useLabelStore.getState().pages).toHaveLength(2);
+
+    useLabelStore.temporal.getState().undo();
+    expect(useLabelStore.getState().currentPageIndex).toBe(0);
+    useLabelStore.getState().addObject("text");
+    expect(useLabelStore.getState().pages[0]?.objects).toHaveLength(2);
   });
 });

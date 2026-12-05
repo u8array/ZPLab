@@ -9,7 +9,7 @@ import type { SourceSpan } from '@zplab/core/lib/zplParser/types';
 import type { LabelConfig } from '@zplab/core/types/LabelConfig';
 import type { Page } from '@zplab/core/types/Group';
 import type { ColumnMapping, Variable } from '@zplab/core/types/Variable';
-import { selectEditorFrozen, clampPageIndex } from '../labelStore.selectors';
+import { selectEditorFrozen, clampPageIndex, selectViewedPageIndex } from '../labelStore.selectors';
 import type { LabelState } from '../labelStore';
 import type { WithTemporal } from '../labelStore.internals';
 import type { Dataset } from './dataSlice';
@@ -25,7 +25,14 @@ export function endSourceSession(): Pick<LabelState, 'sourceEdit' | 'sourceShado
 
 export type SourceEditMode =
   | { status: 'off' }
-  | { status: 'editing'; draft: string; baseline: string; session: number };
+  | {
+      status: 'editing';
+      draft: string;
+      baseline: string;
+      session: number;
+      /** The page the session turned to. */
+      page?: number;
+    };
 
 /** The draft parsed for display: what applying the buffer would commit, plus
  *  the refusal the apply would raise right now (the doc then lags the buffer).
@@ -145,13 +152,7 @@ export const createSourceEditSlice: StateCreator<LabelState, [], [], SourceEditS
 
   cancelSourceEdit: () => {
     if (get().sourceEdit.status === 'off') return;
-    const ended = endSourceSession();
-    set((state) => ({
-      ...ended,
-      // The session allowed paging through shadow-only pages; the live
-      // document may not have them.
-      currentPageIndex: clampPageIndex(state.currentPageIndex, state.pages.length),
-    }));
+    set(endSourceSession());
   },
 
   applyEmptySource: () => {
@@ -177,7 +178,7 @@ export const createSourceEditSlice: StateCreator<LabelState, [], [], SourceEditS
       // The old keys stay for the undo of the apply.
       typedValues: { ...typedValues, ...remapRecordByFn(variables, typedValues, plan.next.variables).record },
       // The implicit blur-apply must not yank a multi-page edit to page 1.
-      currentPageIndex: clampPageIndex(get().currentPageIndex, plan.next.pages.length),
+      currentPageIndex: clampPageIndex(selectViewedPageIndex(get()), plan.next.pages.length),
       selectedIds: [],
       ...resetDocumentUi(),
       ...endSourceSession(),

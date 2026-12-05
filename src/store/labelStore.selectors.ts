@@ -18,8 +18,11 @@ import type { SourceApplyOk, SourceDocumentState } from '@zplab/core/lib/zplSour
 import { datasetDisplayName } from '@zplab/core/types/DataSource';
 import { designAsPageLabel, PER_LABEL_ZPL_FIELDS, type LabelConfig, type PageLabel } from '@zplab/core/types/LabelConfig';
 
+// One array for every read, as a fresh one per store read loops the subscriber.
+const NO_OBJECTS: LabelObject[] = [];
+
 export const currentObjects = (state: PageState): LabelObject[] =>
-  state.pages[state.currentPageIndex]?.objects ?? [];
+  state.pages[state.currentPageIndex]?.objects ?? NO_OBJECTS;
 
 // pageLabelConfig builds a fresh object per override, which a zustand selector
 // would hand back as a new reference on every store read. Cache per (design
@@ -126,12 +129,16 @@ export const selectSourceDocumentState = (s: LabelState): SourceDocumentState =>
 export const clampPageIndex = (index: number, pageCount: number): number =>
   Math.min(index, pageCount - 1);
 
-/** The shadow can have fewer pages than the live index points at. */
+/** The page the user turned to, unclamped. The session's own page once it has turned one. */
+export const selectViewedPageIndex = (s: LabelState): number =>
+  (s.sourceEdit.status === 'editing' ? s.sourceEdit.page : undefined) ?? s.currentPageIndex;
+
+/** The shadow can have fewer pages than the page the user turned to. */
 export const selectRenderPageIndex = (s: LabelState): number =>
-  clampPageIndex(s.currentPageIndex, selectRenderPages(s).length);
+  clampPageIndex(selectViewedPageIndex(s), selectRenderPages(s).length);
 
 export const selectRenderObjects = (s: LabelState): LabelObject[] =>
-  selectRenderPages(s)[selectRenderPageIndex(s)]?.objects ?? [];
+  selectRenderPages(s)[selectRenderPageIndex(s)]?.objects ?? NO_OBJECTS;
 
 export const selectRenderPageLabel = (s: LabelState): PageLabel =>
   resolvedPageLabel(selectRenderDesignLabel(s), selectRenderPages(s)[selectRenderPageIndex(s)]);
