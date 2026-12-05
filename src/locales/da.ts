@@ -1149,6 +1149,8 @@ const da = {
     nextPage: 'Næste side (Page Down)',
     prevPage: 'Forrige side (Page Up)',
     rotateView: 'Roter visning',
+    zoomLevel: 'Zoomniveau',
+    zoomFit: 'Tilpas til visning',
     toggleSnap: 'Fastgør',
     toggleGrid: 'Gitter',
     toggleGuides: 'Hjælpelinjer',

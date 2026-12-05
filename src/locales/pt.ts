@@ -1149,6 +1149,8 @@ const pt = {
     nextPage: 'Próxima página (Page Down)',
     prevPage: 'Página anterior (Page Up)',
     rotateView: 'Girar vista',
+    zoomLevel: 'Nível de zoom',
+    zoomFit: 'Ajustar à vista',
     toggleSnap: 'Encaixe',
     toggleGrid: 'Grade',
     toggleGuides: 'Guias',

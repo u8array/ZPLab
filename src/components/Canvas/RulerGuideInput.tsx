@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
 import type { StageRulerGuide } from "../../lib/rulerGuides";
 import { guideBadgeOrigin } from "./rulerGuideLayout";
+import { useTypedField } from "./hooks/useTypedField";
 
 interface Props {
   at: StageRulerGuide;
@@ -13,19 +13,7 @@ interface Props {
 
 /** The typed position of a guide, shown in place of its badge. */
 export function RulerGuideInput({ at, value, unit, label, onEnd }: Props) {
-  const shown = String(value);
-  const [draft, setDraft] = useState(shown);
-  // Escape and Enter unmount the field, and the browser may still fire a blur after that.
-  const endedRef = useRef(false);
-
-  const end = (keep: boolean) => {
-    if (endedRef.current) return;
-    endedRef.current = true;
-    const typed = Number(draft);
-    // The shown value is rounded, so taking it back unchanged would move the guide.
-    onEnd(keep && draft !== shown && draft.trim() !== "" && Number.isFinite(typed) ? typed : null);
-  };
-
+  const field = useTypedField(String(value), onEnd);
   const { x, y } = guideBadgeOrigin(at);
   return (
     <label
@@ -37,16 +25,8 @@ export function RulerGuideInput({ at, value, unit, label, onEnd }: Props) {
         type="number"
         step="any"
         aria-label={`${label} (${unit})`}
-        autoFocus
         className="w-14 bg-transparent py-0.5 text-text outline-none"
-        value={draft}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => end(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") end(true);
-          if (e.key === "Escape") end(false);
-        }}
+        {...field}
       />
       {unit}
     </label>

@@ -3,6 +3,7 @@ import { useState, useRef, useLayoutEffect, useEffect } from "react";
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 8;
+const inZoomRange = (zoom: number) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
 
 interface Options {
   zoom: number;
@@ -20,6 +21,8 @@ export interface PanZoomState {
   zoomIn: () => void;
   zoomOut: () => void;
   zoomFit: () => void;
+  /** Clamps to the zoom range. */
+  zoomTo: (zoom: number) => void;
   onMouseDown: (e: React.MouseEvent) => void;
   onMouseMove: (e: React.MouseEvent) => void;
   onMouseUp: () => void;
@@ -48,9 +51,7 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
-        onZoomChangeRef.current(
-          Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomRef.current * (e.deltaY < 0 ? 1.1 : 0.9))),
-        );
+        onZoomChangeRef.current(inZoomRange(zoomRef.current * (e.deltaY < 0 ? 1.1 : 0.9)));
       } else {
         setPanOffset((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
       }
@@ -84,6 +85,7 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     onZoomChange(fitZoomRef.current);
     setPanOffset({ x: 0, y: 0 });
   };
+  const zoomTo = (next: number) => onZoomChange(inZoomRange(next));
 
   const onMouseDown = (e: React.MouseEvent) => {
     const isMiddle = e.button === 1;
@@ -133,6 +135,7 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     zoomIn,
     zoomOut,
     zoomFit,
+    zoomTo,
     onMouseDown,
     onMouseMove,
     onMouseUp,

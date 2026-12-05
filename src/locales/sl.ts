@@ -1149,6 +1149,8 @@ const sl = {
     nextPage: 'Naslednja stran (Page Down)',
     prevPage: 'Prejšnja stran (Page Up)',
     rotateView: 'Zavrti pogled',
+    zoomLevel: 'Raven povečave',
+    zoomFit: 'Prilagodi pogledu',
     toggleSnap: 'Pripenjanje',
     toggleGrid: 'Mreža',
     toggleGuides: 'Vodila',

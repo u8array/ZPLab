@@ -1149,6 +1149,8 @@ const ko = {
     nextPage: '다음 페이지 (Page Down)',
     prevPage: '이전 페이지 (Page Up)',
     rotateView: '보기 회전',
+    zoomLevel: '확대/축소 수준',
+    zoomFit: '보기에 맞춤',
     toggleSnap: '스냅',
     toggleGrid: '격자',
     toggleGuides: '안내선',

@@ -1149,6 +1149,8 @@ const cs = {
     nextPage: 'Další stránka (Page Down)',
     prevPage: 'Předchozí stránka (Page Up)',
     rotateView: 'Otočit zobrazení',
+    zoomLevel: 'Úroveň přiblížení',
+    zoomFit: 'Přizpůsobit zobrazení',
     toggleSnap: 'Přichytávání',
     toggleGrid: 'Mřížka',
     toggleGuides: 'Vodítka',

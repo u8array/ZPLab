@@ -1149,6 +1149,8 @@ const lt = {
     nextPage: 'Kitas puslapis (Page Down)',
     prevPage: 'Ankstesnis puslapis (Page Up)',
     rotateView: 'Sukti vaizdą',
+    zoomLevel: 'Mastelio lygis',
+    zoomFit: 'Pritaikyti vaizdui',
     toggleSnap: 'Pritraukti',
     toggleGrid: 'Tinklelis',
     toggleGuides: 'Pagalbinės linijos',

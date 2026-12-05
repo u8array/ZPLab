@@ -1149,6 +1149,8 @@ const sr = {
     nextPage: 'Следећа страница (Page Down)',
     prevPage: 'Претходна страница (Page Up)',
     rotateView: 'Заокрени приказ',
+    zoomLevel: 'Ниво зумирања',
+    zoomFit: 'Прилагоди приказу',
     toggleSnap: 'Лепљење',
     toggleGrid: 'Мрежа',
     toggleGuides: 'Помоћне линије',

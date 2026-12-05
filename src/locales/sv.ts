@@ -1149,6 +1149,8 @@ const sv = {
     nextPage: 'Nästa sida (Page Down)',
     prevPage: 'Föregående sida (Page Up)',
     rotateView: 'Rotera vy',
+    zoomLevel: 'Zoomnivå',
+    zoomFit: 'Anpassa till vy',
     toggleSnap: 'Fäst',
     toggleGrid: 'Rutnät',
     toggleGuides: 'Hjälplinjer',

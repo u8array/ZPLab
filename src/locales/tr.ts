@@ -1149,6 +1149,8 @@ const tr = {
     nextPage: 'Sonraki sayfa (Page Down)',
     prevPage: 'Önceki sayfa (Page Up)',
     rotateView: 'Görünümü döndür',
+    zoomLevel: 'Yakınlaştırma düzeyi',
+    zoomFit: 'Görünüme sığdır',
     toggleSnap: 'Yapışma',
     toggleGrid: 'Izgara',
     toggleGuides: 'Kılavuzlar',

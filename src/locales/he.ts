@@ -1149,6 +1149,8 @@ const he = {
     nextPage: 'עמוד הבא (Page Down)',
     prevPage: 'עמוד קודם (Page Up)',
     rotateView: 'סובב תצוגה',
+    zoomLevel: 'רמת זום',
+    zoomFit: 'התאם לתצוגה',
     toggleSnap: 'הצמדה',
     toggleGrid: 'רשת',
     toggleGuides: 'קווי עזר',

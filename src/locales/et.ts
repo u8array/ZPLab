@@ -1149,6 +1149,8 @@ const et = {
     nextPage: 'Järgmine leht (Page Down)',
     prevPage: 'Eelmine leht (Page Up)',
     rotateView: 'Pööra vaadet',
+    zoomLevel: 'Suumitase',
+    zoomFit: 'Sobita vaatesse',
     toggleSnap: 'Haaramine',
     toggleGrid: 'Ruudustik',
     toggleGuides: 'Juhtjooned',

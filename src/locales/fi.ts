@@ -1149,6 +1149,8 @@ const fi = {
     nextPage: 'Seuraava sivu (Page Down)',
     prevPage: 'Edellinen sivu (Page Up)',
     rotateView: 'Kierrä näkymää',
+    zoomLevel: 'Zoomaustaso',
+    zoomFit: 'Sovita näkymään',
     toggleSnap: 'Kiinnitys',
     toggleGrid: 'Ruudukko',
     toggleGuides: 'Apuviivat',

@@ -1149,6 +1149,8 @@ const ro = {
     nextPage: 'Pagina următoare (Page Down)',
     prevPage: 'Pagina anterioară (Page Up)',
     rotateView: 'Rotire vizualizare',
+    zoomLevel: 'Nivel de zoom',
+    zoomFit: 'Potrivire în vizualizare',
     toggleSnap: 'Aliniere',
     toggleGrid: 'Grilă',
     toggleGuides: 'Ghidaje',

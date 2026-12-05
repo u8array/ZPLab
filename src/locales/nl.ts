@@ -1149,6 +1149,8 @@ const nl = {
     nextPage: 'Volgende pagina (Page Down)',
     prevPage: 'Vorige pagina (Page Up)',
     rotateView: 'Weergave draaien',
+    zoomLevel: 'Zoomniveau',
+    zoomFit: 'Aan weergave aanpassen',
     toggleSnap: 'Uitlijnen',
     toggleGrid: 'Raster',
     toggleGuides: 'Hulplijnen',

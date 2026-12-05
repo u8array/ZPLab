@@ -1149,6 +1149,8 @@ const hu = {
     nextPage: 'Következő oldal (Page Down)',
     prevPage: 'Előző oldal (Page Up)',
     rotateView: 'Nézet forgatása',
+    zoomLevel: 'Nagyítási szint',
+    zoomFit: 'Igazítás a nézethez',
     toggleSnap: 'Illesztés',
     toggleGrid: 'Rács',
     toggleGuides: 'Segédvonalak',

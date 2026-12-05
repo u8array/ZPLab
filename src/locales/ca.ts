@@ -1143,6 +1143,8 @@ const ca = {
     nextPage: 'Pàgina següent (Av Pàg)',
     prevPage: 'Pàgina anterior (Re Pàg)',
     rotateView: 'Gira la vista',
+    zoomLevel: 'Nivell de zoom',
+    zoomFit: 'Ajusta a la vista',
     toggleSnap: 'Ajust',
     toggleGrid: 'Quadrícula',
     toggleGuides: 'Guies',

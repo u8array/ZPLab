@@ -1149,6 +1149,8 @@ const sk = {
     nextPage: 'Ďalšia strana (Page Down)',
     prevPage: 'Predchádzajúca strana (Page Up)',
     rotateView: 'Otočiť zobrazenie',
+    zoomLevel: 'Úroveň priblíženia',
+    zoomFit: 'Prispôsobiť zobrazeniu',
     toggleSnap: 'Prichytávanie',
     toggleGrid: 'Mriežka',
     toggleGuides: 'Vodidlá',

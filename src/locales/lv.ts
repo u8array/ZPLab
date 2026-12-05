@@ -1149,6 +1149,8 @@ const lv = {
     nextPage: 'Nākamā lapa (Page Down)',
     prevPage: 'Iepriekšējā lapa (Page Up)',
     rotateView: 'Pagriezt skatu',
+    zoomLevel: 'Tālummaiņas līmenis',
+    zoomFit: 'Ietilpināt skatā',
     toggleSnap: 'Pievilkšana',
     toggleGrid: 'Režģis',
     toggleGuides: 'Palīglīnijas',

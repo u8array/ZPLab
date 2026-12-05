@@ -1149,6 +1149,8 @@ const en = {
     nextPage: 'Next page (Page Down)',
     prevPage: 'Previous page (Page Up)',
     rotateView: 'Rotate view',
+    zoomLevel: 'Zoom level',
+    zoomFit: 'Fit to view',
     toggleSnap: 'Snap',
     toggleGrid: 'Grid',
     toggleGuides: 'Guides',
