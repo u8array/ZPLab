@@ -61,7 +61,7 @@ curl -sN -H "Authorization: Bearer change-me" -H "Content-Type: application/json
   -d '{"zpl":"~HS","deadlineMs":3000}' http://127.0.0.1:8787/api/v1/printers/dock/query
 ```
 
-Whoever holds the token can send any ZPL to every listed printer.
+Whoever holds the token can send any ZPL to every listed printer. One request can also use up the server's memory. Give the token only to callers you trust, and set a memory limit on the container.
 
 ## Designer
 
