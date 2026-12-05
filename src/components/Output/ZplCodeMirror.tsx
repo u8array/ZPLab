@@ -21,7 +21,7 @@ import { toDiagnostic } from '../../lib/zplCmLint';
 import { hideSidecarsExt, visibleLineNumber } from '../../lib/zplCmSidecars';
 import { commandMarksExt } from '../../lib/zplCmCommandMarks';
 import { blankFieldsExt } from '../../lib/zplCmBlankFields';
-import { crlfIndex, isPureCrlf, minimalSplice, toDocPos } from '../../lib/sourceOffsets';
+import { crlfIndex, isPureCrlf, syncSplices, toDocPos } from '../../lib/sourceOffsets';
 import { docPageSpans, pageAt, pageSpansField, samePageSpans, setPageSpans } from '../../lib/zplCmPages';
 import type { SourceSpan } from '@zplab/core/lib/zplParser/types';
 
@@ -435,10 +435,9 @@ export default function ZplCodeMirror({
     lastEmitted.current = value;
     const old = docText(view.state);
     if (old !== value) {
-      // Minimal splice, not a full replace: folds, selection and scroll then
-      // survive by mapping (a live resize regenerates the export per frame).
+      // Small splices keep folds, selection and scroll alive by mapping, since a live resize regenerates the export per frame.
       view.dispatch({
-        changes: minimalSplice(old, value, view.state.lineBreak),
+        changes: syncSplices(old, value, view.state.lineBreak),
         // Undo must not reach back into synced exports.
         annotations: [propSync.of(true), Transaction.addToHistory.of(false)],
       });

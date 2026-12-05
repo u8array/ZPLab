@@ -637,6 +637,48 @@ describe("ZplCodeMirror payload folding", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("keeps a blob folded when a sync moves it and the line above it", () => {
+    const doc = (x: number) => `^XA\n^FO${x},10^FDa^FS\n^FO${x + 10},20^GFA,8,8,1,${"F".repeat(3000)}^FS\n^XZ`;
+    const { container, rerender } = render(<ZplCodeMirror value={doc(10)} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    expect(container.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+    rerender(<ZplCodeMirror value={doc(11)} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    expect(container.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+  });
+
+  it("keeps two equal blobs when a sync adds a line ahead and changes one behind", async () => {
+    const blob = `^GFA,8,8,1,${"F".repeat(3000)}^FS\n`;
+    const doc = (ahead: string, fd: string) => `^XA\n${ahead}${blob}${blob}^FD${fd}^FS\n^XZ`;
+    const { container, rerender } = render(<ZplCodeMirror value={doc("", "one")} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    const view = EditorView.findFromDOM(container as HTMLElement);
+    if (!view) throw new Error("no editor");
+    const foldedLines = () => {
+      const lines: number[] = [];
+      foldedRanges(view.state).between(0, view.state.doc.length, (from) => void lines.push(view.state.doc.lineAt(from).number));
+      return lines;
+    };
+    await waitFor(() => expect(foldedLines()).toEqual([2, 3]));
+    const second = view.state.doc.line(3);
+    let open: { from: number; to: number } | null = null;
+    foldedRanges(view.state).between(second.from, second.to, (from, to) => void (open = { from, to }));
+    if (!open) throw new Error("no fold to open");
+    const range = open;
+    act(() => view.dispatch({ effects: unfoldEffect.of(range) }));
+    rerender(<ZplCodeMirror value={doc("^PW1\n", "two")} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(foldedLines()).toEqual([3]);
+  });
+
+  it("keeps a blob folded when a sync changes the lines around it", async () => {
+    const doc = (mode: string) => `^XA\n${mode}^GFA,8,8,1,${"F".repeat(3000)}^FS\n^XZ\n^XA\n${mode}^FDx^FS\n^XZ`;
+    const { container, rerender } = render(<ZplCodeMirror value={doc("")} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    await waitFor(() => {
+      expect(container.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+    });
+    rerender(<ZplCodeMirror value={doc("^MMD\n")} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(container.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+  });
+
   it("auto-folds when a small paste pushes an existing blob line over the cap", async () => {
     const nearCap = `^GFA,8,8,1,${"F".repeat(1980)}`;
     const { container } = render(
@@ -895,5 +937,51 @@ describe("ZplCodeMirror caret page", () => {
     click("^FDone", doc);
     click("^XA\n^FDtwo", doc);
     expect(onCursorPage.mock.calls).toEqual([[1]]);
+  });
+});
+
+describe("a sync that rewrites blobs in mixed fold state", () => {
+  const oneLine = (fill: string) => `^GFA,8,8,1,${fill.repeat(3000)}^FS\n`;
+  const sameFirstLine = (fill: string) => `~DYE:X.GRF,B,G,1,,${"0".repeat(60)}\n${fill.repeat(3000)}\n`;
+  const doc = (blobs: string, fd: string) => `^XA\n^FD${fd}^FS\n${blobs}^FD${fd}^FS\n^XZ`;
+
+  /** Mounts `blobs`, unfolds the blob filled with `open` and syncs to `next`. */
+  const foldedAfter = async (blobs: string[], open: string, next: string[], blob = oneLine): Promise<string[]> => {
+    const editor = (value: string) => <ZplCodeMirror value={value} onChange={vi.fn()} ariaLabel="zpl" placeholderText="ph" />;
+    const { container, rerender } = render(editor(doc(blobs.map(blob).join(""), "one")));
+    const view = EditorView.findFromDOM(container as HTMLElement);
+    if (!view) throw new Error("no editor");
+    const folds = () => {
+      const ranges: { from: number; to: number; fill: string }[] = [];
+      foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => void ranges.push({ from, to, fill: view.state.doc.sliceString(to - 4, to - 3) }));
+      return ranges;
+    };
+    await waitFor(() => expect(folds()).toHaveLength(blobs.length));
+    const target = folds().find((fold) => fold.fill === open);
+    if (!target) throw new Error("no fold to open");
+    act(() => view.dispatch({ effects: unfoldEffect.of(target) }));
+    rerender(editor(doc(next.map(blob).join(""), "two")));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return folds().map((fold) => fold.fill);
+  };
+
+  it("keeps the folded blob folded and leaves the open one open", async () => {
+    expect(await foldedAfter(["F", "E"], "E", ["F", "E"])).toEqual(["F"]);
+  });
+
+  it("auto-folds a blob the sync adds ahead of an open one", async () => {
+    expect(await foldedAfter(["E"], "E", ["F", "E"])).toEqual(["F"]);
+  });
+
+  it("keeps the open blob open when the sync drops a folded blob ahead of it", async () => {
+    expect(await foldedAfter(["F", "E"], "E", ["E"])).toEqual([]);
+  });
+
+  it("keeps the open blob open when the dropped folded blob starts with the same line", async () => {
+    expect(await foldedAfter(["F", "E"], "E", ["E"], sameFirstLine)).toEqual([]);
+  });
+
+  it("keeps the folded blob folded when the sync drops an open blob ahead of it", async () => {
+    expect(await foldedAfter(["E", "F"], "E", ["F"])).toEqual(["F"]);
   });
 });
