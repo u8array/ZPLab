@@ -4,7 +4,7 @@ import { render, cleanup, act } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { ZPLOutput } from "./ZPLOutput";
 import { SourceShadowSync } from "../SourceShadowSync";
-import { useLabelStore } from "../../store/labelStore";
+import { selectRenderPageIndex, selectViewedPageIndex, useLabelStore } from "../../store/labelStore";
 import type { LabelObject, Page } from "@zplab/core/types/Group";
 
 afterEach(() => {
@@ -58,7 +58,7 @@ function mount() {
   return { click, type, retype, cut, parse };
 }
 
-const page = () => useLabelStore.getState().currentPageIndex;
+const page = () => selectRenderPageIndex(useLabelStore.getState());
 
 describe("the canvas page under the text caret", () => {
   it("stays while the text is only read and follows the keystroke that starts the session", () => {
@@ -121,7 +121,7 @@ describe("the canvas page under the text caret", () => {
     parse();
     // The canvas already draws the last page of the draft, so a click into its block switches nothing.
     click("p2");
-    expect(page()).toBe(2);
+    expect(selectViewedPageIndex(useLabelStore.getState())).toBe(2);
   });
 
   it("follows the caret when an edit across two blocks drops the drawn page", () => {

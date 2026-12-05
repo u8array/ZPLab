@@ -30,7 +30,7 @@ import {
   freshPasteCopies,
   updateCurrentObjects,
 } from '../labelStore.internals';
-import { selectEditorFrozen, selectPreviewLocksEditor, selectRenderPages, clampPageIndex, currentObjects, currentPageLabel } from '../labelStore.selectors';
+import { selectEditorFrozen, selectPreviewLocksEditor, selectRenderPages, selectViewedPageIndex, clampPageIndex, currentObjects, currentPageLabel } from '../labelStore.selectors';
 import type { LabelState } from '../labelStore';
 
 import { newId } from "@zplab/core/lib/ids";
@@ -578,7 +578,11 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
       // carry more pages than the model), blocked only under a preview.
       if (selectPreviewLocksEditor(state)) return {};
       if (index < 0 || index >= selectRenderPages(state).length) return {};
-      if (index === state.currentPageIndex) return {};
+      if (index === selectViewedPageIndex(state)) return {};
+      // The document's own index follows as far as its pages reach, for the panels that show the document.
+      if (state.sourceEdit.status === 'editing') {
+        return { sourceEdit: { ...state.sourceEdit, page: index }, currentPageIndex: clampPageIndex(index, state.pages.length), selectedIds: [] };
+      }
       return { currentPageIndex: index, selectedIds: [] };
     }),
 });

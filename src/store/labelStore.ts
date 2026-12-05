@@ -91,6 +91,7 @@ export {
   selectRenderColumnMapping,
   selectRenderDesignLabel,
   selectRenderPageIndex,
+  selectViewedPageIndex,
   selectRenderObjects,
   selectRenderPageLabel,
   selectSourceDocumentState,
@@ -109,7 +110,7 @@ export {
   selectPrinterReading,
   selectPrinterObjects,
 } from './labelStore.selectors';
-import { currentObjects, selectEditorFrozen } from './labelStore.selectors';
+import { clampPageIndex, currentObjects, selectEditorFrozen } from './labelStore.selectors';
 
 export function migrateLegacy(persistedState: unknown, version: number): unknown {
   if (!persistedState || typeof persistedState !== 'object') return persistedState;
@@ -400,6 +401,11 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
     }
   }
 
+  // A session closed during a source edit kept the index of a page only the shadow had.
+  if (Array.isArray(s.pages) && s.pages.length > 0 && typeof s.currentPageIndex === 'number') {
+    s = { ...s, currentPageIndex: clampPageIndex(s.currentPageIndex, s.pages.length) };
+  }
+
   // A legacy snapshot that breaks the schema would crash the slice's safeParse on the next patch.
   const profile = (s as Record<string, unknown>).printerProfile;
   if (profile && typeof profile === 'object') {
@@ -556,7 +562,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 21,
+      version: 22,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,
