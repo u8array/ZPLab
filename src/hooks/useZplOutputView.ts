@@ -44,9 +44,11 @@ export function useZplOutputView(collapsed: boolean) {
       )
     : NO_LINES;
 
-  const block = emitted.blocks[currentPageIndex];
+  // The parser cuts pages at each ^XA, so the page lines follow these spans.
+  const exportSpans = blockPageSpans(emitted.blocks, zpl.length);
+  const block = exportSpans[currentPageIndex];
   // A single block is the whole text.
-  const pageLines = viewVisible && emitted.blocks.length > 1 && block ? spanLineRange(zpl, block) : null;
+  const pageLines = viewVisible && exportSpans.length > 1 && block ? spanLineRange(zpl, block) : null;
 
   const impact = usePrinterImpact(zpl, viewVisible);
   const notices = impact ? [...printerImpactNotices(impact, t), ...deliveryNotices(pages, t)] : NO_NOTICES;
@@ -57,7 +59,7 @@ export function useZplOutputView(collapsed: boolean) {
   // baseline so the class cannot flip mid-session.
   const crlfKey = isPureCrlf(session ? session.baseline : zpl);
   // Spans cover only the text they were cut from, so a lagging shadow gives none.
-  const pageSpans = shownText === zpl ? blockPageSpans(emitted.blocks, zpl.length) : shadowDoc?.text === shownText ? shadowDoc.pageSpans : null;
+  const pageSpans = shownText === zpl ? exportSpans : shadowDoc?.text === shownText ? shadowDoc.pageSpans : null;
 
   return { session, zpl, refusal, highlightedLines, pageLines, pageSpans, notices, shownText, crlfKey, drawnPage };
 }
