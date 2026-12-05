@@ -70,3 +70,26 @@ describe("hostCommandAsks", () => {
     expect(dataOf("^XA^DFR:A.ZPL^FS^FN1^FDabc^FS^HV1,2,H,E^XZ^XA^XFR:A.ZPL^FS^FN1^FDabd^FS^XZ")).toEqual([["ab"]]);
   });
 });
+
+describe("a frame that recalls another frame more than once", () => {
+  const stored = (name: string, body: string) => `^XA^DFR:${name}.ZPL^FS${body}^XZ`;
+  const recalled = (name: string) => `^XFR:${name}.ZPL^FS`;
+
+  it("ends the walk at its replay budget and reports the document unheld", () => {
+    const levels = Array.from({ length: 20 }, (_, i) => stored(`F${i + 1}`, recalled(`F${i}`).repeat(2)));
+    const zpl = [stored("F0", "^FO1,1^FDx^FS"), ...levels, `^XA${recalled("F20")}^XZ`].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(false);
+  });
+
+  it("ends a chain of recalls too deep to follow and reports the document unheld", () => {
+    const levels = Array.from({ length: 5000 }, (_, i) => stored(`F${i + 1}`, recalled(`F${i}`)));
+    const zpl = [stored("F0", "^FO1,1^FDx^FS"), ...levels, `^XA${recalled("F5000")}^XZ`].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(false);
+  });
+
+  it("keeps a document held when each row recalls one frame", () => {
+    const rows = Array.from({ length: 1000 }, () => `^XA${recalled("F0")}^FN1^FDrow^FS^XZ`);
+    const zpl = [stored("F0", "^FO1,1^FN1^FS".repeat(50)), ...rows].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(true);
+  });
+});

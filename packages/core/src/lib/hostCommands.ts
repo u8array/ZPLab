@@ -211,7 +211,7 @@ const TOUCHES_TAG = new Set(["^RF", "^RL", "^RU", "^RI", "^RT", "^WT"]);
 
 export interface HostCommandWalk {
   asks: HostCommandAsk[];
-  /** False where the document recalls a frame it does not hold, which may print, count, fill or ask unseen. */
+  /** False where the walk did not follow a recall, which may print, count, fill or ask unseen. */
   held: boolean;
   /** The labels the document prints, summed over the formats that print. */
   labels: number;
@@ -221,8 +221,15 @@ export interface HostCommandWalk {
  *  every ^XF of its frame, through the recalls the frame holds. */
 export const hostCommandAsks = (zpl: string, chars: TokenizerChars = { ...PLAIN_CHARS }, formatOpen = false): HostCommandAsk[] => walkHostCommands(zpl, chars, formatOpen).asks;
 
+/** A frame that recalls another twice multiplies the replay per level, so the budget caps the walk. */
+const REPLAY_BUDGET = 500_000;
+
+/** A chain of recalls deeper than this is not followed. */
+const RECALL_DEPTH = 64;
+
 export function walkHostCommands(zpl: string, chars: TokenizerChars = { ...PLAIN_CHARS }, formatOpen = false): HostCommandWalk {
   const frames = new Map<string, FrameEntry[]>();
+  let replays = REPLAY_BUDGET;
   const asks: HostCommandAsk[] = [];
   let held = true;
   let labels = 0;
@@ -253,7 +260,7 @@ export function walkHostCommands(zpl: string, chars: TokenizerChars = { ...PLAIN
     asks.push(ask);
     format.answered.push(ask);
   };
-  const apply = (entry: FrameEntry, into: Map<number, Uint8Array>, visited: ReadonlySet<string>) => {
+  const apply = (entry: FrameEntry, into: Map<number, Uint8Array>, visited: Set<string>) => {
     switch (entry.kind) {
       case "ask":
         answer(entry.ask);
@@ -276,18 +283,24 @@ export function walkHostCommands(zpl: string, chars: TokenizerChars = { ...PLAIN
         break;
     }
   };
+  const unseen = () => {
+    held = false;
+    format.blank = false;
+  };
   // The visited set ends a recall cycle, so a frame that recalls itself stops there.
-  const recall = (path: string, visited: ReadonlySet<string>) => {
+  const recall = (path: string, visited: Set<string>) => {
     for (const key of recallKeys(path)) {
       const entries = frames.get(key);
       if (entries === undefined) continue;
       if (visited.has(key)) return;
-      const seen = new Set(visited).add(key);
-      for (const entry of entries) apply(entry, format.stored, seen);
+      if (visited.size >= RECALL_DEPTH) return unseen();
+      visited.add(key);
+      const spent = entries.some((entry) => replays-- <= 0 || (apply(entry, format.stored, visited), false));
+      visited.delete(key);
+      if (spent) unseen();
       return;
     }
-    held = false;
-    format.blank = false;
+    unseen();
   };
   let open = formatOpen;
   let frame: FrameEntry[] | undefined;
