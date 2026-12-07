@@ -1,3 +1,5 @@
+import { decodeZb64Lz77 } from "@zplab/core/lib/zb64Lz77";
+import { crc16Xmodem } from "@zplab/core/lib/zplParser/decoders/crc";
 import { tryInflateZlib } from "@zplab/core/lib/zplParser/decoders/gfa";
 
 /** A monochrome bitmap uploaded from a Zebra printer: raw GRF rows (1 bit per
@@ -21,23 +23,26 @@ export function buildPrinterPreviewZpl(designZpl: string): string {
 }
 
 function base64ToBytes(b64: string): Uint8Array {
-  // The printer wraps the payload with CRLF every N chars; atob rejects
-  // whitespace, so strip it all first.
-  const clean = b64.replace(/\s/g, "");
-  const bin = atob(clean);
+  const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
 
+function decodeZb64Upload(b64: string, crc: string, total: number): Uint8Array | null {
+  // The CRC rides outside the stream, so the payload alone cannot verify itself.
+  if (!/^[0-9A-Fa-f]{4}$/.test(crc) || crc16Xmodem(b64) !== Number.parseInt(crc, 16)) return null;
+  return decodeZb64Lz77(base64ToBytes(b64), total);
+}
+
 /** Decode a ~DY graphic-upload response (from ^HY/^HG) into a bitmap. The data
- *  field is `~DY<name>,<fmt>,<type>,<total>,<bytesPerRow>,<payload>` where the
- *  payload is ZB64: `:Z64:<base64 of zlib>:crc` (compressed) or `:B64:<base64>:crc`
- *  (plain). Returns null if the response carries no decodable graphic. */
+ *  field is `~DY<name>,<fmt>,<type>,<total>,<bytesPerRow>,<payload>`. The payload is
+ *  `:Z64:<base64 of zlib>:crc`, `:B64:<base64>:crc` or `:ZB64:<base64 of LZ77>:crc`.
+ *  Returns null if the response carries no decodable graphic. */
 export function decodeDyGraphic(raw: string): PrinterBitmap | null {
   const dy = raw.indexOf("~DY");
   if (dy < 0) return null;
-  const marker = /:([ZB])64:/.exec(raw.slice(dy));
+  const marker = /:(Z64|B64|ZB64):/.exec(raw.slice(dy));
   if (!marker) return null;
   const markerAbs = dy + marker.index;
   const parts = raw.slice(dy + 3, markerAbs).split(",");
@@ -45,17 +50,17 @@ export function decodeDyGraphic(raw: string): PrinterBitmap | null {
   const bytesPerRow = Number.parseInt(parts[4] ?? "", 10);
   if (!Number.isFinite(total) || !Number.isFinite(bytesPerRow) || bytesPerRow <= 0) return null;
 
-  const afterMarker = raw.slice(markerAbs + marker[0].length);
   // base64 has no ':', so the FIRST colon ends the payload and begins the CRC.
   // (lastIndexOf would over-capture a trailing status line the printer may
   // append after the ~DY, breaking the base64 decode of a valid graphic.)
-  const crcIdx = afterMarker.indexOf(":");
-  const payload = crcIdx >= 0 ? afterMarker.slice(0, crcIdx) : afterMarker;
+  const [payload = "", afterPayload = ""] = raw.slice(markerAbs + marker[0].length).split(":", 2);
+  const b64 = payload.replace(/\s/g, "");
 
+  const encoding = marker[1];
   let grf: Uint8Array | null;
   try {
-    const bytes = base64ToBytes(payload);
-    grf = marker[1] === "Z" ? tryInflateZlib(bytes) : bytes;
+    if (encoding === "ZB64") grf = decodeZb64Upload(b64, afterPayload.slice(0, 4), total);
+    else grf = encoding === "Z64" ? tryInflateZlib(base64ToBytes(b64)) : base64ToBytes(b64);
   } catch {
     return null;
   }
