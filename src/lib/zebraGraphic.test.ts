@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { zlibSync } from "fflate";
 import { GF_MAX_DECODED_BYTES } from "@zplab/core/lib/zplParser/decoders/gfa";
 import { buildPrinterPreviewZpl, contentBounds, cropBitmap, decodeDyGraphic, monoToRgba, type PrinterBitmap } from "./zebraGraphic";
+import { XD5_FAR, XD5_RUN, XD5_WIDE, type MeasuredUpload } from "./zebraGraphic.fixture";
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
@@ -112,6 +113,36 @@ describe("decodeDyGraphic", () => {
   it("refuses a zip bomb even when its header declares a tiny bitmap", () => {
     const bomb = b64(zlibSync(new Uint8Array(GF_MAX_DECODED_BYTES + 1)));
     expect(decodeDyGraphic(`~DYR:X.GRF,A,G,1,1,:Z64:${bomb}:0000`)).toBeNull();
+  });
+
+  describe("a ZB64 upload of a BIXOLON", () => {
+    const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const decoded = (upload: MeasuredUpload) => hex(decodeDyGraphic(upload.reply)!.mono);
+
+    it("decodes a run and a copy from rows above, with the last byte the printer leaves out zeroed", () => {
+      expect(decoded(XD5_RUN)).toBe(XD5_RUN.stored.slice(0, -2) + "00");
+      expect(decoded(XD5_FAR)).toBe(XD5_FAR.stored.slice(0, -2) + "00");
+    });
+
+    it("follows a copy from more than 255 bytes back and blanks the closing literal", () => {
+      expect(decoded(XD5_WIDE)).toBe(XD5_WIDE.stored.slice(0, -4) + "0000");
+    });
+
+    it("reads the size from the header", () => {
+      expect(decodeDyGraphic(XD5_FAR.reply)).toMatchObject({ width: 320, height: 8 });
+    });
+
+    it("rejects a payload whose CRC does not match", () => {
+      const swapped = XD5_FAR.reply.replace(":ZB64:AACl", ":ZB64:AACm");
+      expect(swapped).not.toBe(XD5_FAR.reply);
+      expect(decodeDyGraphic(swapped)).toBeNull();
+      expect(decodeDyGraphic(XD5_FAR.reply.replace(/:[0-9A-F]{4}$/, ""))).toBeNull();
+    });
+
+    it("tolerates line-wrapping inside the payload", () => {
+      const wrapped = XD5_FAR.reply.replace(/(:ZB64:)([^:]+)/, (_, marker: string, payload: string) => marker + payload.replace(/(.{64})/g, "$1\r\n"));
+      expect(decoded({ ...XD5_FAR, reply: wrapped })).toBe(decoded(XD5_FAR));
+    });
   });
 
   it("returns null when there is no ~DY graphic in the response", () => {

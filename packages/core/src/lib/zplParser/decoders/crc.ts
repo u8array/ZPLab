@@ -12,7 +12,7 @@ const CRC16_MASK = 0xffff;
  * trailing `:CRC` suffix. (Note: this is *not* CRC-16/CCITT-FALSE,
  * which uses init=0xFFFF; empirically verified against Labelary.)
  */
-function crc16Xmodem(s: string): number {
+export function crc16Xmodem(s: string): number {
   let crc = 0;
   for (const ch of s) {
     crc ^= ch.charCodeAt(0) << BITS_PER_BYTE;
