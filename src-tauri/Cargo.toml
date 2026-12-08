@@ -61,7 +61,7 @@ libc = "0.2"
 # app, including on crash. The OS closes the handle on process exit.
 # Win32_Storage_Packaging_Appx reads the package identity that marks a packaged install.
 # Win32_System_Threading gates the job limit struct, not only JobObjects.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Storage_Packaging_Appx",
   "Win32_System_JobObjects",
