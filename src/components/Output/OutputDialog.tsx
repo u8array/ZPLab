@@ -31,6 +31,7 @@ import { SystemPrintBody } from "./SystemPrintBody";
 import { RendererSelect } from "./RendererSelect";
 import { ZebraWayPanel } from "./ZebraWayPanel";
 import { PrintForm } from "./PrintForm";
+import { PrintQuantityInput } from "../PrinterSettings/PrintQuantityInput";
 import { focusPrintForm, submitsPrintForm } from "./printFormSubmit";
 
 interface Props {
@@ -172,6 +173,12 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                   <SegmentedStrip label={loc.wayHeading} segments={waySegments} current={ways.way} onPick={ways.choose} />
                 </div>
               </div>
+              {/* The ZPL ways carry ^PQ to the printer. The system way prints one rendered image, and the OS dialog asks its own copies. */}
+              {source === "label" && ways.way !== "system" && (
+                <div className="px-3 py-2.5 border-b border-border">
+                  <PrintQuantityInput />
+                </div>
+              )}
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto">
