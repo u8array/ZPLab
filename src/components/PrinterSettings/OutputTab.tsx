@@ -6,6 +6,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { labelCls, fieldGridCols, fieldGridCell } from "../ui/formStyles";
 import { RegionFocus } from "./printerIllustration";
 import { ZplBoundedIntInput, ZplCheckbox } from "./zplFieldPrimitives";
+import { PrintQuantityInput } from "./PrintQuantityInput";
 import { LABEL_HOME_RANGE, LABEL_SHIFT_RANGE, LABEL_TOP_RANGE } from "@zplab/core/types/LabelConfig";
 
 /** Print-time output settings (offsets, shift, quantities). These are
@@ -86,16 +87,7 @@ export function OutputTab() {
       </RegionFocus>
 
       <RegionFocus region="stack" className="flex flex-col gap-4">
-        <ZplBoundedIntInput
-          label={t.label.printQuantity}
-          command="^PQ"
-          min={1}
-          max={99999999}
-          value={label.printQuantity ?? 1}
-          onChange={(v) =>
-            setLabelConfig({ printQuantity: v !== undefined && v > 1 ? v : undefined })
-          }
-        />
+        <PrintQuantityInput />
         <ZplBoundedIntInput
           label={t.label.pauseCount}
           command="^PQ"

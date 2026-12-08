@@ -392,6 +392,7 @@ export function ZplBoundedIntInput({
   unit,
   hint,
   tooltip,
+  disabled,
 }: {
   label: string;
   command: string;
@@ -402,11 +403,12 @@ export function ZplBoundedIntInput({
   unit?: string;
   hint?: ReactNode;
   tooltip?: string;
+  disabled?: boolean;
 }) {
   const id = useId();
   const inputBox = (
     <div className="w-32">
-      <BoundedIntControl id={id} min={min} max={max} value={value} onChange={onChange} />
+      <BoundedIntControl id={id} min={min} max={max} value={value} onChange={onChange} disabled={disabled} />
     </div>
   );
   return (
