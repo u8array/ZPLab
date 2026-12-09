@@ -9,6 +9,7 @@ import { useLabelStore, selectPrinterReading, selectEffectivePreviewProvider } f
 import { formatTemplate } from "../../lib/formatTemplate";
 import { isDesktopShell } from "../../lib/platform";
 import { needsRawChannel, type PrintWay } from "../../lib/printTarget";
+import { designQuantitySteersSend } from "../../lib/sendZpl";
 import { wayHint, wayLabel } from "../../lib/printWayText";
 import {
   effectiveKind,
@@ -103,6 +104,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
   const checking = useLabelStore(selectPrinterReading);
   const renderer = useLabelStore(selectEffectivePreviewProvider);
   const { gate, notice } = useLabelaryConsent();
+  const quantitySteersSend = useLabelStore(designQuantitySteersSend);
 
   const printImage = () =>
     gate(() => {
@@ -174,7 +176,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onExpo
                 </div>
               </div>
               {/* The ZPL ways carry ^PQ to the printer. The system way prints one rendered image, and the OS dialog asks its own copies. */}
-              {source === "label" && ways.way !== "system" && (
+              {source === "label" && ways.way !== "system" && quantitySteersSend && query.labels > 0 && (
                 <div className="px-3 py-2.5 border-b border-border">
                   <PrintQuantityInput />
                 </div>
