@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { exportPrinterImpact } from "./exportImpact";
-import { sendZpl } from "./sendZpl";
+import { designQuantitySteersSend, sendZpl } from "./sendZpl";
 import { useLabelStore } from "../store/labelStore";
 import type { Page } from "@zplab/core/types/Group";
 
-const pages: Page[] = [
-  { objects: [{ id: "t", type: "text", x: 10, y: 10, rotation: 0, props: { content: "[sku]", fontHeight: 30 } } as never] },
-];
+const page: Page = { objects: [{ id: "t", type: "text", x: 10, y: 10, rotation: 0, props: { content: "[sku]", fontHeight: 30 } } as never] };
+const pages = [page];
 const dataset = {
   headers: ["sku"],
   rows: [["A1"], ["B2"], ["C3"]],
@@ -63,5 +62,32 @@ describe("sendZpl", () => {
 
     expect(sendZpl(s, 1).match(/\^XFR:LBL\.ZPL/g)).toHaveLength(1);
     expect(exportPrinterImpact(sendZpl(s, 1))).toEqual(exportPrinterImpact(sendZpl(s)));
+  });
+});
+
+describe("designQuantitySteersSend", () => {
+  const recalling: Page = { ...page, storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "printer" };
+  const mapped = { dataset, columnMapping: { bindings: { v1: "sku" }, headerSnapshot: ["sku"] } };
+
+  it("is true for a document the design generates", () => {
+    expect(designQuantitySteersSend(useLabelStore.getState())).toBe(true);
+  });
+
+  it("fails while any page recalls a format the printer holds", () => {
+    useLabelStore.setState({ pages: [...pages, recalling] });
+    expect(designQuantitySteersSend(useLabelStore.getState())).toBe(false);
+  });
+
+  it("asks only the current page of a batch", () => {
+    useLabelStore.setState({ ...mapped, pages: [...pages, recalling] });
+    expect(designQuantitySteersSend(useLabelStore.getState())).toBe(true);
+
+    useLabelStore.setState({ currentPageIndex: 1 });
+    expect(designQuantitySteersSend(useLabelStore.getState())).toBe(false);
+  });
+
+  it("fails while a page replays its imported bytes", () => {
+    useLabelStore.setState({ pages: [{ ...page, overlay: {} as never }] });
+    expect(designQuantitySteersSend(useLabelStore.getState())).toBe(false);
   });
 });

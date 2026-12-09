@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { cleanup, act, fireEvent } from "@testing-library/react";
+import { importZplText } from "@zplab/core/lib/zplImportService";
 import { useLabelStore } from "../../store/labelStore";
 import { formatTemplate } from "../../lib/formatTemplate";
+import { sendZpl } from "../../lib/sendZpl";
 import { fallbackTranslations as en } from "../../locales";
 import { BASE_STATE, batch, loc, showDialog } from "./OutputDialog.testkit";
 
@@ -39,6 +41,7 @@ beforeEach(() => {
       variables: [],
       label: LABEL,
       sourceEdit: { status: "off" },
+      previewMode: { status: "idle" },
     });
   });
 });
@@ -59,6 +62,22 @@ describe("the print quantity in the output dialog", () => {
     typeQuantity(quantityField(r), "25");
 
     expect(useLabelStore.getState().label.printQuantity).toBe(25);
+    expect(sendZpl(useLabelStore.getState())).toContain("^PQ25");
+  });
+
+  it("keeps the ^PQ1 the design sets when the field is left unedited", () => {
+    act(() => {
+      useLabelStore.setState({ label: { ...LABEL, printQuantity: 1 } });
+    });
+    const field = quantityField(showDialog());
+    const undoSteps = useLabelStore.temporal.getState().pastStates.length;
+    act(() => {
+      fireEvent.focus(field);
+      fireEvent.blur(field);
+    });
+
+    expect(useLabelStore.getState().label.printQuantity).toBe(1);
+    expect(useLabelStore.temporal.getState().pastStates).toHaveLength(undoSteps);
   });
 
   it("leaves ^PQ out again at 1, the printer's own default", () => {
@@ -91,9 +110,45 @@ describe("the print quantity in the output dialog", () => {
     expect(showDialog({ source: "setupScript" }).queryByLabelText(en.label.printQuantity)).toBeNull();
   });
 
+  it("is not offered while a page recalls a format the printer holds", () => {
+    act(() => {
+      useLabelStore.setState({ pages: [{ objects: [text], storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "printer" }] });
+    });
+    expect(showDialog().queryByLabelText(en.label.printQuantity)).toBeNull();
+  });
+
+  it("is not offered while a page replays its imported bytes", () => {
+    const imported = importZplText("^XA^FO10,10^A0N,30,30^FDone^FS^PQ2^XZ", 8);
+    act(() => {
+      useLabelStore.setState({ label: { ...LABEL, ...imported.labelConfig }, pages: imported.pages, variables: imported.variables });
+    });
+    expect(showDialog().queryByLabelText(en.label.printQuantity)).toBeNull();
+  });
+
+  it("is not offered for a send that only stores the format", () => {
+    act(() => {
+      useLabelStore.setState({ pages: [{ objects: [text], storedFormatPath: "E:JOB.ZPL" }] });
+    });
+    expect(showDialog().queryByLabelText(en.label.printQuantity)).toBeNull();
+  });
+
+  it("is not offered for a send that only asks the printer's host commands", () => {
+    act(() => {
+      useLabelStore.setState({ pages: [{ objects: [], hostCommands: ["~HS"] }] });
+    });
+    expect(showDialog().queryByLabelText(en.label.printQuantity)).toBeNull();
+  });
+
+  it("shows the quantity again when the field is left empty", () => {
+    const field = quantityField(showDialog());
+    typeQuantity(field, "");
+
+    expect(field.value).toBe("1");
+  });
+
   it("locks while the editor is frozen, instead of snapping back", () => {
     act(() => {
-      useLabelStore.setState({ sourceEdit: { status: "editing", draft: "^XA^XZ", baseline: "^XA^XZ", session: 1 } });
+      useLabelStore.setState({ previewMode: { status: "active", url: "blob:x" } });
     });
     const r = showDialog();
 
