@@ -86,6 +86,18 @@ describe('readBoundedInt', () => {
     expect(readBoundedInt('-200', -120, 120)).toBe(-120);
     expect(readBoundedInt('300', -120, 120)).toBe(120);
   });
+
+  it('reads exponent notation in full', () => {
+    expect(readBoundedInt('1e2', 1, 99999999)).toBe(100);
+    expect(readBoundedInt('2.0', 1, 99999999)).toBe(2);
+  });
+
+  it('returns undefined for input that is not a single integer', () => {
+    expect(readBoundedInt('2.9', 1, 99999999)).toBeUndefined();
+    expect(readBoundedInt('1e-2', 1, 99999999)).toBeUndefined();
+    expect(readBoundedInt('1e400', 1, 99999999)).toBeUndefined();
+    expect(readBoundedInt('12abc', 1, 99999999)).toBeUndefined();
+  });
 });
 
 describe('clampBoundedInt', () => {
@@ -106,5 +118,16 @@ describe('clampBoundedInt', () => {
   it('leaves in-range values untouched', () => {
     expect(clampBoundedInt('7', 2, 14)).toBe(7);
     expect(clampBoundedInt('-50', -120, 120)).toBe(-50);
+  });
+
+  it('reads exponent notation in full', () => {
+    expect(clampBoundedInt('1e2', 1, 99999999)).toBe(100);
+    expect(clampBoundedInt('1e9', 1, 99999999)).toBe(99999999);
+  });
+
+  it('returns undefined for input that is not a single integer', () => {
+    expect(clampBoundedInt('2.9', 1, 99999999)).toBeUndefined();
+    expect(clampBoundedInt('1e400', 1, 99999999)).toBeUndefined();
+    expect(clampBoundedInt('12abc', 1, 99999999)).toBeUndefined();
   });
 });
