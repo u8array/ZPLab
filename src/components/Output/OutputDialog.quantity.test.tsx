@@ -146,6 +146,27 @@ describe("the print quantity in the output dialog", () => {
     expect(field.value).toBe("1");
   });
 
+  it("asks for a hundred labels when the field reads 1e2", () => {
+    const field = quantityField(showDialog());
+    act(() => {
+      fireEvent.change(field, { target: { value: "1e2" } });
+    });
+
+    expect(sendZpl(useLabelStore.getState())).toContain("^PQ100");
+    expect(field.value).toBe("100");
+  });
+
+  it("shows the quantity again when the field is left with a fraction", () => {
+    act(() => {
+      useLabelStore.setState({ label: { ...LABEL, printQuantity: 4 } });
+    });
+    const field = quantityField(showDialog());
+    typeQuantity(field, "2.9");
+
+    expect(useLabelStore.getState().label.printQuantity).toBe(4);
+    expect(field.value).toBe("4");
+  });
+
   it("locks while the editor is frozen, instead of snapping back", () => {
     act(() => {
       useLabelStore.setState({ previewMode: { status: "active", url: "blob:x" } });

@@ -172,7 +172,7 @@ export function SafeStringInput({
   );
 }
 
-/** Required+empty blur snaps back to last committed; optional clears. */
+/** A blur on a non-integer draft restores the last committed value, while an empty optional draft clears. */
 export function BoundedIntControl({
   id,
   min,
@@ -220,19 +220,17 @@ export function BoundedIntControl({
       }}
       onBlur={(e) => {
         const raw = e.target.value;
-        if (raw === "") {
-          if (required) {
-            setDraft(lastExternal);
-            return;
-          }
+        if (raw === "" && !required) {
           onChange(undefined);
           return;
         }
         const clamped = clampBoundedInt(raw, min, max);
-        if (clamped !== undefined) {
-          setDraft(String(clamped));
-          onChange(clamped);
+        if (clamped === undefined) {
+          setDraft(lastExternal);
+          return;
         }
+        setDraft(String(clamped));
+        onChange(clamped);
       }}
     />
   );
