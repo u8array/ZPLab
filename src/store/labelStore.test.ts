@@ -2019,7 +2019,7 @@ describe('migrateLegacy — v19→v20 selectionGuidesEnabled', () => {
   it('backfills selectionGuidesEnabled=true into a v19 snapshot without the flag', () => {
     const persisted = { canvasSettings: { showGrid: false, smartSnapEnabled: false, zoom: 1, unit: 'mm' } };
     const migrated = migrateLegacy(persisted, 19) as { canvasSettings: Record<string, unknown> };
-    expect(migrated.canvasSettings).toEqual({ ...persisted.canvasSettings, selectionGuidesEnabled: true });
+    expect(migrated.canvasSettings).toMatchObject({ ...persisted.canvasSettings, selectionGuidesEnabled: true });
   });
 
   it('preserves an explicit selectionGuidesEnabled=false from a v19 snapshot', () => {
@@ -2040,6 +2040,20 @@ describe('migrateLegacy — v20→v21 serverPrinter', () => {
     const persisted = { printTarget: { transport: 'server', serverPrinter: 'dock' } };
     const migrated = migrateLegacy(persisted, 20) as { printTarget: Record<string, unknown> };
     expect(migrated.printTarget.serverPrinter).toBe('dock');
+  });
+});
+
+describe('migrateLegacy — v22→v23 actionBarEnabled', () => {
+  it('backfills actionBarEnabled=true into a v22 snapshot without the flag', () => {
+    const persisted = { canvasSettings: { showGrid: false, selectionGuidesEnabled: false, zoom: 1, unit: 'mm' } };
+    const migrated = migrateLegacy(persisted, 22) as { canvasSettings: Record<string, unknown> };
+    expect(migrated.canvasSettings).toMatchObject({ ...persisted.canvasSettings, actionBarEnabled: true });
+  });
+
+  it('preserves an explicit actionBarEnabled=false from a v22 snapshot', () => {
+    const persisted = { canvasSettings: { showGrid: false, actionBarEnabled: false, zoom: 1, unit: 'mm' } };
+    const migrated = migrateLegacy(persisted, 22) as { canvasSettings: Record<string, unknown> };
+    expect(migrated.canvasSettings.actionBarEnabled).toBe(false);
   });
 });
 

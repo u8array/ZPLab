@@ -26,7 +26,7 @@ import {
   createPrinterProfileSlice,
   type PrinterProfileSlice,
 } from './slices/printerProfileSlice';
-import { createUiSlice, type UiSlice } from './slices/uiSlice';
+import { createUiSlice, type CanvasSettings, type UiSlice } from './slices/uiSlice';
 import { createPrintTargetSlice, type PrintTargetSlice } from './slices/printTargetSlice';
 import { readLegacyPrintTarget } from '../lib/printTarget';
 import { createSelectionSlice, type SelectionSlice } from './slices/selectionSlice';
@@ -111,6 +111,15 @@ export {
   selectPrinterObjects,
 } from './labelStore.selectors';
 import { clampPageIndex, currentObjects, selectEditorFrozen } from './labelStore.selectors';
+
+type CanvasFlag = { [K in keyof CanvasSettings]: CanvasSettings[K] extends boolean ? K : never }[keyof CanvasSettings];
+
+// Persisted canvasSettings replace the defaults wholesale, so a missing flag needs a backfill.
+function backfillCanvasFlag(s: Record<string, unknown>, key: CanvasFlag): Record<string, unknown> {
+  const cs = s.canvasSettings;
+  if (!cs || typeof cs !== 'object' || key in cs) return s;
+  return { ...s, canvasSettings: { ...(cs as Record<string, unknown>), [key]: true } };
+}
 
 export function migrateLegacy(persistedState: unknown, version: number): unknown {
   if (!persistedState || typeof persistedState !== 'object') return persistedState;
@@ -327,10 +336,7 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
   // was off). Without this patch the persisted canvasSettings (which replaces
   // the default wholesale) would rehydrate the flag as undefined → snap off.
   if (version < 14) {
-    const cs = s.canvasSettings;
-    if (cs && typeof cs === 'object' && !('smartSnapEnabled' in cs)) {
-      s = { ...s, canvasSettings: { ...(cs as Record<string, unknown>), smartSnapEnabled: true } };
-    }
+    s = backfillCanvasFlag(s, 'smartSnapEnabled');
   }
 
   // v14→v15: dataset model generalised beyond CSV; persisted keys renamed
@@ -366,10 +372,7 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
 
   // v19→v20: a persisted canvasSettings without the new flag needs a backfill.
   if (version < 20) {
-    const cs = s.canvasSettings;
-    if (cs && typeof cs === 'object' && !('selectionGuidesEnabled' in cs)) {
-      s = { ...s, canvasSettings: { ...(cs as Record<string, unknown>), selectionGuidesEnabled: true } };
-    }
+    s = backfillCanvasFlag(s, 'selectionGuidesEnabled');
   }
 
   // v20→v21: a persisted print target without the server printer needs a backfill.
@@ -378,6 +381,11 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
     if (pt && typeof pt === 'object' && !('serverPrinter' in pt)) {
       s = { ...s, printTarget: { ...(pt as Record<string, unknown>), serverPrinter: '' } };
     }
+  }
+
+  // v22→v23: canvasSettings persisted before the flag existed get actionBarEnabled=true.
+  if (version < 23) {
+    s = backfillCanvasFlag(s, 'actionBarEnabled');
   }
 
   // Unconditional rather than version-gated: main-era sessions persist at the current
@@ -562,7 +570,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 22,
+      version: 23,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,

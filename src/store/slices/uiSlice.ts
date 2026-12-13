@@ -46,6 +46,7 @@ export interface CanvasSettings {
    *  shared useSnapBypassRef), this switch disables it entirely. */
   smartSnapEnabled: boolean;
   selectionGuidesEnabled: boolean;
+  actionBarEnabled: boolean;
   zoom: number;
   unit: Unit;
   viewRotation: ViewRotation;
@@ -292,6 +293,7 @@ export const DEFAULT_CANVAS_SETTINGS: CanvasSettings = {
   snapSizeMm: 1,
   smartSnapEnabled: true,
   selectionGuidesEnabled: true,
+  actionBarEnabled: true,
   zoom: 1,
   unit: 'mm',
   viewRotation: 0,

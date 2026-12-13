@@ -169,6 +169,8 @@ interface Props {
   smartSnapEnabled: boolean;
   selectionGuidesEnabled: boolean;
   onSelectionGuidesToggle: () => void;
+  actionBarEnabled: boolean;
+  onActionBarToggle: () => void;
   snapSizeMm: number;
   onSnapSizeChange: (mm: number) => void;
   zoom: number;
@@ -203,6 +205,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   smartSnapEnabled,
   selectionGuidesEnabled,
   onSelectionGuidesToggle,
+  actionBarEnabled,
+  onActionBarToggle,
   snapSizeMm,
   onSnapSizeChange,
   zoom,
@@ -1509,6 +1513,15 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
               {t.app.toggleGuides}
             </button>
           </Tooltip>
+          <Tooltip content={t.printerSettings.app.actionBarHint} className="max-w-full">
+            <button
+              onClick={onActionBarToggle}
+              aria-pressed={actionBarEnabled}
+              className={viewToggleClass(actionBarEnabled)}
+            >
+              {t.app.toggleActions}
+            </button>
+          </Tooltip>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1">
           <button
@@ -1933,7 +1946,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
             )}
 
             {!editorFrozen && lockedLeafIds.length > 0 && (
-              <Group ref={lockedFrameRef}>
+              <Group ref={lockedFrameRef} name="locked-frames">
                 {lockedLeafIds.map((id) => (
                   <Rect
                     key={id}
@@ -1956,7 +1969,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
               />
             )}
 
-            {!editorFrozen && attachableIds.length > 0 && actionButtons.length > 0 && (
+            {actionBarEnabled && !editorFrozen && attachableIds.length > 0 && actionButtons.length > 0 && (
               <Group ref={actionBarRef} name="action-bar">
                 {(() => {
                   const n = actionButtons.length;
