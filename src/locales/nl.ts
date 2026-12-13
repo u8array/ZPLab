@@ -1312,6 +1312,7 @@ const nl = {
     bringForward: 'Naar voren',
     sendBackward: 'Naar achteren',
     sendToBack: 'Naar achtergrond',
+    rotate: '90° draaien',
     group: 'Groeperen',
     ungroup: 'Groepering opheffen',
     repeatOnLabels: 'Herhalen op elk etiket',

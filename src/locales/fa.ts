@@ -1312,6 +1312,7 @@ const fa = {
     bringForward: 'انتقال به جلو',
     sendBackward: 'انتقال به عقب',
     sendToBack: 'بردن به پشت',
+    rotate: 'چرخش ۹۰ درجه',
     group: 'گروه‌بندی',
     ungroup: 'لغو گروه‌بندی',
     repeatOnLabels: 'تکرار روی هر برچسب',

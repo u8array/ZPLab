@@ -12,6 +12,7 @@ export interface ContextMenuCtx {
   hasSelection: boolean;
   canGroup: boolean;
   canUngroup: boolean;
+  canRotate: boolean;
   /** Whether the repeat entry turns it on or off, null where the selection offers none. */
   repeatTurnsOn: boolean | null;
   canDecouple: boolean;
@@ -41,6 +42,7 @@ export interface ContextMenuCtx {
     group: () => void;
     ungroup: () => void;
     toggleRepeat: () => void;
+    rotate: () => void;
     decouple: () => void;
     toggleLock: () => void;
     addHere: (type: string, propsOverride?: object) => void;
@@ -116,6 +118,7 @@ export function buildContextMenu(ctx: ContextMenuCtx): MenuSection[] {
         })),
       });
     }
+    if (ctx.canRotate) arrange.push({ id: "rotate", labelKey: "rotate", run: d.rotate, disabled: off });
     if (ctx.canGroup) arrange.push({ id: "group", labelKey: "group", run: d.group, disabled: off });
     if (ctx.canUngroup) arrange.push({ id: "ungroup", labelKey: "ungroup", run: d.ungroup, disabled: off });
     if (ctx.repeatTurnsOn !== null) {

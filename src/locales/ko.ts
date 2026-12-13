@@ -1312,6 +1312,7 @@ const ko = {
     bringForward: '앞으로 가져오기',
     sendBackward: '뒤로 보내기',
     sendToBack: '맨 뒤로 보내기',
+    rotate: '90° 회전',
     group: '그룹화',
     ungroup: '그룹 해제',
     repeatOnLabels: '모든 라벨에 반복',

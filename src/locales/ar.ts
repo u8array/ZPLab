@@ -1312,6 +1312,7 @@ const ar = {
     bringForward: 'تقديم للأمام',
     sendBackward: 'إرسال للخلف',
     sendToBack: 'إرسال إلى الخلف',
+    rotate: 'تدوير 90°',
     group: 'تجميع',
     ungroup: 'إلغاء التجميع',
     repeatOnLabels: 'تكرار على كل ملصق',

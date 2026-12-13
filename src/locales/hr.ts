@@ -1312,6 +1312,7 @@ const hr = {
     bringForward: 'Pomakni naprijed',
     sendBackward: 'Pomakni natrag',
     sendToBack: 'Premjesti natrag',
+    rotate: 'Zakreni za 90°',
     group: 'Grupiraj',
     ungroup: 'Razgrupiraj',
     repeatOnLabels: 'Ponovi na svakoj naljepnici',

@@ -1312,6 +1312,7 @@ const pt = {
     bringForward: 'Avançar',
     sendBackward: 'Recuar',
     sendToBack: 'Enviar para trás',
+    rotate: 'Girar 90°',
     group: 'Agrupar',
     ungroup: 'Desagrupar',
     repeatOnLabels: 'Repetir em cada etiqueta',

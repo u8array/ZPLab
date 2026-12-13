@@ -1312,6 +1312,7 @@ const sv = {
     bringForward: 'Flytta framåt',
     sendBackward: 'Flytta bakåt',
     sendToBack: 'Placera underst',
+    rotate: 'Rotera 90°',
     group: 'Gruppera',
     ungroup: 'Dela upp grupp',
     repeatOnLabels: 'Upprepa på varje etikett',

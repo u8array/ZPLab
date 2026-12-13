@@ -1394,6 +1394,7 @@ const de = {
     bringForward: 'Eine Ebene nach vorne',
     sendBackward: 'Eine Ebene nach hinten',
     sendToBack: 'In den Hintergrund',
+    rotate: 'Um 90° drehen',
     group: 'Gruppieren',
     ungroup: 'Gruppierung aufheben',
     repeatOnLabels: 'Auf jedem Etikett wiederholen',

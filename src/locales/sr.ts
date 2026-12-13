@@ -1312,6 +1312,7 @@ const sr = {
     bringForward: 'Помери унапред',
     sendBackward: 'Помери уназад',
     sendToBack: 'Помери назад',
+    rotate: 'Заокрени за 90°',
     group: 'Групиши',
     ungroup: 'Разгрупиши',
     repeatOnLabels: 'Понови на свакој налепници',

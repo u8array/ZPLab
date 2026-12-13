@@ -1312,6 +1312,7 @@ const el = {
     bringForward: 'Μετακίνηση εμπρός',
     sendBackward: 'Μετακίνηση πίσω',
     sendToBack: 'Μεταφορά πίσω',
+    rotate: 'Περιστροφή 90°',
     group: 'Ομαδοποίηση',
     ungroup: 'Κατάργηση ομαδοποίησης',
     repeatOnLabels: 'Επανάληψη σε κάθε ετικέτα',

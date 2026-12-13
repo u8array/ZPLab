@@ -1312,6 +1312,7 @@ const lt = {
     bringForward: 'Pakelti aukštyn',
     sendBackward: 'Nuleisti žemyn',
     sendToBack: 'Perkelti į galą',
+    rotate: 'Sukti 90°',
     group: 'Grupuoti',
     ungroup: 'Išgrupuoti',
     repeatOnLabels: 'Kartoti kiekvienoje etiketėje',

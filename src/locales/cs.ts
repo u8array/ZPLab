@@ -1312,6 +1312,7 @@ const cs = {
     bringForward: 'Přenést blíž',
     sendBackward: 'Přenést dál',
     sendToBack: 'Přenést do pozadí',
+    rotate: 'Otočit o 90°',
     group: 'Seskupit',
     ungroup: 'Zrušit seskupení',
     repeatOnLabels: 'Opakovat na každé etiketě',

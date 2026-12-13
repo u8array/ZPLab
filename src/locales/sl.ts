@@ -1312,6 +1312,7 @@ const sl = {
     bringForward: 'Premakni naprej',
     sendBackward: 'Premakni nazaj',
     sendToBack: 'Premakni v ozadje',
+    rotate: 'Zavrti za 90°',
     group: 'Združi',
     ungroup: 'Razdruži',
     repeatOnLabels: 'Ponovi na vsaki etiketi',

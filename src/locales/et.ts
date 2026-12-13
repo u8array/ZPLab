@@ -1312,6 +1312,7 @@ const et = {
     bringForward: 'Too ettepoole',
     sendBackward: 'Saada tahapoole',
     sendToBack: 'Saada taha',
+    rotate: 'Pööra 90°',
     group: 'Rühmita',
     ungroup: 'Tühista rühmitus',
     repeatOnLabels: 'Korda igal sildil',

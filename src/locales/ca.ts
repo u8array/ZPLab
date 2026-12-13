@@ -1386,6 +1386,7 @@ const ca = {
     bringForward: 'Porta endavant',
     sendBackward: 'Envia enrere',
     sendToBack: 'Envia al darrere de tot',
+    rotate: 'Gira 90°',
     group: 'Agrupa',
     ungroup: 'Desagrupa',
     repeatOnLabels: 'Repeteix a cada etiqueta',

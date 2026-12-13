@@ -1312,6 +1312,7 @@ const he = {
     bringForward: 'הזז קדימה',
     sendBackward: 'הזז אחורה',
     sendToBack: 'שלח לרקע',
+    rotate: 'סובב ב-90°',
     group: 'קבץ',
     ungroup: 'בטל קיבוץ',
     repeatOnLabels: 'חזור על כל תווית',

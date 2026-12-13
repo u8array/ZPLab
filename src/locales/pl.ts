@@ -1312,6 +1312,7 @@ const pl = {
     bringForward: 'Przesuń do przodu',
     sendBackward: 'Przesuń do tyłu',
     sendToBack: 'Przenieś na spód',
+    rotate: 'Obróć o 90°',
     group: 'Grupuj',
     ungroup: 'Rozgrupuj',
     repeatOnLabels: 'Powtarzaj na każdej etykiecie',

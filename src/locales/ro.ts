@@ -1312,6 +1312,7 @@ const ro = {
     bringForward: 'Adu mai în față',
     sendBackward: 'Trimite mai în spate',
     sendToBack: 'Trimite în fundal',
+    rotate: 'Rotire cu 90°',
     group: 'Grupează',
     ungroup: 'Anulează gruparea',
     repeatOnLabels: 'Repetă pe fiecare etichetă',

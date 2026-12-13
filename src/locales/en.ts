@@ -1394,6 +1394,7 @@ const en = {
     bringForward: 'Bring forward',
     sendBackward: 'Send backward',
     sendToBack: 'Send to back',
+    rotate: 'Rotate 90°',
     group: 'Group',
     ungroup: 'Ungroup',
     repeatOnLabels: 'Repeat on every label',

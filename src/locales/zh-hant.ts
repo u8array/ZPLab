@@ -1312,6 +1312,7 @@ const zhHant = {
     bringForward: '上移一層',
     sendBackward: '下移一層',
     sendToBack: '移到最後',
+    rotate: '旋轉 90°',
     group: '組成群組',
     ungroup: '取消群組',
     repeatOnLabels: '在每個標籤上重複',

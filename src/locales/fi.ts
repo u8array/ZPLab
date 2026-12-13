@@ -1312,6 +1312,7 @@ const fi = {
     bringForward: 'Siirrä eteenpäin',
     sendBackward: 'Siirrä taaksepäin',
     sendToBack: 'Vie taakse',
+    rotate: 'Kierrä 90°',
     group: 'Ryhmitä',
     ungroup: 'Pura ryhmitys',
     repeatOnLabels: 'Toista jokaisessa etiketissä',

@@ -1312,6 +1312,7 @@ const tr = {
     bringForward: 'İleri al',
     sendBackward: 'Geri al',
     sendToBack: 'Arkaya gönder',
+    rotate: '90° döndür',
     group: 'Grupla',
     ungroup: 'Grubu çöz',
     repeatOnLabels: 'Her etikette tekrarla',

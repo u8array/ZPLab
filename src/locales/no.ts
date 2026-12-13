@@ -1312,6 +1312,7 @@ const no = {
     bringForward: 'Flytt fremover',
     sendBackward: 'Flytt bakover',
     sendToBack: 'Flytt bakerst',
+    rotate: 'Roter 90°',
     group: 'Grupper',
     ungroup: 'Del opp gruppe',
     repeatOnLabels: 'Gjenta på hver etikett',

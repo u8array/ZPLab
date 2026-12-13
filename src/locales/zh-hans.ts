@@ -1312,6 +1312,7 @@ const zhHans = {
     bringForward: '上移一层',
     sendBackward: '下移一层',
     sendToBack: '移到最后',
+    rotate: '旋转 90°',
     group: '组合',
     ungroup: '取消组合',
     repeatOnLabels: '在每个标签上重复',

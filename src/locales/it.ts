@@ -1312,6 +1312,7 @@ const it = {
     bringForward: 'Porta avanti',
     sendBackward: 'Porta indietro',
     sendToBack: 'Porta in fondo',
+    rotate: 'Ruota di 90°',
     group: 'Raggruppa',
     ungroup: 'Separa',
     repeatOnLabels: 'Ripeti su ogni etichetta',

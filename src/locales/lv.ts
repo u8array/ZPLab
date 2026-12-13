@@ -1312,6 +1312,7 @@ const lv = {
     bringForward: 'Pārvietot uz priekšu',
     sendBackward: 'Pārvietot atpakaļ',
     sendToBack: 'Pārvietot fonā',
+    rotate: 'Pagriezt par 90°',
     group: 'Grupēt',
     ungroup: 'Atgrupēt',
     repeatOnLabels: 'Atkārtot uz katras etiķetes',

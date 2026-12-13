@@ -1312,6 +1312,7 @@ const fr = {
     bringForward: 'Avancer',
     sendBackward: 'Reculer',
     sendToBack: "Mettre à l'arrière-plan",
+    rotate: 'Pivoter de 90°',
     group: 'Grouper',
     ungroup: 'Dissocier',
     repeatOnLabels: 'Répéter sur chaque étiquette',

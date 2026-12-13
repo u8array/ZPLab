@@ -1312,6 +1312,7 @@ const hu = {
     bringForward: 'Előre hozás',
     sendBackward: 'Hátrébb küldés',
     sendToBack: 'Hátulra küldés',
+    rotate: 'Forgatás 90°-kal',
     group: 'Csoportosítás',
     ungroup: 'Csoport bontása',
     repeatOnLabels: 'Ismétlés minden címkén',

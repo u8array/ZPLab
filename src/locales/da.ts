@@ -1312,6 +1312,7 @@ const da = {
     bringForward: 'Flyt fremad',
     sendBackward: 'Flyt bagud',
     sendToBack: 'Placér bagest',
+    rotate: 'Roter 90°',
     group: 'Gruppér',
     ungroup: 'Opdel gruppe',
     repeatOnLabels: 'Gentag på hver etiket',

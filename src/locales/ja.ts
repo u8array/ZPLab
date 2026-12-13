@@ -1312,6 +1312,7 @@ const ja = {
     bringForward: '前面へ移動',
     sendBackward: '背面へ移動',
     sendToBack: '最背面へ移動',
+    rotate: '90° 回転',
     group: 'グループ化',
     ungroup: 'グループ解除',
     repeatOnLabels: 'すべてのラベルで繰り返す',

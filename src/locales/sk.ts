@@ -1312,6 +1312,7 @@ const sk = {
     bringForward: 'Preniesť bližšie',
     sendBackward: 'Preniesť ďalej',
     sendToBack: 'Preniesť do pozadia',
+    rotate: 'Otočiť o 90°',
     group: 'Zoskupiť',
     ungroup: 'Zrušiť zoskupenie',
     repeatOnLabels: 'Opakovať na každej etikete',

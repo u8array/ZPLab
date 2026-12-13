@@ -1312,6 +1312,7 @@ const bg = {
     bringForward: 'Премести напред',
     sendBackward: 'Премести назад',
     sendToBack: 'Премести най-отзад',
+    rotate: 'Завъртане на 90°',
     group: 'Групиране',
     ungroup: 'Разгрупиране',
     repeatOnLabels: 'Повтаряне на всеки етикет',
