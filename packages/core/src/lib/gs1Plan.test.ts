@@ -28,8 +28,8 @@ describe("planGs1Fd", () => {
     }
     // DM still wraps the wire in its escape grammar (raw GS -> _1) and
     // reports no loss: the `_1` codec keeps FNC1 positions exact.
-    const dm = planGs1Fd(`0112345678901231${GS}10ABC`, "datamatrix");
-    expect(dm.fd).toBe("_10112345678901231_110ABC");
+    const dm = planGs1Fd(`0112345${GS}10ABC`, "datamatrix");
+    expect(dm.fd).toBe("_10112345_110ABC");
     expect(dm.losses).toEqual([]);
   });
 
@@ -86,7 +86,7 @@ describe("GS1 DataMatrix element string", () => {
     expect(planGs1Fd("00340123450000000017", "datamatrix").fd).toBe("_100340123450000000017");
   });
 
-  it("chains a fixed-length AI without a separator", () => {
+  it("chains a predefined AI without a separator", () => {
     expect(planGs1Fd("(01)04012345123456(10)L42", "datamatrix").fd).toBe("_1010401234512345610L42");
   });
 

@@ -113,8 +113,8 @@ describe('GS1-128 (code128 gs1 mode)', () => {
 });
 
 describe('GS1-128 FNC1 separators (mode D)', () => {
-  // Mode D only auto-inserts the leading FNC1 (Labelary-decoded), so the emit
-  // must place >8 after each non-final variable AI or scanners merge the AIs.
+  // Mode D only auto-inserts the leading FNC1 (Labelary-decoded), so the emit must place >8
+  // after each non-final AI outside the predefined table. Otherwise scanners merge the AIs.
   it('emits >8 after a non-final variable AI', () => {
     const content = '0104012345678901' + '1020260707' + GS1_GS + '17261231' + '30144';
     const zpl = code128.toZPL(mk({ ...baseProps, gs1: true, content }) as never);

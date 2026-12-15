@@ -3,7 +3,7 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
+import { emittedTemplatePayload, getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
 import { fdField, fnDeclaration, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
@@ -110,11 +110,7 @@ export function planTemplateHeader(
     }
     // Scan the payload as it will be EMITTED: the plain-^BC escape injects
     // '0'/'<'/'=' after this scan, and '<'/'=' are ^FC candidate chars.
-    const leafEntry = getEntry(leaf.type);
-    const scan =
-      usesPlainCode128Escape(leafEntry, (leaf as { props?: object }).props)
-        ? planCode128Fd(c, 'template').fd
-        : c;
+    const scan = emittedTemplatePayload(leaf, c, variables);
     // Chips-only payloads arm no ^FE (they emit as invocations/bytes), so
     // their literals must not constrain the embed-char pick.
     if (hasTemplateMarkers(resolveControlMarkers(c))) {

@@ -15,7 +15,7 @@ import { code128DecodeLiterals, code128FdToBytes } from "../code128Subset";
 import { planCode128Fd } from "../code128Plan";
 import { decodeFbContent } from "../fbContent";
 import { decodeTbContent } from "../tbContent";
-import { zplFdToModelContent } from "../gs1";
+import { GS1_DATABAR_EXPANDED_SYMBOLOGIES, databarFdToModelContent, zplFdToModelContent } from "../gs1";
 import { dataMatrixFdToGs1Content } from "../dataMatrixFd";
 import { zplAnchorToModel } from "../labelGeometry/textPositionTransforms";
 import { blockAnchorExtentDots } from "../zebraTextLayout";
@@ -569,7 +569,9 @@ export function createCloseField(
             s.field.x,
             s.field.y,
             {
-              content,
+              content: GS1_DATABAR_EXPANDED_SYMBOLOGIES.has(s.field.gsSymbology)
+                ? databarFdToModelContent(content, variables.slice(s.varScopeStart))
+                : content,
               // ^BR p[2] is the authoritative magnification source;
               // fall back to ^BY moduleWidth when ^BR omitted p[2]
               // (Zebra convention: ^BY and ^BR magnification match).

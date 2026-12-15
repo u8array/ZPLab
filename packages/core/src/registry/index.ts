@@ -1,4 +1,4 @@
-import { code128Mode } from '../lib/code128Plan';
+import { code128Mode, planCode128Fd } from '../lib/code128Plan';
 import type { ObjectTypeCore } from '../types/ObjectType';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
@@ -6,6 +6,7 @@ import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
 import type { CtrlParity } from '../lib/markerResolve';
 import { withChipPass } from './zplHelpers';
+import type { Variable } from '../types/Variable';
 
 export type { LeafObject, LeafType } from './leafObject';
 
@@ -33,7 +34,7 @@ import { codabar } from './codabar';
 import { logmars } from './logmars';
 import { msi } from './msi';
 import { plessey } from './plessey';
-import { gs1databar } from './gs1databar';
+import { databarTemplateFd, gs1databar, type Gs1DatabarProps } from './gs1databar';
 import { planet } from './planet';
 import { postal } from './postal';
 import { aztec } from './aztec';
@@ -154,7 +155,13 @@ export function usesPlainCode128Escape(
   return entry?.ctrlNeedsOwnEscape === true && code128Mode(props) === "N";
 }
 
-/** Static GS1 content that ships verbatim: owns the gs1ContentUnparsed
+/** A template's payload as its field emits it, for the embed and clock picks. They must see every character the wire grammar adds. */
+export function emittedTemplatePayload(leaf: { type: string; props?: object }, content: string, variables: readonly Variable[]): string {
+  if (usesPlainCode128Escape(getEntry(leaf.type), leaf.props)) return planCode128Fd(content, 'template').fd;
+  return leaf.type === 'gs1databar' ? databarTemplateFd({ ...(leaf.props as Gs1DatabarProps), content }, variables) : content;
+}
+
+/** Static GS1 content that ships unparsed: owns the gs1ContentUnparsed
  *  warning, and the canvas suppresses renderFailed on the same predicate.
  *  Template content is owned by markerValueFindings. */
 export function gs1StaticUnparsed(type: string, props: object, content: string): boolean {

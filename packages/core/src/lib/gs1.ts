@@ -5,8 +5,8 @@
  *
  * Element-string truth (verified via a GS1 decoder against bwip-js): the
  * human-readable `(01)…(10)…` parentheses are display-only; the encoded data
- * stream separates a VARIABLE-length AI from the next AI with a GS character
- * (0x1d). Fixed-length AIs need no separator. The last AI never gets one.
+ * stream closes every AI outside the GS1 table of predefined lengths with a GS
+ * character (0x1d). The last AI gets none.
  */
 
 import { GS1_AI_FULL_CATALOG } from "./gs1AiCatalog";
@@ -20,8 +20,11 @@ import type {
   Gs1AiLinter,
 } from "./gs1AiCatalog.types";
 
-/** Group-separator: the FNC1 separator after a non-last variable-length AI. */
+/** The FNC1 separator in raw content, placed by {@link segmentsToContent}. */
 export const GS1_GS = "\x1d";
+
+/** The FNC1 separator in ^BR field data. ZD230-measured: # decodes as GS, a GS byte prints no symbol. */
+export const GS1_DATABAR_FNC1 = "#";
 
 /** Symbologies that accept free-form AI content (Expanded, Expanded Stacked). */
 export const GS1_DATABAR_EXPANDED_SYMBOLOGIES: ReadonlySet<number> = new Set([6, 7]);
@@ -39,6 +42,8 @@ export interface Gs1AiSpec {
   kind: Gs1Kind;
   /** Data length: exact for fixed kinds, maximum for variable kinds. */
   len: number;
+  /** The GS1 table of predefined lengths lists the AI. */
+  predefinedLength?: boolean;
   /** Mod-10 check digit is part of the (numeric) data. */
   checkDigit?: boolean;
   group: Gs1Group;
@@ -77,6 +82,7 @@ const AI_BY_CODE: ReadonlyMap<string, Gs1AiSpec> = (() => {
   const add = (e: Gs1AiCatalogEntry, ai: string, decimalPlaces?: number) => {
     map.set(ai, {
       ai, kind: e.kind, len: e.len, group: e.group, title: e.title,
+      ...(e.predefinedLength ? { predefinedLength: true } : {}),
       ...(e.checkDigit ? { checkDigit: true } : {}),
       ...(e.linters ? { linters: e.linters } : {}),
       ...(e.day00 ? { day00: true } : {}),
@@ -112,6 +118,11 @@ export const GS1_AI_SPECS: readonly Gs1AiSpec[] = [...AI_BY_CODE.values()];
 
 export function aiSpec(ai: string): Gs1AiSpec | undefined {
   return AI_BY_CODE.get(ai);
+}
+
+export function gs1SeparatorFollows(ai: string, isLast: boolean): boolean {
+  const spec = AI_BY_CODE.get(ai);
+  return !!spec && !spec.predefinedLength && !isLast;
 }
 
 /** Human-readable value of a `decimal` measure AI: the raw digits with the
@@ -423,29 +434,39 @@ function segmentValue(s: Gs1Segment): string {
   return typedSegmentValue(s.ai, s.value);
 }
 
-/** A variable-length AI that is not the last segment needs a trailing FNC1
- *  separator (GS in raw content, >8 in ZPL) so the next AI isn't absorbed. */
-function needsSeparator(s: Gs1Segment, index: number, count: number): boolean {
-  const spec = AI_BY_CODE.get(s.ai);
-  return !!spec && isVariableKind(spec.kind) && index < count - 1;
-}
-
 /** Element string `(01)…(10)…` for display and bwip-js input. GTIN values are
  *  completed to 14 digits so bwip-js accepts them. */
 export function segmentsToElementString(segments: readonly Gs1Segment[]): string {
   return segments.map((s) => `(${s.ai})${segmentValue(s)}`).join("");
 }
 
-/** ZPL ^BC mode-D field data. Mode D auto-inserts only the LEADING FNC1
- *  (Labelary-decoded), so a >8 after each non-final variable AI is required or
- *  the next AI is read as value; a literal `>` escapes to >0. */
+/** ZPL ^BC mode-D field data. Mode D inserts only the leading FNC1, as decoded with Labelary. Without >8 a reader takes the next AI as part of the value. A literal `>` escapes to >0. */
 export function segmentsToZplFd(segments: readonly Gs1Segment[]): string {
   return segments
     .map((s, i) => `(${s.ai})${escapeGs1FdValue(segmentValue(s))}` +
-      (needsSeparator(s, i, segments.length) ? ">8" : ""))
+      (gs1SeparatorFollows(s.ai, i === segments.length - 1) ? ">8" : ""))
     .join("");
 }
 
+// The marker body excludes « so an unclosed one does not scan to the end of the content.
+const DATABAR_WIRE_SEPARATOR = new RegExp(`«[^«»]*»|${GS1_DATABAR_FNC1}`, "g");
+const DATABAR_MODEL_SEPARATOR = new RegExp(`«[^«»]*»|${GS1_GS}`, "g");
+
+/** ^BR field data of an Expanded symbology from raw content. The printer encodes parentheses as data and places no separator itself.
+ *  ZD230-measured, see {@link GS1_DATABAR_FNC1}: every GS ships as #, and a trailing # adds data, so a GS at the end is dropped. */
+export function gs1ContentToDatabarFd(content: string): string {
+  let body = content;
+  while (body.endsWith(GS1_GS)) body = body.slice(0, -1);
+  return body.replace(DATABAR_MODEL_SEPARATOR, (m) => (m === GS1_GS ? GS1_DATABAR_FNC1 : m));
+}
+
+/** Model content from the ^BR field data of an Expanded symbology. Every # reads as GS, as the wire cannot tell a typed # from the separator.
+ *  `variables` size the markers of a template, whose names may hold a # of their own. */
+export function databarFdToModelContent(raw: string, variables?: readonly Variable[]): string {
+  const content = raw.replace(DATABAR_WIRE_SEPARATOR, (m) => (m === GS1_DATABAR_FNC1 ? GS1_GS : m));
+  const segs = parseGs1ToSegments(content, hasTemplateMarkers(content) ? variables : undefined);
+  return segs && segs.length > 0 ? segmentsToContent(segs) : content;
+}
 
 /** Undo the ^FD invocations on import: strip FNC1 markers (the parens already
  *  delimit segments) and unescape literal `>`. Order matters: `>08` is an
@@ -464,12 +485,12 @@ export function zplFdToModelContent(raw: string): string | null {
   return segs && segs.length > 0 ? segmentsToContent(segs) : null;
 }
 
-/** Raw model `content`: AI+value concatenated, with a GS separator after a
- *  variable-length AI that is not the last segment. GTIN completed to 14. */
+/** Raw model `content`: AI+value concatenated, with a GS separator where
+ *  {@link gs1SeparatorFollows} names one. GTIN completed to 14. */
 export function segmentsToContent(segments: readonly Gs1Segment[]): string {
   return segments
     .map((s, i) => s.ai + segmentValue(s) +
-      (needsSeparator(s, i, segments.length) ? GS1_GS : ""))
+      (gs1SeparatorFollows(s.ai, i === segments.length - 1) ? GS1_GS : ""))
     .join("");
 }
 
@@ -481,12 +502,6 @@ function matchAiAt(content: string, pos: number): string | null {
   return null;
 }
 
-/**
- * Parse model `content` (parenthesized OR raw with GS separators) into segments,
- * or null when it is not cleanly GS1 (caller falls back to free-text editing,
- * never corrupting the content). Variable AIs end at a GS char or the next AI's
- * boundary cannot be assumed, so unseparated variable runs return null.
- */
 /** End index of a fixed-length AI value that may contain markers, or null when
  *  the resolved width can't hit `targetLen` exactly. Clock markers count at
  *  their fixed token width, variable markers at their default value's length,
@@ -495,7 +510,7 @@ function fixedFieldEnd(
   content: string,
   start: number,
   targetLen: number,
-  varLen: Map<string, number>,
+  varLen: ReadonlyMap<string, number>,
 ): number | null {
   const marker = /«([^»]+)»/y;
   let pos = start;
@@ -516,10 +531,31 @@ function fixedFieldEnd(
   return len === targetLen ? pos : null;
 }
 
+/** End index of the variable marker that opens a value at `start`, or null. A clock marker has its own width and returns null. */
+function wholeValueEnd(content: string, start: number, varLen: ReadonlyMap<string, number>): number | null {
+  const marker = /«([^»]+)»/y;
+  marker.lastIndex = start;
+  const body = marker.exec(content)?.[1];
+  return body !== undefined && clockBodyLength(body) === null && varLen.has(body) ? marker.lastIndex : null;
+}
+
+/** Index past the separators at `pos`. Older content lacks them, and GS1 only advises against one after a predefined AI, so a reader takes any number after any AI. */
+function pastSeparators(content: string, pos: number): number {
+  let end = pos;
+  while (content[end] === GS1_GS) end++;
+  return end;
+}
+
+// A value ends before the separators that close it. A lazy match would be quadratic in a long run of GS.
+const TYPED_SEGMENT = new RegExp(`\\((\\d{2,4})\\)([^(${GS1_GS}]*(?:${GS1_GS}+[^(${GS1_GS}]+)*)`, "y");
+
+/** Segments of GS1 `content` in the `(AI)value` or the raw form, or null when it does not segment against the catalog.
+ *  In both forms any number of GS may close a value and none is required. In the raw form a GS ends a
+ *  variable-length value, so a fixed-length value that would hold one does not segment. */
 export function parseGs1ToSegments(
   content: string,
-  /** When given, fixed-length values may carry «marker»s counted at their
-   *  resolved width (builder round-trip); imports parse without. */
+  /** When given, fixed-length values may carry «marker»s, counted at their resolved
+   *  width or as one whole-value variable. Imports parse without. */
   variables?: readonly Variable[],
 ): Gs1Segment[] | null {
   if (content === "") return [];
@@ -527,59 +563,100 @@ export function parseGs1ToSegments(
   // value (valid CSET 82) must not flip raw content into parens parsing.
   if (content.startsWith("(")) {
     const segs: Gs1Segment[] = [];
-    const re = /\((\d{2,4})\)([^(]*)/g;
-    let m: RegExpExecArray | null;
-    let consumed = 0;
-    while ((m = re.exec(content)) !== null) {
-      if (m.index !== consumed) return null;
-      const ai = m[1] ?? "";
-      if (!AI_BY_CODE.has(ai)) return null;
+    let pos = 0;
+    while (pos < content.length) {
+      TYPED_SEGMENT.lastIndex = pos;
+      const m = TYPED_SEGMENT.exec(content);
+      const ai = m?.[1] ?? "";
+      if (!m || !AI_BY_CODE.has(ai)) return null;
       segs.push({ ai, value: m[2] ?? "" });
-      consumed = re.lastIndex;
+      pos = pastSeparators(content, TYPED_SEGMENT.lastIndex);
     }
-    return consumed === content.length && segs.length > 0 ? segs : null;
+    return segs;
   }
+  if (variables === undefined || !hasTemplateMarkers(content)) return rawSegments(content, undefined);
+  return rawSegments(content, new Map(variables.map((v) => [v.name, v.defaultValue.length])));
+}
+
+/** Raw-form segments. `varLen` holds the default widths of the variables a fixed-length value may carry, and undefined allows none there.
+ *  {@link fixedFieldEnd} reads such a value first. A variable that opens it is the whole value when the count does not fit
+ *  or the rest does not segment. */
+function rawSegments(content: string, varLen: ReadonlyMap<string, number> | undefined): Gs1Segment[] | null {
+  // Segment starts that lead to no reading, kept apart behind a whole-value variable.
+  const plain = new Set<number>();
+  const behindWhole = new Set<number>();
+  const deadEnds = (afterWhole: boolean): Set<number> => (afterWhole ? behindWhole : plain);
   const segs: Gs1Segment[] = [];
-  // Default lengths for marker-width slicing in fixed fields (builder mode).
-  const varLen = new Map((variables ?? []).map((v) => [v.name, v.defaultValue.length]));
+  const visited: [pos: number, afterWhole: boolean][] = [];
+  const openChoices: { ai: string; start: number; byMarker: number; segCount: number; visitedCount: number }[] = [];
   let pos = 0;
-  while (pos < content.length) {
+  let afterWhole = false;
+  const readSegment = (): boolean => {
+    if (deadEnds(afterWhole).has(pos)) return false;
+    visited.push([pos, afterWhole]);
     const ai = matchAiAt(content, pos);
-    if (!ai) return null;
+    if (!ai) return false;
     const spec = AI_BY_CODE.get(ai);
-    if (!spec) return null;
+    if (!spec) return false;
     pos += ai.length;
     if (isVariableKind(spec.kind)) {
       const gs = content.indexOf(GS1_GS, pos);
       const end = gs === -1 ? content.length : gs;
+      // An empty value means the variable was not the whole value, as in 8005«p»10 before a GS.
+      if (afterWhole && end === pos) return false;
       segs.push({ ai, value: content.slice(pos, end) });
-      pos = gs === -1 ? end : gs + 1;
-    } else if (variables !== undefined && hasTemplateMarkers(content.slice(pos))) {
-      // Builder mode: a fixed field may carry markers (clock composed to the
-      // field width, or a variable whose default fills it). Slice by resolved
-      // width so it round-trips exactly, or bail to free-text fallback.
-      const end = fixedFieldEnd(content, pos, spec.len, varLen);
-      if (end === null) return null;
+      pos = pastSeparators(content, end);
+    } else if (varLen !== undefined && hasTemplateMarkers(content.slice(pos))) {
+      const counted = fixedFieldEnd(content, pos, spec.len, varLen);
+      const byWidth = counted !== null && !content.slice(pos, counted).includes(GS1_GS) ? counted : null;
+      const byMarker = wholeValueEnd(content, pos, varLen);
+      if (byWidth !== null && byMarker !== null && byMarker !== byWidth) {
+        openChoices.push({ ai, start: pos, byMarker, segCount: segs.length, visitedCount: visited.length });
+      }
+      const end = byWidth ?? byMarker;
+      if (end === null) return false;
+      if (end !== byWidth) afterWhole = true;
       segs.push({ ai, value: content.slice(pos, end) });
-      pos = end;
+      pos = pastSeparators(content, end);
     } else {
       const value = content.slice(pos, pos + spec.len);
-      if (value.length !== spec.len || value.includes("«")) return null;
+      if (value.length !== spec.len || value.includes("«") || value.includes(GS1_GS)) return false;
       segs.push({ ai, value });
-      pos += spec.len;
+      pos = pastSeparators(content, pos + spec.len);
     }
+    return true;
+  };
+  const takeWholeValueInstead = (): boolean => {
+    const choice = openChoices.pop();
+    for (const [p, w] of visited.splice(choice?.visitedCount ?? 0)) deadEnds(w).add(p);
+    if (!choice) return false;
+    segs.length = choice.segCount;
+    segs.push({ ai: choice.ai, value: content.slice(choice.start, choice.byMarker) });
+    pos = pastSeparators(content, choice.byMarker);
+    afterWhole = true;
+    return true;
+  };
+  while (pos < content.length) {
+    if (!readSegment() && !takeWholeValueInstead()) return null;
   }
   return segs.length > 0 ? segs : null;
 }
 
 /**
  * If `raw` is a pasted element string `(AI)…(AI)…` (whitespace tolerated), parse
- * it and return the raw model content with GS separators; otherwise null. Lets
- * the input accept pasted GS1 notation instead of silently stripping the parens.
+ * it and return the raw model content with GS separators, or the typed form when
+ * the raw one does not segment; otherwise null. Lets the input accept pasted GS1
+ * notation instead of silently stripping the parens.
  */
 export function elementStringToContent(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed.startsWith("(")) return null;
   const segs = parseGs1ToSegments(trimmed);
-  return segs ? segmentsToContent(segs) : null;
+  if (!segs) return null;
+  const content = segmentsToContent(segs);
+  if (hasTemplateMarkers(content)) return content;
+  const typed = segmentsToElementString(segs);
+  // A value shorter than its fixed-length AI does not segment in the raw form, so the typed form stays.
+  const back = parseGs1ToSegments(content);
+  return back && segmentsToElementString(back) === typed ? content : typed;
 }

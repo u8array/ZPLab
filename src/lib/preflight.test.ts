@@ -536,7 +536,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
     expect(findings.some((f) => f.kind === "suspiciousChars")).toBe(true);
   });
 
-  it("warns when static GS1 content does not segment (ships verbatim)", () => {
+  it("warns when static GS1 content does not segment", () => {
     const c128gs1 = (content: string): LeafObject =>
       ({ id: "g", type: "code128", x: 0, y: 0, rotation: 0,
          props: { content, height: 100, moduleWidth: 2, printInterpretation: false,
@@ -544,7 +544,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
        } as LabelObject as LeafObject);
     const bad = computePreflight([c128gs1("0112345")], ctx, "mm")
       .find((f) => f.kind === "gs1ContentUnparsed");
-    expect(bad?.detail).toContain("verbatim");
+    expect(bad?.detail).toContain("unparsed");
     expect(computePreflight([c128gs1("0112345678901231")], ctx, "mm")
       .some((f) => f.kind === "gs1ContentUnparsed")).toBe(false);
     // Template content is owned by markerValueFindings.
@@ -554,7 +554,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
     // verbatim there.
     const gs = String.fromCharCode(0x1d);
     const dmGs1 = { id: "d", type: "datamatrix", x: 10, y: 10, rotation: 0,
-      props: { content: `0112345678901231${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
+      props: { content: `0112345${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
     } as LabelObject as LeafObject;
     expect(computePreflight([dmGs1], ctx, "mm")
       .some((f) => f.kind === "gs1ContentUnparsed")).toBe(false);
@@ -778,7 +778,10 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const short = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: "123" }];
     expect(markerValueFindings([bc("a", "01«gtin»")], { variables: fits, dataset: null, columnMapping: null })).toEqual([]);
     expect(markerValueFindings([bc("b", "01«gtin»")], { variables: short, dataset: null, columnMapping: null })).toEqual([
-      { objectId: "b", kind: "gs1ValueInvalid", severity: "warning", detail: "variable widths no longer fit the AI structure" },
+      { objectId: "b", kind: "gs1ValueInvalid", severity: "warning", detail: "defaults: (01) exactLength" },
+    ]);
+    expect(markerValueFindings([bc("d", "01«gtin»95")], { variables: short, dataset: null, columnMapping: null })).toEqual([
+      { objectId: "d", kind: "gs1ValueInvalid", severity: "warning", detail: "variable widths no longer fit the AI structure" },
     ]);
     // Single-bind lone marker is the encode badge's job, not this check's.
     expect(markerValueFindings([bc("c", "«gtin»")], { variables: short, dataset: null, columnMapping: null })).toEqual([]);

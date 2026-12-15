@@ -10,7 +10,13 @@ import {
   GS1_DATABAR_EXPANDED_SYMBOLOGIES,
   GS1_EXPANDED_CHARSET,
   elementStringToContent,
+  gs1ContentToDatabarFd,
+  parseGs1ToSegments,
+  segmentsToContent,
 } from '../lib/gs1';
+import { planGs1Fd } from '../lib/gs1Plan';
+import { hasTemplateMarkers } from '../lib/fnTemplate';
+import { isLoneMarker, type Variable } from '../types/Variable';
 import type { ContentSpec } from './contentSpec';
 
 export interface Gs1DatabarProps {
@@ -56,6 +62,23 @@ export const GS1DATABAR_PROP_SPECS: PropSpecs<Gs1DatabarProps> = {
   rotation: ROTATION_SPEC,
 };
 
+const isExpanded = (p: Gs1DatabarProps): boolean => GS1_DATABAR_EXPANDED_SYMBOLOGIES.has(p.symbology);
+
+const expandedFd = (s: string): string => planGs1Fd(s, 'databar').fd;
+
+const isTemplate = (content: string): boolean => hasTemplateMarkers(content) && !isLoneMarker(content);
+
+const fdTransformFor = (p: Gs1DatabarProps): ((s: string) => string) | undefined =>
+  isExpanded(p) && !isTemplate(p.content) ? expandedFd : undefined;
+
+/** The field data of a template as ^BR takes it, the markers still in place. The embed and clock picks read it,
+ *  because the separator it adds is one of their candidates. */
+export function databarTemplateFd(p: Gs1DatabarProps, variables: readonly Variable[] | undefined): string {
+  if (!isExpanded(p) || !isTemplate(p.content)) return p.content;
+  const segs = variables ? parseGs1ToSegments(p.content, variables) : null;
+  return gs1ContentToDatabarFd(segs ? segmentsToContent(segs) : p.content);
+}
+
 export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
   label: 'GS1 Databar',
   icon: 'GS1',
@@ -84,23 +107,22 @@ export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
     };
   },
 
-  contentSpec: (props) =>
-    GS1_DATABAR_EXPANDED_SYMBOLOGIES.has((props as Gs1DatabarProps).symbology)
-      ? EXPANDED_SPEC
-      : GTIN_SPEC,
+  contentSpec: (props) => (isExpanded(props as Gs1DatabarProps) ? EXPANDED_SPEC : GTIN_SPEC),
 
   // GS1-ness is the symbology variant, not a props.gs1 flag: expanded (6/7)
   // carries multi-AI GS1 content, sym 1-5 a bare GTIN. Carrying GS1 in lands
   // on Expanded.
   gs1Capable: true,
-  gs1Active: (props) => GS1_DATABAR_EXPANDED_SYMBOLOGIES.has((props as Gs1DatabarProps).symbology),
+  gs1Active: (props) => isExpanded(props as Gs1DatabarProps),
   gs1EnterProps: { symbology: 6 },
+
+  fdTransform: (obj) => fdTransformFor(obj.props),
 
   toZPL: (obj: LabelObjectBase & { props: Gs1DatabarProps }, ctx) => {
     const p = obj.props;
     // ^BRo,s,m,sep,h[,sg]: segments must only be present for Expanded Stacked (7).
     // Including segments on sym 1–6 makes Labelary stack the symbol (wrong rendering).
     const segs = p.symbology === 7 ? `,${p.segments ?? GS1_DATABAR_DEFAULT_SEGMENTS}` : '';
-    return `${fieldPos1d(obj, ctx)}^BY${p.magnification}^BR${p.rotation},${p.symbology},${p.magnification},2,${ZPL_HEIGHT_PLACEHOLDER}${segs}${fdFieldFor(p.content, ctx)}`;
+    return `${fieldPos1d(obj, ctx)}^BY${p.magnification}^BR${p.rotation},${p.symbology},${p.magnification},2,${ZPL_HEIGHT_PLACEHOLDER}${segs}${fdFieldFor(databarTemplateFd(p, ctx?.variables), ctx, fdTransformFor(p))}`;
   },
 };

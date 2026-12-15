@@ -19,6 +19,8 @@ export interface Gs1AiCatalogEntry {
   kind: Gs1AiKind;
   /** Exact length for fixed kinds, maximum for variable kinds. */
   len: number;
+  /** The GS1 table of predefined lengths lists the AI. */
+  predefinedLength?: boolean;
   checkDigit?: boolean;
   linters?: readonly Gs1AiLinter[];
   /** Date AIs only: DD=00 ("whole month") is permitted (dict flavor yymmd0). */
