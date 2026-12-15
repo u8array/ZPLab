@@ -5080,7 +5080,7 @@ SOFTWARE.
 Used by:
 
 - [cfb 0.14.0](https://github.com/mdsteele/rust-cfb)
-- [cfb 0.16.0](https://github.com/mdsteele/rust-cfb)
+- [cfb 0.17.0](https://github.com/mdsteele/rust-cfb)
 ````
 MIT License
 
@@ -6689,7 +6689,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.39.0](https://github.com/tafia/calamine)
+- [calamine 0.40.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)
