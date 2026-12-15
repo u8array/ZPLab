@@ -1110,6 +1110,11 @@ describe("variable ops", () => {
     expect(r.designFile.variables ?? []).toEqual([]);
   });
 
+  it("renames a variable to a name that reads like one in a form", () => {
+    const r = ok(patchDesign(base(), [{ op: "updateVariable", name: "lot", newName: "tag~form1" }]));
+    expect(r.designFile.variables?.[0]?.name).toBe("tag~form1");
+  });
+
   it("rename to an existing name is refused", () => {
     const r = patchDesign(twoVars(), [{ op: "updateVariable", name: "a", newName: "b" }]);
     expect(r.ok).toBe(false);

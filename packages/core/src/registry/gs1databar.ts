@@ -1,7 +1,7 @@
 import { editBounds, type PropSpecs } from '../types/propSpec';
 import { clamp, effectiveScale, moduleWidthSpec } from './transformHelpers';
 import type { LabelObjectBase } from '../types/LabelObject';
-import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
@@ -69,8 +69,8 @@ const expandedFd = (s: string): string => planGs1Fd(s, 'databar').fd;
 
 const isTemplate = (content: string): boolean => hasTemplateMarkers(content) && !isLoneMarker(content);
 
-const fdTransformFor = (p: Gs1DatabarProps): ((s: string) => string) | undefined =>
-  isExpanded(p) && !isTemplate(p.content) ? expandedFd : undefined;
+const expandedForm = (p: Gs1DatabarProps): FdForm | undefined =>
+  isExpanded(p) && !isTemplate(p.content) ? { key: '^BR:gs1', write: expandedFd } : undefined;
 
 /** The field data of a template as ^BR takes it, the markers still in place. The embed and clock picks read it,
  *  because the separator it adds is one of their candidates. */
@@ -82,7 +82,7 @@ export function databarTemplateFd(p: Gs1DatabarProps, variables: readonly Variab
 
 const fieldData = ({ props: p }: { props: Gs1DatabarProps }, ctx?: ZplEmitContext): FieldData => ({
   content: databarTemplateFd(p, ctx?.variables),
-  transform: fdTransformFor(p),
+  transform: expandedForm(p)?.write,
 });
 
 export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
@@ -125,7 +125,7 @@ export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
   gs1Active: (props) => isExpanded(props as Gs1DatabarProps),
   gs1EnterProps: { symbology: 6 },
 
-  fdTransform: (obj) => fdTransformFor(obj.props),
+  fdForm: (obj) => expandedForm(obj.props),
 
   toZPL: (obj: LabelObjectBase & { props: Gs1DatabarProps }, ctx) => {
     const p = obj.props;

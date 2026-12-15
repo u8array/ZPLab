@@ -115,7 +115,7 @@ function fnDefaultCandidate(
     // Resolve the hook against THIS leaf: an optional encoder (plain ^BX) has
     // none, and its wire form is the slot value.
     if (leafContent !== undefined && leafContent !== varDefault
-        && getEntry(leaf.type)?.fdTransform?.(leaf)) {
+        && getEntry(leaf.type)?.fdForm?.(leaf)) {
       return { value: leafContent, decoded: true };
     }
   }

@@ -832,7 +832,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
       { objectId: "b", kind: "markerValueUnsafe", severity: "warning", detail: '"\\" in note breaks the ^FB block' },
     ]);
     // Plain (non-block) text and single-bind block fields stay quiet: single-
-    // bind values are escaped at emit (encodeDefault / fdTransform).
+    // bind values are escaped at emit (encodeDefault / fdForm).
     expect(markerValueFindings([txt("c", "x«note»y", {})], deps0(tbDirty))).toEqual([]);
     expect(markerValueFindings([txt("d", "«note»", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([]);
   });

@@ -75,6 +75,33 @@ export function variableOnLabel(variable: DesignVariable, labelIndex: number): P
   };
 }
 
+// A form slot lies in a band above every slot of a row.
+const FORM_BAND_STEP = 2000;
+
+/** How many extra forms of a variable take a slot of their own. */
+export const FORM_BANDS = 3;
+
+/** The slot the extra form `form` of a variable has for the slot of its row. */
+export const formSlot = (rowSlot: number, form: number): number => form * FORM_BAND_STEP + rowSlot;
+
+/** The row slot and extra form a form slot stands for, null for any other slot. */
+export function formSlotOf(fnNumber: number): { rowSlot: number; form: number } | null {
+  const form = Math.floor(fnNumber / FORM_BAND_STEP);
+  const rowSlot = fnNumber % FORM_BAND_STEP;
+  return form >= 1 && form <= FORM_BANDS && (isUsableSlot(rowSlot) || rowSlotOf(rowSlot) !== null) ? { rowSlot, form } : null;
+}
+
+/** The variable a field reads where it writes `variable` in its extra form `form`, under an id and a name the row has free. It asks no prompt. */
+export function variableInForm(variable: PrintedVariable, form: number, free: Pick<Variable, "id" | "name">): PrintedVariable {
+  const { prompt: _asked, ...rest } = variable;
+  return {
+    ...rest,
+    ...free,
+    fnNumber: formSlot(variable.fnNumber, form),
+    source: { variable: baseVariableOf(variable), labelIndex: labelIndexOf(variable) },
+  };
+}
+
 export interface VariableInput {
   /** Kept when given: a file's column mapping addresses the variable by it. */
   id?: string;

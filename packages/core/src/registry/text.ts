@@ -2,7 +2,7 @@ import { BLOCK_JUSTIFY_VALUES, type BlockJustify } from '../lib/zebraTextLayout'
 import type { PropSpecs } from '../types/propSpec';
 import { ROTATION_SPEC } from './rotation';
 import { TEXT_MODES } from './textMode';
-import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FdForm, ObjectTypeCore } from "../types/ObjectType";
 import type { FieldData } from "../types/ZplEmit";
 import { textFieldPos, fdFieldFor, resolveFontCmd } from "./zplHelpers";
 import { effectiveScale } from "./transformHelpers";
@@ -110,12 +110,12 @@ export const TEXT_PROP_SPECS: PropSpecs<TextProps> = {
 const serialSeedOf = (p: TextProps): string | undefined => (p.serial ? serialSeed(p.content) : undefined);
 
 // ^FB and ^TB escape their payloads differently, as measured with Labelary.
-const blockEncoder = (p: TextProps): ((s: string) => string) | undefined => {
+function blockForm(p: TextProps): FdForm | undefined {
   const mode = resolveTextMode(p);
-  return mode === "fb" ? encodeFbContent : mode === "tb" ? encodeTbContent : undefined;
-};
+  return mode === "fb" ? { key: "fb", write: encodeFbContent } : mode === "tb" ? { key: "tb", write: encodeTbContent } : undefined;
+}
 
-const fieldData = ({ props: p }: { props: TextProps }): FieldData => ({ content: p.content, encode: blockEncoder(p) });
+const fieldData = ({ props: p }: { props: TextProps }): FieldData => ({ content: p.content, encode: blockForm(p)?.write });
 
 export const text: ObjectTypeCore<TextProps> = {
   label: "Text",
@@ -132,7 +132,9 @@ export const text: ObjectTypeCore<TextProps> = {
   // row values need the block escaping re-applied (^TB `<`, ^FB `\`), exactly
   // like a barcode's fdContent. toZPL does NOT route this through fdFieldFor's
   // transform param: the template payload is encoded ahead of the markers and would be encoded twice.
-  fdTransform: (obj) => blockEncoder(obj.props),
+  fdForm: (obj) => blockForm(obj.props),
+  // The firmware reads the block escapes in data a ^FE embed merges too.
+  embedForm: (obj) => blockForm(obj.props),
   propSpecs: TEXT_PROP_SPECS,
   defaultProps: {
     content: '',

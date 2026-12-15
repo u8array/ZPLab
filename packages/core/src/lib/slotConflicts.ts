@@ -2,7 +2,7 @@ import { exportableLeaves, type LabelObject } from "../types/Group";
 import { classifyField } from "./variableField";
 import { rotatedQrGraphic } from "./qrGraphic";
 import { planCode128Fd } from "./code128Plan";
-import { ctrlParityFor, getEntry, loneBindFdTransform, usesPlainCode128Escape } from "../registry";
+import { ctrlParityFor, getEntry, loneBindForm, RAW_FORM, usesPlainCode128Escape } from "../registry";
 import { resolveControlMarkers } from "../types/controlKey";
 import { extractTemplateRefs } from "./fnTemplate";
 import { getObjectStringContent } from "./variableBinding";
@@ -59,10 +59,11 @@ export function slotEncodingConflicts(
     if (cls.kind === "single") {
       // fdFieldFor encodes the single-bind value; a plain-^BC lone bind on a
       // shared slot is degraded to sharedRaw by the emit (barcode1d, rawFdFns).
+      const form = loneBindForm(leaf);
       const encode =
         usesPlainCode128Escape(entry, props) && buckets.plainShared.has(cls.variable.fnNumber)
           ? (s: string) => planCode128Fd(s, "sharedRaw").fd
-          : loneBindFdTransform(leaf);
+          : form.key === RAW_FORM ? undefined : form.write;
       note(cls.variable, encode ? (raw) => [encode(raw)] : RAW, leaf.id);
       continue;
     }

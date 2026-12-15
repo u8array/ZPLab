@@ -340,7 +340,7 @@ export function markerValueFindings(
       }
     } else if (blockHazard && !isLoneMarker(content)) {
       // ^TB/^FB run their block escaping over literals at emit and over
-      // single-bind values via encodeDefault/fdTransform, but a TEMPLATE slot
+      // single-bind values via encodeDefault/fdForm, but a TEMPLATE slot
       // value is inserted raw at print, where a block-control char corrupts
       // the block. Shared ^FN slots make per-use escaping impossible, so warn.
       const dirty: string[] = [];

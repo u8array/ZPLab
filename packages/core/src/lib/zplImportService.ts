@@ -1,10 +1,11 @@
 import { payloadSettings } from "./payloadProps";
 import { overlayText, type BlockOverlay } from "./zplOverlay/overlay";
+import { variableNameFromComment } from "./zplParser/helpers";
 import { prefixCharsAt, spellPrefix } from "./zplCanonicalPrefixes";
 import type { ParsedPage, PageSource, SourceSpan } from "./zplParser/types";
 import { parseZPL, type FontLossReason, type ImportFinding, type ImportReport, type ParsedZPL, type UnbalancedFormat } from "./zplParser";
 import { DOCUMENT_FINDING, overlayBound, reportOf, riskPageIndexes } from "./importReport";
-import { needsOpenFormat, renumberFieldHostCommands } from "./hostCommands";
+import { fieldHostSlots, needsOpenFormat, renumberFieldHostCommands } from "./hostCommands";
 import { pageEmits, pageHasContent, pageHostCommands } from "../types/Group";
 
 import { dropPageOverlays } from "./pageOverlay";
@@ -16,13 +17,14 @@ import { extractTemplateRefs, renameTemplateMarkers } from "./fnTemplate";
 import { PER_FORMAT_ZPL_FIELDS, type CustomFontMapping, type JmDensity, type LabelConfig } from "../types/LabelConfig";
 import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfile, type SetupGraphic } from "../types/PrinterProfile";
 import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
-import { isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
+import { formSlotOf, isLoneMarker, isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
 import { recordsPerPrint } from "./labelsAcross";
 import { homeLabelIndex } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
-import { substituteTemplateMarkersMap } from "./templateObjects";
+import { withFormSlots } from "./slotForms";
+import { renameLeafMarkers, substituteTemplateMarkersMap } from "./templateObjects";
 import type { DatasetInput } from "../types/DataSource";
-import { BARCODE_1D_TYPES } from "../registry";
+import { BARCODE_1D_TYPES, loneBindForm, type LeafObject } from "../registry";
 import { setupGraphicFits, storedGraphicShips, uploadKey, type ImageProps } from "../registry/image";
 import { verifiedZJustifyCombo } from "../registry/zplHelpers";
 import { footprintDots } from "./printerAnchor";
@@ -101,15 +103,96 @@ const onRowOf = (fnNumber: number, perPrint: number): ReturnType<typeof rowSlotO
   return slot && slot.labelIndex < perPrint ? slot : null;
 };
 
+const FORM_SLOT_FOLDED = "a form slot folded onto its variable";
+
+const namesRead = (leaf: LabelObject): string[] => extractTemplateRefs(getObjectStringContent(leaf) ?? "");
+
+const readersOf = (page: ParsedPage, variable: Variable): LeafObject[] => getAllLeaves(page.objects).filter((leaf) => namesRead(leaf).includes(variable.name));
+
 /** Whether every field of the page that reads the variable lies on the label at `labelIndex` of the row. */
 function readOnLabel(variable: Variable, labelIndex: number, page: ParsedPage, printed: LabelConfig): boolean {
   const ctx = { label: pageLabelConfig(printed, {}), variables: page.variables };
-  const reads = (leaf: LabelObject) => extractTemplateRefs(getObjectStringContent(leaf) ?? "").includes(variable.name);
-  return getAllLeaves(page.objects).every((leaf) => !reads(leaf) || homeLabelIndex(leaf, ctx) === labelIndex);
+  return readersOf(page, variable).every((leaf) => homeLabelIndex(leaf, ctx) === labelIndex);
 }
 
-/** The page's slots by the design slot each stands for. `printed` is the open design at the density and size the page prints with. */
-function designSlotsOf(page: ParsedPage, printed: LabelConfig | undefined): { slots: RowSlot[]; folded: RowSlot[] } {
+/** Whether every field of the page that reads `inForm` is a lone bind that writes the value of `inForm` and the value of `own` to the same bytes. */
+function writesAlike(page: ParsedPage, inForm: Variable, own: Variable): boolean {
+  return readersOf(page, inForm).every((leaf) => {
+    const { write } = loneBindForm(leaf);
+    // The slots hold decoded values, and one payload decodes to more than one spelling.
+    return isLoneMarker(getObjectStringContent(leaf) ?? "") && write(inForm.defaultValue) === write(own.defaultValue);
+  });
+}
+
+/** The names the source gives the slot of `variable`, each the ^FX comment of a field that binds it alone. */
+const namesGiven = (page: ParsedPage, variable: Variable): string[] =>
+  readersOf(page, variable).flatMap((leaf) => (isLoneMarker(getObjectStringContent(leaf) ?? "") ? variableNameFromComment(leaf.comment) ?? [] : []));
+
+/** Whether the source tells the slot of `written` from `variable` by a prompt or a name of its own. */
+function namedApart(page: ParsedPage, written: Variable, variable: Variable): boolean {
+  if (written.prompt !== undefined && written.prompt !== variable.prompt) return true;
+  const own = namesGiven(page, variable);
+  const inForm = namesGiven(page, written);
+  return own.length > 0 && inForm.length > 0 && !inForm.some((name) => own.includes(name));
+}
+
+/** Whether the job proves the slot of `written` an extra form of `variable`. */
+function provesForm(page: ParsedPage, recalls: readonly ParsedPage[], written: Variable, variable: Variable): boolean {
+  if (namedApart(page, written, variable)) return false;
+  const onSlot = (block: ParsedPage, slot: Variable): Variable | undefined => block.variables.find((v) => v.fnNumber === slot.fnNumber);
+  const alike = (block: ParsedPage): boolean => {
+    const inForm = onSlot(block, written);
+    const own = onSlot(block, variable);
+    return !inForm || (own !== undefined && writesAlike(block, inForm, own));
+  };
+  const valued = (block: ParsedPage): boolean => onSlot(block, written) !== undefined && (onSlot(block, variable)?.defaultValue ?? "") !== "";
+  return [page, ...recalls].every(alike) && recalls.some(valued);
+}
+
+/** The slots among `bands` that the writer of a batch gives the fields that read them in the block. */
+function slotsTheWriterGives(block: ParsedPage, bands: ReadonlyMap<number, number>): ReadonlySet<number> {
+  const leaves = getAllLeaves(block.objects);
+  const onSlot = (slot: number): Variable | undefined => block.variables.find((v) => v.fnNumber === slot);
+  const asVariable = new Map<string, string>();
+  for (const [slot, variableSlot] of bands) {
+    const written = onSlot(slot);
+    const variable = onSlot(variableSlot);
+    if (written && variable) asVariable.set(written.name, variable.name);
+  }
+  const folded = leaves.map((leaf) => renameLeafMarkers(leaf, asVariable));
+  const { row } = withFormSlots({ objects: folded, variables: block.variables.filter((v) => !bands.has(v.fnNumber)) }, folded);
+  const reads = (leaf: LabelObject | undefined, variables: readonly Variable[], slot: number): boolean =>
+    leaf !== undefined && namesRead(leaf).some((name) => variables.find((v) => v.name === name)?.fnNumber === slot);
+  return new Set([...bands.keys()].filter((slot) => leaves.every((leaf, k) => reads(leaf, block.variables, slot) === reads(row.objects[k], row.variables, slot))));
+}
+
+/** The slots of the page that are an extra form of one of its variables, each with that variable as its value.
+ *  `recalls` are the blocks that recall the page, each a replay of its fields with the values of the block. */
+function formsOf(page: ParsedPage, recalls: readonly ParsedPage[]): ReadonlyMap<Variable, Variable> {
+  const inBand = new Map<Variable, Variable>();
+  for (const written of page.variables) {
+    const form = formSlotOf(written.fnNumber);
+    const variable = form && page.variables.find((v) => v.fnNumber === form.rowSlot);
+    if (variable) inBand.set(written, variable);
+  }
+  if (inBand.size === 0) return inBand;
+  // A field takes part of its form from its payload, which a stored format leaves to its recalls.
+  const given = slotsTheWriterGives(recalls[0] ?? page, new Map([...inBand].map(([written, variable]) => [written.fnNumber, variable.fnNumber])));
+  // The writer leaves ^HV on the slot of the variable, so a fold would move the question off the slot it names.
+  const asked = new Set(fieldHostSlots(page.hostCommands));
+  const forms = [...inBand].filter(
+    ([written, variable]) => given.has(written.fnNumber) && !asked.has(written.fnNumber) && readersOf(page, written).length > 0 && provesForm(page, recalls, written, variable),
+  );
+  return new Map(forms);
+}
+
+/** The page's slots by the design slot each stands for. `printed` is the open design at the density and size the page prints with.
+ *  `forms` are the slots that fold, see `formsOf`. */
+function designSlotsOf(
+  page: ParsedPage,
+  printed: LabelConfig | undefined,
+  forms: ReadonlyMap<Variable, Variable>,
+): { slots: RowSlot[]; folded: RowSlot[]; inForm: RowSlot[] } {
   const placed = page.variables.map((v) => {
     const onRow = printed ? onRowOf(v.fnNumber, recordsPerPrint(printed)) : null;
     return { v, onRow: onRow && printed && readOnLabel(v, onRow.labelIndex, page, printed) ? onRow : null };
@@ -117,7 +200,14 @@ function designSlotsOf(page: ParsedPage, printed: LabelConfig | undefined): { sl
   const held = new Set(placed.flatMap(({ v, onRow }) => (onRow ? [] : [v.fnNumber])));
   const slots: RowSlot[] = [];
   const folded: RowSlot[] = [];
+  const inForm: RowSlot[] = [];
   for (const { v, onRow } of placed) {
+    const variable = forms.get(v);
+    if (variable) {
+      const variableOnRow = placed.find((p) => p.v === variable)?.onRow;
+      inForm.push({ written: v, designFn: variableOnRow?.fnNumber ?? variable.fnNumber, labelIndex: variableOnRow?.labelIndex ?? 0 });
+      continue;
+    }
     if (!onRow) {
       slots.push({ written: v, designFn: v.fnNumber, labelIndex: 0 });
       continue;
@@ -126,14 +216,23 @@ function designSlotsOf(page: ParsedPage, printed: LabelConfig | undefined): { sl
     (held.has(onRow.fnNumber) ? folded : slots).push({ written: v, designFn: onRow.fnNumber, labelIndex: onRow.labelIndex });
     held.add(onRow.fnNumber);
   }
-  return { slots, folded };
+  return { slots, folded, inForm };
+}
+
+/** A replayed slot-only block, with its values by ^FN slot. */
+interface RecallRow {
+  pageIndex: number;
+  values: ReadonlyMap<number, string>;
 }
 
 interface RecallFold {
   templateIndex: number;
-  /** One entry per replayed slot-only block, its values by ^FN slot. */
-  rows: { pageIndex: number; values: ReadonlyMap<number, string> }[];
+  rows: RecallRow[];
 }
+
+/** Whether a block that recalls the template folds as a row. */
+const foldsAsRow = (row: RecallRow | undefined, columns: ReadonlySet<number>): boolean =>
+  row !== undefined && columns.size > 0 && [...row.values.keys()].every((fn) => columns.has(fn));
 
 /** The slot-only blocks the parser replayed, as rows of the one template they all recall.
  *  Null when they recall more than one template, none, or one without slots, since a global dataset binds one design. */
@@ -197,15 +296,22 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   const rowFindingKeys = new Set<string>();
   // Rows are keyed by the slot as written, so the template's renumbered variables keep their source slot.
   let templateSlots: ImportedSlot[] = [];
+  let templateColumns: ReadonlySet<number> = new Set();
   let templatePerPrint = 1;
   // The labels of the template's row whose fields read a variable, by its name.
   const templateReads = new Map<string, Set<number>>();
   const templateVariableIds = new Set<string>();
+  const recallsOf = new Map<number, { block: ParsedPage; row: RecallRow | undefined }[]>();
+  r.pages.forEach((block, at) => {
+    if (!block.recall) return;
+    const ofPage = recallsOf.get(block.recall.pageIndex) ?? [];
+    recallsOf.set(block.recall.pageIndex, ofPage);
+    ofPage.push({ block, row: rowByPage.get(at) });
+  });
 
   r.pages.forEach((page, i) => {
     foldedBefore[i] = folded.size;
-    const row = rowByPage.get(i);
-    if (row && fold && templateSlots.length > 0 && [...row.values.keys()].every((fn) => templateSlots.some((slot) => slot.sourceFn === fn))) {
+    if (fold && foldsAsRow(rowByPage.get(i), templateColumns)) {
       folded.add(i);
       // The template's page is what stays visible, so a row's own findings land there, one per cause.
       for (const f of page.findings) {
@@ -231,13 +337,18 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     // markers must be renamed to the kept variable's name.
     const nameRemap = new Map<string, string>();
     const printed = printedOf(page);
-    const design = designSlotsOf(page, printed);
+    const recalls = recallsOf.get(i) ?? [];
+    // A recall that stays a page replays the slot as written. A form slot folds only where every recall folds as a row.
+    const asRows = (columns: ReadonlySet<number>): boolean => recalls.every(({ row }) => foldsAsRow(row, columns));
+    const declared = new Set(page.variables.map((v) => v.fnNumber));
+    const forms = asRows(declared) ? formsOf(page, recalls.map(({ block }) => block)) : new Map<Variable, Variable>();
+    const design = designSlotsOf(page, printed, forms);
     const keptByDesignFn = new Map<number, Variable>();
     // A variable no slot can hold keeps its value as written.
     const literal = new Map<string, string>();
     // A variable borrowed from another page keeps the default and prompt of that page.
     const borrowed = new Set<Variable>();
-    for (const { written, designFn, labelIndex } of design.slots) {
+    const keepSlot = ({ written, designFn, labelIndex }: RowSlot): void => {
       const { fnNumber: sourceFn, name: writtenName } = written;
       const name = nameOnSlot(writtenName, sourceFn, designFn);
       const v = { ...written, fnNumber: designFn, name };
@@ -256,7 +367,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
         if (writtenName !== mate.name) nameRemap.set(writtenName, mate.name);
         keptHere.push({ sourceFn, kept: mate, labelIndex });
         keptByDesignFn.set(designFn, mate);
-        continue;
+        return;
       }
       let fnNumber = designFn;
       // A slot the design cannot use and that does not fold is a variable of its own.
@@ -276,7 +387,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
             literal.set(writtenName, v.defaultValue);
             findings.push({ kind: "partial", command: `^FN${sourceFn}`, pageIndex: outIndex(i), loss: "fnSlotsTaken" });
           }
-          continue;
+          return;
         }
         fnNumber = free;
         const to = slotOnLabel(free, labelIndex);
@@ -291,7 +402,8 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
       keptByDesignFn.set(designFn, kept);
       usedFns.add(fnNumber);
       variablesByDesignFn.set(designFn, [...slotMates, kept]);
-    }
+    };
+    design.slots.forEach(keepSlot);
     for (const { written, designFn, labelIndex } of design.folded) {
       const kept = keptByDesignFn.get(designFn);
       if (!kept) continue;
@@ -308,9 +420,27 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
       if (keptHere.some((slot) => slot.kept === kept)) keptHere.push({ sourceFn: written.fnNumber, kept, labelIndex });
       if (kept.fnNumber !== designFn) movedSlots.set(written.fnNumber, slotOnLabel(kept.fnNumber, labelIndex));
     }
+    // A form slot is a column through its variable alone.
+    const columned = design.inForm.flatMap((slot) => {
+      const kept = keptByDesignFn.get(slot.designFn);
+      return kept && keptHere.some((own) => own.kept === kept) ? [{ ...slot, kept }] : [];
+    });
+    const columns = new Set([...keptHere.map((slot) => slot.sourceFn), ...columned.map(({ written }) => written.fnNumber)]);
+    const formsFold = columned.length === design.inForm.length && asRows(columns);
+    if (!formsFold) for (const { written } of design.inForm) keepSlot({ written, designFn: written.fnNumber, labelIndex: 0 });
+    for (const { written, kept, labelIndex } of formsFold ? columned : []) {
+      nameRemap.set(written.name, kept.name);
+      keptHere.push({ sourceFn: written.fnNumber, kept, labelIndex });
+      // A replayed field would read a slot no variable has, so an edit rewrites the page.
+      if (page.overlay?.regenSafe) {
+        page.overlay = { ...page.overlay, regenSafe: false };
+        page.findings.push({ kind: "lossyEdit", command: FORM_SLOT_FOLDED, pageIndex: i });
+      }
+    }
     if (literal.size > 0) page.objects = substituteTemplateMarkersMap(page.objects, literal);
     if (i === fold?.templateIndex) {
       templateSlots = keptHere;
+      templateColumns = new Set(keptHere.map((slot) => slot.sourceFn));
       for (const slot of keptHere) templateVariableIds.add(slot.kept.id);
       for (const f of page.findings) if (f.kind !== "hexControl") rowFindingKeys.add(findingKey(f));
       if (page.recallFormatPath !== undefined) rowFindingKeys.add(findingKey({ kind: "partial", command: `^XF${page.recallFormatPath}`, pageIndex: i }));
