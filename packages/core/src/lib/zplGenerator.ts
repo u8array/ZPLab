@@ -3,7 +3,7 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { emittedTemplatePayload, getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
+import { emittedTemplatePayload, getEntry, loneBindForm, RAW_FORM, usesPlainCode128Escape } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
@@ -21,6 +21,7 @@ import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdge
 import { err, ok, type Result } from './result';
 import { escapeGs1FdValue } from './gs1';
 import { fnConsumerBuckets } from './gs1ModeDFns';
+import { withFormSlots, type SlotWrites } from './slotForms';
 import { planCode128Fd } from './code128Plan';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
@@ -167,6 +168,7 @@ export function planTemplateHeader(
   bareFnSlots?: ReadonlySet<number>,
   /** A placeholder export declares no slot and arms no ^FE. */
   hostPattern?: HostPlaceholderPattern,
+  slotWrites?: SlotWrites,
 ): { headerLines: string[]; emitCtx: ZplEmitContext } {
   const origin = fnDeclarationOrigin(label, frame);
   // O(N+V) vs O(N*V) per-marker re-scan.
@@ -174,7 +176,7 @@ export function planTemplateHeader(
   const buckets = fnConsumerBuckets(shifted, variables);
   const modeDFns = buckets.modeDExclusive;
   const plain128Fns = buckets.plainExclusive;
-  const plainSharedFns = buckets.plainShared;
+  const plainSharedFns = slotWrites ? new Set([...buckets.plainShared].filter((fn) => !slotWrites.has(fn))) : buckets.plainShared;
 
   const templatePayloads: string[] = [];
   const clockPayloads: string[] = [];
@@ -229,11 +231,11 @@ export function planTemplateHeader(
       // Mode-D-exclusive slot: > needs its >0 invocation (parser reverses).
       // Plain-^BC-exclusive slot likewise: >/^/~ need their invocation
       // literals, see code128Subset.
-      const def = modeDFns.has(fn)
+      const def = slotWrites?.get(fn)?.(v.defaultValue) ?? (modeDFns.has(fn)
         ? escapeGs1FdValue(v.defaultValue)
         : plain128Fns.has(fn)
           ? planCode128Fd(v.defaultValue, 'templateValue').fd
-          : v.defaultValue;
+          : v.defaultValue);
       headerLines.push(`${origin}${fnDeclaration(v)}${fdField(def)}`);
     }
     emitCtx.embedChar = pickedEmbedChar;
@@ -1082,6 +1084,7 @@ function planRecalls(
   dataset: { headers: readonly string[] },
   columnMapping: { bindings: Record<string, string> },
   shippedFonts?: Set<string>,
+  slotWrites?: SlotWrites,
 ): { template: PageBlock; path: string; recalls: RecallEntry[] } {
   // The row holds the copies of a repeating object, so they donate like any leaf.
   const { objects, variables } = row;
@@ -1120,10 +1123,12 @@ function planRecalls(
       bound && !isGroup(bound)
       && usesPlainCode128Escape(boundEntry, bound.props)
       && plainSharedFns.has(v.fnNumber);
-    const transform = boundPlainShared
+    const boundForm = bound && !isGroup(bound) ? loneBindForm(bound) : undefined;
+    const transform = slotWrites?.get(v.fnNumber) ?? (boundPlainShared
       ? (s: string) => planCode128Fd(s, 'sharedRaw').fd
-      : (bound && !isGroup(bound) ? loneBindFdTransform(bound) : undefined) ??
-        (modeDFns.has(v.fnNumber)
+      : boundForm && boundForm.key !== RAW_FORM
+        ? boundForm.write
+        : modeDFns.has(v.fnNumber)
           ? escapeGs1FdValue
           : plain128Fns.has(v.fnNumber)
             ? (s: string) => planCode128Fd(s, 'templateValue').fd
@@ -1134,7 +1139,7 @@ function planRecalls(
   // Supplied slots stay bare in the stored format; the recall fills them.
   const bareFns = new Set(entries.map((e) => e.fn));
   const path = recallOnlyPath(label) ?? (label.storedFormatPath && isRecallableFormatPath(label.storedFormatPath) ? label.storedFormatPath : BATCH_TEMPLATE_PATH);
-  const template = generateZplBlock({ ...askingFieldQuestions(label), storedFormatPath: path }, row, bareFns, undefined, shippedFonts);
+  const template = generateZplBlock({ ...askingFieldQuestions(label), storedFormatPath: path }, row, bareFns, undefined, shippedFonts, undefined, slotWrites);
   // A recall for a slot the stored format never declares prints as a stray field (ZD230).
   const stored = declaredSlots(template.block);
   return { template, path, recalls: entries.filter((e) => stored.has(e.fn)) };
@@ -1213,10 +1218,12 @@ export function generateBatchZpl(
   columnMapping: { bindings: Record<string, string> },
   design: readonly DesignVariable[] = variables,
 ): string {
-  const row = emittedRow(objects, { label, variables });
-  const shippedFonts = new Set<string>();
-  const { template, path, recalls: planned } = planRecalls(label, row, dataset, columnMapping, shippedFonts);
+  const emitted = emittedRow(objects, { label, variables });
   const stores = recallOnlyPath(label) === undefined;
+  const formed = stores ? withFormSlots(emitted, slotLeaves(label, shiftedByLabelHome(label, emitted.objects, emitted.variables), emitted.variables)) : undefined;
+  const row = formed?.row ?? emitted;
+  const shippedFonts = new Set<string>();
+  const { template, path, recalls: planned } = planRecalls(label, row, dataset, columnMapping, shippedFonts, formed?.writes);
   const recalls = stores ? planned : heldRecalls(label, row, design, dataset, columnMapping);
   const shippedUploads = new Set(template.uploads);
   const blocks = printsOf(dataset.rows, recordsPerPrint(label)).map((records, i) => {
@@ -1269,8 +1276,8 @@ export function planFieldEmission(label: PageLabel, objects: LabelObject[], vari
   return planRowEmission(label, emittedRow(objects, { label, variables }));
 }
 
-function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern): { headerLines: string[]; bodies: EmittedBody[] } {
-  const { shifted, headerLines, emitCtx } = planRow(label, row, bareFnSlots, hostPattern);
+function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern, slotWrites?: SlotWrites): { headerLines: string[]; bodies: EmittedBody[] } {
+  const { shifted, headerLines, emitCtx } = planRow(label, row, bareFnSlots, hostPattern, slotWrites);
   return {
     headerLines,
     bodies: exportableLeaves(shifted).map((o) => ({ objectId: o.id, text: emitFieldBody(o, emitCtx) })),
@@ -1283,13 +1290,14 @@ function planRow(
   row: PrintedRow,
   bareFnSlots?: ReadonlySet<number>,
   hostPattern?: HostPlaceholderPattern,
+  slotWrites?: SlotWrites,
 ): { shifted: LabelObject[]; headerLines: string[]; emitCtx: ZplEmitContext } {
   const homeX = label.labelHomeX ?? 0;
   const homeY = label.labelHomeY ?? 0;
   const top = label.labelTop ?? 0;
   const { variables } = row;
   const shifted = shiftObjectsByHome(row.objects, homeX, homeY, top, label, variables);
-  return { shifted, ...planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots, hostPattern) };
+  return { shifted, ...planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots, hostPattern, slotWrites) };
 }
 
 /** One leaf's emitted field bytes, id-attributed for the span map. */
@@ -1328,6 +1336,7 @@ function generateZplBlock(
   /** Shared across a document's blocks so a font ships once. A replayed block's own ~DY stays invisible to it, which costs size only. */
   shippedFonts = new Set<string>(),
   hostPattern?: HostPlaceholderPattern,
+  slotWrites?: SlotWrites,
 ): PageBlock {
   // ^PW/^LL are physical head dots, see deriveUnitScale, while the body's object
   // dots emit in the effective ^JM scale.
@@ -1480,7 +1489,7 @@ function generateZplBlock(
     lines.push(`^CF${slots.join(",")}`);
   }
 
-  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots, hostPattern);
+  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots, hostPattern, slotWrites);
   lines.push(...headerLines);
   const bodyIdByLine = new Map<number, string>();
   for (const b of bodies) {

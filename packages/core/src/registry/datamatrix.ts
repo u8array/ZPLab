@@ -1,5 +1,5 @@
 import type { PropSpecs } from '../types/propSpec';
-import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import {
@@ -33,8 +33,12 @@ const dmGs1Fd = (s: string): string => planGs1Fd(s, 'datamatrix').fd;
 const dmGs1TemplateFd = (s: string): string =>
   typedGs1ToDataMatrixFd(s) ?? gs1ContentToDataMatrixFd(s);
 
-const dmGs1Transform = (content: string): ((s: string) => string) =>
-  hasTemplateMarkers(content) && !isLoneMarker(content) ? dmGs1TemplateFd : dmGs1Fd;
+const dmGs1Form = (p: DataMatrixProps): FdForm | undefined => {
+  if (!p.gs1) return undefined;
+  return hasTemplateMarkers(p.content) && !isLoneMarker(p.content)
+    ? { key: '^BX:gs1Template', write: dmGs1TemplateFd }
+    : { key: '^BX:gs1', write: dmGs1Fd };
+};
 
 // Only a template needs this, because planGs1Fd segments literal content again.
 function canonicalGs1Template(p: DataMatrixProps, variables: readonly Variable[] | undefined): string {
@@ -73,12 +77,10 @@ export const DATAMATRIX_PROP_SPECS: PropSpecs<DataMatrixProps> = {
   rows: { type: 'number', scale: 'never' },
 };
 
-const gs1Transform = (p: DataMatrixProps) => (p.gs1 ? dmGs1Transform(p.content) : undefined);
-
 // GS1 data brings its own escape, and a raw byte would corrupt the element string.
 const fieldData = ({ props: p }: { props: DataMatrixProps }, ctx?: ZplEmitContext): FieldData => ({
   content: canonicalGs1Template(p, ctx?.variables),
-  transform: gs1Transform(p),
+  transform: dmGs1Form(p)?.write,
   resolveCtrl: CONTROL_CHARS && !p.gs1,
 });
 
@@ -118,7 +120,7 @@ export const datamatrix: ObjectTypeCore<DataMatrixProps> = {
   // GS1 mode FNC1-escapes the payload; shared with the CSV batch override.
   // Non-GS1 content is arbitrary bytes, emitted verbatim (the printer owns any
   // ^BX escape sequences it contains).
-  fdTransform: (obj) => gs1Transform(obj.props),
+  fdForm: (obj) => dmGs1Form(obj.props),
 
   toZPL: (obj, ctx) => {
     const p = obj.props;

@@ -28,6 +28,9 @@ export function fieldHostParams(params: string, delimiter = ","): FieldHostParam
 
 const fieldSlotOf = (line: string): number => fieldHostParams(hostCommandParts(line).params).slot;
 
+/** The slots the ^HV lines ask for. */
+export const fieldHostSlots = (lines: readonly string[]): number[] => lines.filter((line) => isFieldHostCommand(hostCommandParts(line).id)).map(fieldSlotOf);
+
 function withFieldSlot(line: string, slot: number): string {
   const { id, params } = hostCommandParts(line);
   const [, ...rest] = params.split(",");

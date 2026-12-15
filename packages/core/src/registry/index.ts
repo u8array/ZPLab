@@ -1,5 +1,5 @@
 import { code128Mode, planCode128Fd } from '../lib/code128Plan';
-import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
@@ -193,11 +193,29 @@ export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: num
   return rowSerialProps(leaf.props, rowSeedOf(leaf), labelIndex, labelCount);
 }
 
-/** fdFieldFor's single-bind transform for a leaf's own entry, so recall and emit agree.
- *  The parser keeps reading `fdTransform` raw, since its question is whether an encoder exists. */
-export function loneBindFdTransform(obj: LeafObject): ((payload: string) => string) | undefined {
-  const wire = getEntry(obj.type)?.fdTransform?.(obj);
-  return objectResolvesCtrl(obj) ? withChipPass(wire) : wire;
+export const RAW_FORM = "raw";
+
+const withChips = (key: string): string => `ctrl+${key}`;
+
+export const BYTES_FORM = withChips(RAW_FORM);
+
+const RAW: FdForm = { key: RAW_FORM, write: (payload) => payload };
+const BYTES: FdForm = { key: BYTES_FORM, write: withChipPass() };
+
+/** The form a lone bind of this leaf writes into its slot, the one fdFieldFor writes. */
+export function loneBindForm(obj: LeafObject): FdForm {
+  const own = getEntry(obj.type)?.fdForm?.(obj);
+  const key = own?.key ?? RAW_FORM;
+  if (objectResolvesCtrl(obj)) return { key: withChips(key), write: withChipPass(own?.write) };
+  return { key, write: own?.write ?? RAW.write };
+}
+
+/** The form a ^FE embed of this leaf reads its slot in, the one its field applies to merged data.
+ *  A type that keeps control bytes reads the bytes form where `loneKeys` holds it, and the raw form otherwise. */
+export function embedForm(obj: LeafObject, loneKeys: ReadonlySet<string>): FdForm {
+  const own = getEntry(obj.type)?.embedForm?.(obj);
+  if (own) return own;
+  return ctrlParityFor(obj) === "byte" && loneKeys.has(BYTES_FORM) ? BYTES : RAW;
 }
 
 /** {@link objectResolvesCtrl} refined by how the byte survives to the symbol,
