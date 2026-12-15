@@ -80,7 +80,7 @@ describe("full AI catalog wiring", () => {
     const segs = parseGs1ToSegments("(01)09501101530003(3103)001500");
     expect(segs).not.toBeNull();
     expect(segs!.find((s) => s.ai === "3103")?.value).toBe("001500");
-    // 01 (fixed) then 3103 (fixed) -> no GS separator needed.
+    // 01 and 3103 are both in the predefined table, so no GS separator is needed.
     expect(segmentsToContent(segs!)).toBe("0109501101530003" + "3103001500");
   });
 
@@ -158,7 +158,7 @@ describe("full AI catalog wiring", () => {
     }
   });
 
-  it("keeps a GS separator between two variable AIs (unchanged emit rule)", () => {
+  it("keeps a GS separator between two variable AIs", () => {
     const segs = parseGs1ToSegments("(10)LOT1(240)REF2");
     // 10 is varAlnum -> GS after it, before 240.
     expect(segmentsToContent(segs!)).toBe("10LOT1" + GS1_GS + "240REF2");

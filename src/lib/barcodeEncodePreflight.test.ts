@@ -107,7 +107,7 @@ describe("barcodeEncodeFindings", () => {
     // DM is excluded from the suppression (its warning never fires).
     const gs = String.fromCharCode(0x1d);
     const dm = { id: "d", type: "datamatrix", x: 0, y: 0, rotation: 0,
-      props: { content: `0112345678901231${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
+      props: { content: `0112345${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
     } as LabelObject as LeafObject;
     expect(barcodeEncodeFindings([dm], noEnv, () => "bwipp.someError")).toHaveLength(1);
   });

@@ -1,4 +1,4 @@
-import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, emittedTemplatePayload, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   barBoxDots,
   boundsAreApprox,
@@ -13,7 +13,7 @@ import { objectRotation } from "../registry/rotation";
 import { atEmittedOrigin, emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
-import { GS1_GS, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
+import { GS1_DATABAR_FNC1, GS1_GS, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
 import { DATAMATRIX_FD_ESCAPE, typedGs1ToDataMatrixFd } from "./dataMatrixFd";
 import { gs1CarrierFor, planGs1Fd } from "./gs1Plan";
 import { extractTemplateRefs, hasTemplateMarkers, pickEmbedChar } from "./fnTemplate";
@@ -69,6 +69,12 @@ const markerValueCache = new WeakMap<
   LeafObject,
   Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
 >();
+
+/** A # in a value of a ^BR field. No escape exists, so the value ships as written and the finding names it. */
+const databarFnc1InValue = (type: string, ai: string, value: string): string | null =>
+  type === "gs1databar" && value.includes(GS1_DATABAR_FNC1)
+    ? `(${ai}) "${GS1_DATABAR_FNC1}" prints as the FNC1 separator of ^BR`
+    : null;
 
 const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
   a === b || (!!a && !!b && (Object.keys({ ...a, ...b }) as (keyof Variable)[]).every((key) => a[key] === b[key]));
@@ -136,9 +142,18 @@ export function markerValueFindings(
             for (const sg of segs) {
               const err = validateGs1Segment(sg.ai, sg.value);
               if (err) details.push(`${at}: (${sg.ai}) ${err}`);
+              const fnc1 = databarFnc1InValue(leaf.type, sg.ai, sg.value);
+              if (fnc1) details.push(`${at}: ${fnc1}`);
             }
           }
           if (details.length >= 4) break;
+        }
+        // The encode badge reads the default as GS1 data, where a # is legal in AI 8010.
+        if (leaf.type === "gs1databar") {
+          for (const sg of parseGs1ToSegments(resolveForRow(content, -1, deps.variables, deps.dataset, deps.columnMapping)) ?? []) {
+            const fnc1 = databarFnc1InValue(leaf.type, sg.ai, sg.value);
+            if (fnc1) details.push(`defaults: ${fnc1}`);
+          }
         }
         if (details.length > 0) {
           findings.push(finding(leaf, "gs1ValueInvalid", details.slice(0, 3).join("; ") + (details.length > 3 ? "; …" : "")));
@@ -157,7 +172,7 @@ export function markerValueFindings(
             deps.dataset && deps.columnMapping && deps.dataset.rows.length > 0
               ? recordsReadBy([content], deps.variables, deps.dataset)
               : [-1];
-          const details: string[] = [];
+          const details = segments.flatMap((seg) => (hasTemplateMarkers(seg.value) ? [] : (databarFnc1InValue(leaf.type, seg.ai, seg.value) ?? [])));
           outer: for (const rowIdx of rows) {
             for (const seg of segments) {
               if (!hasTemplateMarkers(seg.value)) continue;
@@ -172,6 +187,8 @@ export function markerValueFindings(
               if (leaf.type === "datamatrix" && resolved.includes(DATAMATRIX_FD_ESCAPE)) {
                 details.push(`${at}: (${seg.ai}) "${DATAMATRIX_FD_ESCAPE}" collides with the ^BX escape character`);
               }
+              const fnc1 = databarFnc1InValue(leaf.type, seg.ai, resolved);
+              if (fnc1) details.push(`${at}: ${fnc1}`);
               if (details.length >= 4) break outer;
             }
           }
@@ -336,7 +353,7 @@ export function markerValueFindings(
   for (const leaf of leaves) {
     const c = getObjectStringContent(leaf);
     if (c === undefined || !inScan(c)) continue;
-    const scan = plainLeaf(leaf) ? planCode128Fd(c, "template").fd : c;
+    const scan = emittedTemplatePayload(leaf, c, deps.variables);
     if (armsFe(c)) templatePayloads.push(scan);
     if (hasClockMarkers(c)) clockPayloads.push(scan);
   }
@@ -428,7 +445,7 @@ export function computePreflight(
           objectId: leaf.id,
           kind: "gs1ContentUnparsed",
           severity: PREFLIGHT_SEVERITY.gs1ContentUnparsed,
-          detail: "the printer receives the content verbatim",
+          detail: "the printer receives the content unparsed",
         });
       }
       const gsStructural =
@@ -486,7 +503,8 @@ const gs1DataChars = (s: string): string =>
 
 /** The catalog silently normalizes what it can parse: a 13-digit GTIN grows a
  *  computed check digit, stray characters vanish. Rewriting caller data without
- *  a word is worse than refusing it, so the difference is reported. */
+ *  a word is worse than refusing it, so the difference is reported.
+ *  A # in a ^BR value is reported too. */
 export function gs1NormalizationFindings(leaves: readonly LeafObject[]): PreflightFinding[] {
   const out: PreflightFinding[] = [];
   for (const leaf of leaves) {
@@ -494,14 +512,12 @@ export function gs1NormalizationFindings(leaves: readonly LeafObject[]): Preflig
     if (!carrier || !isGs1Active(getEntry(leaf.type), leaf.props)) continue;
     const content = getObjectStringContent(leaf) ?? "";
     if (content === "") continue;
-    // ^BR ships the content verbatim on every path (no fd transform), so
-    // neither a rewrite nor a derivability demand ever applies to it; a
-    // canvas-vs-wire GTIN divergence is mirror-drift work.
-    if (carrier === "databar") continue;
     if (hasTemplateMarkers(content)) {
       // A whole-field binding is canonical: the row supplies the entire element
-      // string, so there is no structure to derive.
-      if (!isLoneMarker(content)) {
+      // string, so there is no structure to derive. ^BR writes a template from
+      // its segments, so it needs no (AI)value form. Raw content is judged by
+      // its segments too, in markerValueFindings.
+      if (!isLoneMarker(content) && carrier !== "databar" && content.startsWith("(")) {
         const shape = typedGs1Shape(content);
         // ^BX has to remove the parentheses itself and place every FNC1, so it
         // needs the catalog; ^BC mode D strips them in firmware and needs it
@@ -523,6 +539,12 @@ export function gs1NormalizationFindings(leaves: readonly LeafObject[]): Preflig
         }
       }
       continue;
+    }
+    if (carrier === "databar") {
+      for (const seg of parseGs1ToSegments(content) ?? []) {
+        const fnc1 = databarFnc1InValue(leaf.type, seg.ai, seg.value);
+        if (fnc1) out.push({ objectId: leaf.id, kind: "gs1ValueInvalid", severity: PREFLIGHT_SEVERITY.gs1ValueInvalid, detail: fnc1 });
+      }
     }
     const canonical = planGs1Fd(content, carrier).bwipText;
     if (gs1DataChars(canonical) === gs1DataChars(content)) continue;

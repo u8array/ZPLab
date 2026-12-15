@@ -53,6 +53,8 @@ function parseReq(token) {
 function parseEx(token) {
   return token.slice(3).split(',');
 }
+// The dictionary's "Allocated from:" line lists these characters for flags.
+const FLAGS = /^[*!?"$%&'()+,\-./:;<=>@[\\\]^_`{|}~]+$/;
 const out = [], skipped = [];
 for (const raw of src.split('\n')) {
   const line = raw.replace(/\r$/, '');
@@ -62,7 +64,7 @@ for (const raw of src.split('\n')) {
   const tokens = (hash >= 0 ? line.slice(0, hash) : line).trim().split(/\s+/);
   const ai = tokens[0];
   let idx = 1;
-  if (idx < tokens.length && /^[*?]+$/.test(tokens[idx])) idx++;
+  const flags = idx < tokens.length && FLAGS.test(tokens[idx]) ? tokens[idx++] : '';
   const fmtStr = tokens.slice(idx).filter((t) => /^\[?[NXYZ]\.?\.?\d/.test(t)).join(' ');
   if (!fmtStr) { skipped.push({ ai, title }); continue; }
   const c = parseComponent(fmtStr);
@@ -82,6 +84,7 @@ for (const raw of src.split('\n')) {
     : dlTok === 'dlpkey' ? [[]]
     : dlTok.slice(7).split('|').map((alt) => alt.split(','));
   out.push({ ai, kind, len: c.len,
+    ...(flags.includes('*') ? { predefinedLength: true } : {}),
     ...(c.csum ? { checkDigit: true } : {}),
     ...(c.linters.length ? { linters: c.linters } : {}),
     ...(c.day00 ? { day00: true } : {}),
@@ -98,6 +101,7 @@ console.log('byGroup:', JSON.stringify(byGroup));
 // --- emit TS data module ---
 const toLine = (e) => {
   const p = [`ai: '${e.ai}'`, `kind: '${e.kind}'`, `len: ${e.len}`];
+  if (e.predefinedLength) p.push('predefinedLength: true');
   if (e.checkDigit) p.push('checkDigit: true');
   if (e.linters) p.push(`linters: [${e.linters.map((l) => `'${l}'`).join(', ')}]`);
   if (e.day00) p.push('day00: true');

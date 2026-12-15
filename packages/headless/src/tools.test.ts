@@ -1379,23 +1379,23 @@ describe("a variable inside GS1 content", () => {
     expect(draft("datamatrix").warnings.map((w) => w.kind)).not.toContain("gs1ValueInvalid");
   });
 
-  it("flags a code128 template the catalog cannot segment either", () => {
+  it("flags a code128 template that opens as (AI)value and breaks the form", () => {
     const r = ok(
       createDraft({
         widthMm: 70, heightMm: 40, dpmm: 8,
         variables: [{ name: "LOT", defaultValue: "L42" }],
-        objects: [{ type: "code128", id: "b", x: 10, y: 10, props: { content: "10«LOT»17261231", gs1: true, height: 60 } }],
+        objects: [{ type: "code128", id: "b", x: 10, y: 10, props: { content: "(10«LOT»(17)261231", gs1: true, height: 60 } }],
       }),
     );
     expect(r.warnings.map((w) => w.kind)).toContain("gs1ValueInvalid");
   });
 
-  it("flags DataMatrix content a variable cannot be placed in structurally", () => {
+  it("flags a DataMatrix template that opens as (AI)value and breaks the form", () => {
     const r = ok(
       createDraft({
         widthMm: 70, heightMm: 40, dpmm: 8,
         variables: [{ name: "GTIN", defaultValue: "04150123456782" }],
-        objects: [{ type: "datamatrix", id: "s", x: 10, y: 10, props: { content: "01«GTIN»", gs1: true, dimension: 6 } }],
+        objects: [{ type: "datamatrix", id: "s", x: 10, y: 10, props: { content: "(01«GTIN»", gs1: true, dimension: 6 } }],
       }),
     );
     expect(r.warnings.map((w) => w.kind)).toContain("gs1ValueInvalid");

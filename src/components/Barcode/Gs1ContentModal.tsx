@@ -32,10 +32,8 @@ function Gs1Builder({ objectId }: { objectId: string }) {
   const updateObject = useLabelStore((s) => s.updateObject);
 
   const { designVariables: variables, resolveDefaults } = usePreviewBinding();
-  // Seed once (lazy): existing content the parser can't load (free text, a
-  // lone single-bind marker, or a marker whose default no longer fills its
-  // fixed AI) starts the editor empty WITH a warning instead of blocking the
-  // builder; only an explicit Apply replaces it, Cancel keeps it.
+  // Seed once: existing content the parser can't load starts the editor empty with a warning
+  // instead of blocking the builder. Only an explicit Apply replaces it, Cancel keeps it.
   const [seed] = useState(() => {
     const obj = findObjectById(getCurrentObjects(), objectId);
     const content = (obj && getObjectStringContent(obj)) || "";

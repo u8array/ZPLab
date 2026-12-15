@@ -1,5 +1,6 @@
 import {
   completeTypedGtins,
+  gs1ContentToDatabarFd,
   GS1_GS,
   parseGs1ToSegments,
   segmentsToElementString,
@@ -14,12 +15,12 @@ import {
 import { hasTemplateMarkers } from "./fnTemplate";
 
 /** GS1 carriers with distinct ^FD grammars: ^BC mode D (parenthesized + >8),
- *  ^BX quality 200 (`_1` escapes), ^BR (raw content; separator grammar is
- *  hardware-unverified, so the wire form stays what the app always emitted). */
+ *  ^BX quality 200 (`_1` escapes), ^BR (raw AIs and values, `#` as FNC1,
+ *  ZD230-measured). */
 export type Gs1Carrier = "code128" | "datamatrix" | "databar";
 
 /** `unparsed`: content does not segment against the AI catalog, so the wire
- *  carries it verbatim and the canvas cannot promise the printed symbol.
+ *  carries it unsegmented, ^BR with # for each GS, and the canvas cannot promise the printed symbol.
  *  Never reported for DM: its `_1` codec encodes FNC1 positions exactly. */
 export interface Gs1FdLoss {
   kind: "unparsed";
@@ -71,7 +72,7 @@ export function planGs1Fd(content: string, carrier: Gs1Carrier): Gs1FdPlan {
       fd:
         carrier === "datamatrix"
           ? (typedGs1ToDataMatrixFd(content) ?? gs1ContentToDataMatrixFd(content))
-          : (typed ?? content),
+          : carrier === "databar" ? gs1ContentToDatabarFd(content) : (typed ?? content),
       bwipText: typed ?? content,
       bwipParsefncText: dmRuns
         ? parsefncRuns(dmRuns.join(GS1_GS), "^FNC1")
@@ -81,7 +82,9 @@ export function planGs1Fd(content: string, carrier: Gs1Carrier): Gs1FdPlan {
   }
   const segs = parseGs1ToSegments(content);
   if (!segs || segs.length === 0) {
-    const fd = carrier === "datamatrix" ? gs1ContentToDataMatrixFd(content) : content;
+    const fd = carrier === "datamatrix" ? gs1ContentToDataMatrixFd(content)
+      : carrier === "databar" ? gs1ContentToDatabarFd(content)
+      : content;
     return {
       fd,
       bwipText: content,
@@ -100,7 +103,7 @@ export function planGs1Fd(content: string, carrier: Gs1Carrier): Gs1FdPlan {
       // remainders stay inside their segment's value.
       return parsed(gs1ContentToDataMatrixFd(segmentsToContent(segs)));
     case "databar":
-      return parsed(content);
+      return parsed(gs1ContentToDatabarFd(segmentsToContent(segs)));
   }
 }
 

@@ -120,6 +120,14 @@ describe("Gs1ContentModal", () => {
     expect(objectContent()).toBe(`01${GTIN}10LOT1${GS1_GS}21SER`);
   });
 
+  it("separates a fixed-length value outside the predefined table from the next segment", () => {
+    seedContent(`01${GTIN}800500036510LOT1`);
+    render(<Gs1ContentModal />);
+    expect(screen.getAllByText("FNC1")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(objectContent()).toBe(`01${GTIN}8005000365${GS1_GS}10LOT1`);
+  });
+
   it("names the first blocker in the footer and holds Apply", () => {
     seedContent(`01${GTIN}`);
     render(<Gs1ContentModal />);

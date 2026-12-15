@@ -1,7 +1,7 @@
 import { bindFontEmbeds } from "./customFonts";
 import { DEFAULT_CLOCK_CHARS } from "./fcTemplate";
-import { unescapeGs1FdValue, zplFdToModelContent } from "./gs1";
-import { code128PlainExclusiveFns, gs1ModeDExclusiveFns } from "./gs1ModeDFns";
+import { databarFdToModelContent, unescapeGs1FdValue, zplFdToModelContent } from "./gs1";
+import { code128PlainExclusiveFns, gs1DatabarExclusiveFns, gs1ModeDExclusiveFns } from "./gs1ModeDFns";
 import { code128FdToBytes, hasControlBytes } from "./code128Subset";
 import { planCode128Fd } from "./code128Plan";
 import { extractTemplateRefs, hasTemplateMarkers } from "./fnTemplate";
@@ -102,6 +102,22 @@ function normalizeModeDDefaults(
     v.defaultValue = loneFns.has(v.fnNumber)
       ? (zplFdToModelContent(v.defaultValue) ?? unescapeGs1FdValue(v.defaultValue))
       : unescapeGs1FdValue(v.defaultValue);
+  }
+}
+
+/** Reads the # of a ^BR-exclusive ^FN default as the separator. A field that carries its own data decoded it already,
+ *  and a template slot holds one value, where a # is data. */
+function normalizeDatabarDefaults(
+  objects: readonly LabelObject[],
+  variables: Variable[],
+  shapes: { loneFns: ReadonlySet<number>; templateFns: ReadonlySet<number> },
+  candidates: ReadonlyMap<number, FnDefaultCandidate>,
+): void {
+  const databarFns = gs1DatabarExclusiveFns(objects, variables);
+  for (const v of variables) {
+    const fn = v.fnNumber;
+    if (!databarFns.has(fn) || !shapes.loneFns.has(fn) || shapes.templateFns.has(fn) || candidates.get(fn)?.decoded) continue;
+    v.defaultValue = databarFdToModelContent(v.defaultValue);
   }
 }
 
@@ -465,6 +481,7 @@ export function parseZPL(
     const shapes = fnConsumerShapes(pageObjects, pageVariables);
     adoptFnDefaultCandidates(pageVariables, s.fnDefaultCandidates, shapes.templateFns);
     normalizeModeDDefaults(pageObjects, pageVariables, shapes.loneFns);
+    normalizeDatabarDefaults(pageObjects, pageVariables, shapes, s.fnDefaultCandidates);
     if (normalizeCode128PlainDefaults(pageObjects, pageVariables, shapes))
       s.fdRegenLossy ??= REGEN_LOSSY_REASONS.code128;
     const pageIndex = pages.length;
