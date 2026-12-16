@@ -12,12 +12,13 @@ import {
   segmentsToContent,
   gs1ContentToDatabarFd,
   segmentsToZplFd,
+  typedGs1Shape,
   zplFdToModelContent,
   type Gs1AiSpec,
   type Gs1Segment,
 } from "@zplab/core/lib/gs1";
 import { dataMatrixFdToGs1Content, gs1ContentToDataMatrixFd, typedGs1DataRuns } from "@zplab/core/lib/dataMatrixFd";
-import { generateBatchZpl, generateZPL } from "@zplab/core/lib/zplGenerator";
+import { generateBatchZpl, generateStoredFormatBlock, generateZPL } from "@zplab/core/lib/zplGenerator";
 import { gs1NormalizationFindings, markerValueFindings } from "@zplab/core/lib/preflight";
 import { ObjectRegistry, type LeafObject } from "@zplab/core/registry";
 import type { PageLabel } from "@zplab/core/types/LabelConfig";
@@ -474,6 +475,56 @@ describe("a raw template whose fixed-length value is text and a variable", () =>
     const segs = parseGs1ToSegments("8005«p»1726".repeat(5000), vars({ p: "12" }));
     expect(segs).toHaveLength(5000);
     expect(segs?.at(-1)).toEqual({ ai: "8005", value: "«p»1726" });
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("an (AI)value template whose variable name holds a parenthesis", () => {
+  const typed = (name: string): string => `(10)«${name}»(21)Z`;
+  const exportsOf = (object: LabelObject, name: string): string[] => {
+    const variables = [{ id: "v", name, fnNumber: 1, defaultValue: "AB" }];
+    return [
+      generateZPL(LABEL, [object], variables),
+      generateBatchZpl(LABEL, [object], variables, { headers: ["c"], rows: [["R1"], ["R2"]] }, { bindings: { v: "c" } }),
+      generateStoredFormatBlock(LABEL, [object], variables),
+    ];
+  };
+  const AI_INSIDE = ["x(21)y", "(21)"];
+  const NO_AI_INSIDE = ["a(10", "x(1)y", "x(12345)y"];
+
+  it("splits only at an AI outside the marker", () => {
+    expect(parseGs1ToSegments(typed("x(21)y"), [{ id: "v", name: "x(21)y", fnNumber: 1, defaultValue: "AB" }])).toEqual([
+      { ai: "10", value: "«x(21)y»" },
+      { ai: "21", value: "Z" },
+    ]);
+    expect(typedGs1Shape(typed("x(21)y"))).toEqual([
+      { ai: "10", value: "«x(21)y»" },
+      { ai: "21", value: "Z" },
+    ]);
+  });
+
+  it.each(AI_INSIDE)("keeps the variable %j bound in GS1 DataMatrix", (name) => {
+    for (const zpl of exportsOf(leaf("datamatrix", typed(name)), name)) expect(zpl).toContain("^FE#^FD_110#1#_121Z^FS");
+  });
+
+  it.each([...AI_INSIDE, ...NO_AI_INSIDE].flatMap((name) => [[name, 6], [name, 7]] as const))("keeps the variable %j bound in GS1 DataBar Expanded of symbology %i", (name, symbology) => {
+    for (const zpl of exportsOf(databar(typed(name), symbology), name)) expect(zpl).toContain("^FE@^FD10@1@#21Z^FS");
+  });
+
+  it.each([...AI_INSIDE, ...NO_AI_INSIDE])("keeps the variable %j bound in ^BC mode D and writes the >8", (name) => {
+    for (const zpl of exportsOf(leaf("code128", typed(name)), name)) expect(zpl).toContain("^FE#^FD(10)#1#>8(21)Z^FS");
+  });
+
+  it("splits at an AI behind an unclosed marker", () => {
+    expect(parseGs1ToSegments("(10)«x(21)Z")).toEqual([
+      { ai: "10", value: "«x" },
+      { ai: "21", value: "Z" },
+    ]);
+  });
+
+  it("reads a long run of unclosed markers in linear time", () => {
+    const started = performance.now();
+    expect(parseGs1ToSegments(`(10)${"«".repeat(200000)}`)).toHaveLength(1);
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });

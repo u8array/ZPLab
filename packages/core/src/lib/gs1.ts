@@ -393,11 +393,14 @@ export function unescapeGs1FdValue(value: string): string {
   return value.replaceAll(">0", ">");
 }
 
+// A marker is one token of a value, so an AI in a variable name ends no value. The marker body excludes « so a run of unclosed markers stays linear.
+const TYPED_PART = /\(([0-9]{2,4})\)((?:«[^«»]+»|[^(])*)/g;
+
 /** Typed `(AI)value…` parts, or null when the content is not entirely in that
  *  shape. The AIs are not checked against the catalog: a carrier that only
  *  needs the parentheses gone can work without it. */
 export function typedGs1Shape(content: string): { ai: string; value: string }[] | null {
-  const parts = [...content.matchAll(/\(([0-9]{2,4})\)([^(]*)/g)];
+  const parts = [...content.matchAll(TYPED_PART)];
   if (parts.length === 0) return null;
   const covered = parts.reduce((n, m) => n + m[0].length, 0);
   return covered === content.length
@@ -546,8 +549,12 @@ function pastSeparators(content: string, pos: number): number {
   return end;
 }
 
-// A value ends before the separators that close it. A lazy match would be quadratic in a long run of GS.
-const TYPED_SEGMENT = new RegExp(`\\((\\d{2,4})\\)([^(${GS1_GS}]*(?:${GS1_GS}+[^(${GS1_GS}]+)*)`, "y");
+/** `value` without the separators that close it. */
+function withoutClosingSeparators(value: string): string {
+  let end = value.length;
+  while (value[end - 1] === GS1_GS) end--;
+  return value.slice(0, end);
+}
 
 /** Segments of GS1 `content` in the `(AI)value` or the raw form, or null when it does not segment against the catalog.
  *  In both forms any number of GS may close a value and none is required. In the raw form a GS ends a
@@ -562,17 +569,7 @@ export function parseGs1ToSegments(
   // Element-string form only when it starts with "("; a "(" inside a varAlnum
   // value (valid CSET 82) must not flip raw content into parens parsing.
   if (content.startsWith("(")) {
-    const segs: Gs1Segment[] = [];
-    let pos = 0;
-    while (pos < content.length) {
-      TYPED_SEGMENT.lastIndex = pos;
-      const m = TYPED_SEGMENT.exec(content);
-      const ai = m?.[1] ?? "";
-      if (!m || !AI_BY_CODE.has(ai)) return null;
-      segs.push({ ai, value: m[2] ?? "" });
-      pos = pastSeparators(content, TYPED_SEGMENT.lastIndex);
-    }
-    return segs;
+    return typedGs1Parts(content)?.map(({ ai, value }) => ({ ai, value: withoutClosingSeparators(value) })) ?? null;
   }
   if (variables === undefined || !hasTemplateMarkers(content)) return rawSegments(content, undefined);
   return rawSegments(content, new Map(variables.map((v) => [v.name, v.defaultValue.length])));
