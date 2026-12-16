@@ -96,6 +96,8 @@ export const line: ObjectTypeCore<LineProps> = {
   zplCmd: '^GB',
   zplCmdFor: (obj) => lineZplCmd(obj.props.angle),
   group: 'shape',
+  hostPlaceholderRefusal: () => 'noFieldData',
+  fieldData: () => undefined,
   propSpecs: LINE_PROP_SPECS,
   defaultProps: {
     angle: 0,

@@ -1,5 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FieldData } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { commitStacked2DTransform, moduleWidthSpec } from "./transformHelpers";
 import { moduleTooSmallPreflight } from "../lib/barcodeScannability";
@@ -28,6 +29,8 @@ export const PDF417_PROP_SPECS: PropSpecs<Pdf417Props> = {
   rotation: ROTATION_SPEC,
 };
 
+const fieldData = (obj: { props: Pdf417Props }): FieldData => ({ content: obj.props.content, resolveCtrl: CONTROL_CHARS });
+
 export const pdf417: ObjectTypeCore<Pdf417Props> = {
   label: "PDF417",
   icon: "▥",
@@ -35,6 +38,8 @@ export const pdf417: ObjectTypeCore<Pdf417Props> = {
   group: "code-2d",
   barcodeClass: 'stacked2d',
   bindable: true,
+  hostPlaceholderRefusal: () => null,
+  fieldData,
   controlChars: CONTROL_CHARS,
   propSpecs: PDF417_PROP_SPECS,
   defaultProps: {
@@ -57,7 +62,7 @@ export const pdf417: ObjectTypeCore<Pdf417Props> = {
       fieldPosZ(obj),
       `^BY${p.moduleWidth}`,
       `^B7${p.rotation},${p.rowHeight},${p.securityLevel},${p.columns},,,`,
-      fdFieldFor(p.content, ctx, undefined, undefined, CONTROL_CHARS),
+      fdFieldFor(fieldData(obj), ctx),
     ]
       .filter(Boolean)
       .join("");

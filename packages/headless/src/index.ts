@@ -10,6 +10,7 @@ export {
 } from "./tools.js";
 export {
   designReportSchema,
+  exportZplErrorSchema,
   exportZplReportSchema,
   importZplReportSchema,
   schemaResultSchema,

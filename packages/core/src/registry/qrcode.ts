@@ -1,6 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
 import type { LabelObjectBase } from '../types/LabelObject';
+import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
@@ -62,12 +63,25 @@ export const QRCODE_PROP_SPECS: PropSpecs<QrCodeProps> = {
   byHeight: { type: 'number', integer: true, min: 1, scale: 'dots' },
 };
 
+type QrObject = LabelObjectBase & { props: QrCodeProps };
+
+// ^BQ can't rotate: a rotated code goes out as a pre-rotated ^GFA of the exact matrix. Empty or
+// unencodable content has no matrix and falls through to plain ^BQ.
+const rotatedGraphic = (obj: QrObject, ctx?: ZplEmitContext) =>
+  obj.props.rotation === 'N' ? null : rotatedQrGraphic(obj, ctx?.variables ?? [], ctx ? clockCtxFromLabel(ctx.label) : undefined);
+
+// Prefix passed as the fdFieldFor transform, not baked into content, so it composes with the binding.
+const fieldData = (obj: QrObject): FieldData => ({ content: obj.props.content, transform: qrFdTransform(obj), resolveCtrl: CONTROL_CHARS });
+
 export const qrcode: ObjectTypeCore<QrCodeProps> = {
   label: 'QR Code',
   icon: '⬚',
   zplCmd: '^BQ',
   group: 'code-2d',
   bindable: true,
+  // ^BQ cannot rotate. A rotated code prints as a graphic of its default value.
+  hostPlaceholderRefusal: (obj) => (obj.props.rotation === 'N' ? null : 'staticGraphic'),
+  fieldData: (obj, ctx) => (rotatedGraphic(obj, ctx) ? undefined : fieldData(obj)),
   controlChars: CONTROL_CHARS,
   typedContent: true,
   digitalLinkCarrier: true,
@@ -102,19 +116,10 @@ export const qrcode: ObjectTypeCore<QrCodeProps> = {
 
   toZPL: (obj, ctx) => {
     const p = obj.props;
-    // ^BQ can't rotate: emit the exact matrix as a pre-rotated ^GFA. It bakes the
-    // preview value (no ^FN, so static, hence qrRotatedStatic); the sidecar keeps
-    // the raw content for reimport; fieldPos keeps the barcode anchor. Empty or
-    // unencodable content falls through to plain ^BQ (payload stays empty there).
-    if (p.rotation !== 'N') {
-      const g = rotatedQrGraphic(obj, ctx?.variables ?? [], ctx ? clockCtxFromLabel(ctx.label) : undefined);
-      if (g) {
-        return [formatQrSidecarComment(p), fieldPosZ(obj), g.gfa, '^FS'].join('');
-      }
-    }
-    // Prefix passed as the fdFieldFor transform (not baked into content) so it
-    // composes with the binding: single-bind default / template / CSV override
-    // all get the prefix instead of the payload being emitted raw.
+    // The graphic bakes the preview value, so it is static and qrRotatedStatic applies.
+    // The sidecar keeps the raw content for reimport. fieldPos keeps the barcode anchor.
+    const g = rotatedGraphic(obj, ctx);
+    if (g) return [formatQrSidecarComment(p), fieldPosZ(obj), g.gfa, '^FS'].join('');
     // ^BY pins the height the ^FO sink depends on (w/r left empty: 1D fields
     // carry their own ^BY). In-span, i.e. AFTER ^FO, so the overlay's bare-^BY
     // check sees it and a regen replays it byte-exactly. ^FT anchors are immune.
@@ -122,7 +127,7 @@ export const qrcode: ObjectTypeCore<QrCodeProps> = {
       fieldPosZ(obj),
       obj.positionType !== 'FT' ? `^BY,,${qrByHeight(p)}` : '',
       qrBqHeader(p.model, p.magnification),
-      fdFieldFor(p.content, ctx, qrFdTransform(obj), undefined, CONTROL_CHARS),
+      fdFieldFor(fieldData(obj), ctx),
     ].join('');
   },
 };

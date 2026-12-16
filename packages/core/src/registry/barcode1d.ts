@@ -1,8 +1,8 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { LabelObjectBase, ObjectGroup } from '../types/LabelObject';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import type { HriBehavior } from '../types/ZplEmit';
-import { fieldPos1d, fdFieldFor } from './zplHelpers';
+import type { FieldData, HriBehavior, ZplEmitContext } from '../types/ZplEmit';
+import { fieldPos1d, fdFieldFor, fillsOneSlot } from './zplHelpers';
 import { serialFieldData, serialSeed, type SerialMode } from './serialField';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from './transformHelpers';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
@@ -117,7 +117,7 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
   // mangle #n# references); GS1 templates pre-map at segment level in toZPL.
   const fdTransformFor =
     config.fdContent || config.gs1Capable || config.fdPlainEscape
-      ? (obj: LabelObjectBase & { props: P }) => {
+      ? (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext) => {
           const gs1 = gs1On(obj.props);
           // GS1 mode brings its own escaping, and m=A reads the payload literally.
           const escape = code128Mode(obj.props) === 'N' ? config.fdPlainEscape : undefined;
@@ -129,7 +129,7 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
               config.controlChars === true
                 ? resolveControlMarkers(obj.props.content)
                 : obj.props.content,
-            ) && !isLoneMarker(obj.props.content);
+            ) && !fillsOneSlot(obj.props.content, ctx);
           const base = isTemplate ? undefined : gs1 ? gs1ModeDFd : config.fdContent;
           // The plain grammar encodes a control byte in its invocation form. Any other m leaves it to ^FH,
           // and so does a template, as ^FE tokens cannot survive inside the invocation form.
@@ -150,6 +150,50 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     return serialSeed(base?.(p.content) ?? p.content);
   };
 
+  // The ^FD of a field that is no counter. A counter writes its seed through ^SN/^SF instead.
+  const fieldData = (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext): FieldData => {
+    const p = obj.props;
+    const gs1 = gs1On(p);
+    // GS1 TEMPLATE payload: pre-map to the mode-D ^FD form at SEGMENT level
+    // BEFORE ^FE embed expansion (the post-embed transform would mangle the
+    // #n# references). Unparseable content falls back to raw emit; marker
+    // VALUES are escaped at their ^FN declaration (gs1ModeDExclusiveFns).
+    let content = p.content;
+    let fdTransformOnce = fdTransformFor?.(obj, ctx);
+    // Shared-slot single-bind: one ^FN value serves several field types, so
+    // the Code 128 escape would corrupt the co-consumers; emit raw like
+    // mode-D does (preflight warns on the value instead).
+    const plainEscape = code128Mode(p) === 'N' ? config.fdPlainEscape : undefined;
+    if (plainEscape && ctx?.rawFdFns && ctx.variables
+        && fillsOneSlot(content, ctx)) {
+      const cls = classifyField(content, ctx.variables);
+      if (cls.kind === 'single' && ctx.rawFdFns.has(cls.variable.fnNumber)) {
+        fdTransformOnce = (s: string) => planCode128Fd(s, 'sharedRaw').fd;
+      }
+    }
+    // Template payload: escape literal spans BEFORE ^FE/^FC tokenization. A
+    // clock char may be '=' or '<', so a post-token escape would read a
+    // literal `>` next to a token as an invocation and skip the `>0`.
+    // Chips-only payloads stay raw for fdTransformFor's invocation plan;
+    // marker BODIES stay raw too (names may carry >/^/~).
+    if (plainEscape && !fillsOneSlot(content, ctx)
+        && hasTemplateMarkers(resolveControlMarkers(content))) {
+      content = planCode128Fd(content, 'template').fd;
+      fdTransformOnce = undefined;
+    }
+    if (gs1 && hasTemplateMarkers(content) && !fillsOneSlot(content, ctx)) {
+      const segs = ctx?.variables ? parseGs1ToSegments(content, ctx.variables) : null;
+      // Already the ^FD form; a second transform would double the >0 escapes.
+      if (segs && segs.length > 0) {
+        content = segmentsToZplFd(segs);
+        fdTransformOnce = undefined;
+      }
+    }
+    // Chips resolve only outside GS1 mode (a raw byte would corrupt
+    // the element-string payload).
+    return { content, transform: fdTransformOnce, resolveCtrl: config.controlChars === true && !gs1 };
+  };
+
   // Single source for the palette command icon: derive the `^Bx` prefix from
   // the same zplCommand the generator uses, so there's no second literal.
   const zplCmd = config.zplCommand(defaultProps).match(/^\^[A-Z0-9]{2}/)?.[0];
@@ -160,6 +204,12 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     group: config.group,
     barcodeClass: '1d',
     bindable: true,
+    // Around a variable, ZPLab writes the >8, the >0 escape and the GTIN completion of GS1 data.
+    hostPlaceholderRefusal: (obj) =>
+      serialSeedOf(obj.props) !== undefined ? 'serial'
+        : gs1On(obj.props) ? (isLoneMarker(obj.props.content) ? null : 'gs1Partial')
+        : config.fdContent ? 'reshapedData' : null,
+    fieldData: (obj, ctx) => (serialSeedOf(obj.props) !== undefined ? undefined : fieldData(obj, ctx)),
     // EAN/UPC opt out (fixed-length check digit); every other 1D serializes cleanly.
     serialisable: config.serialisable ?? true,
     serialSeedOf,
@@ -208,62 +258,19 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
         printInterpretationAbove:
           printInterpretation && obj.props.printInterpretationAbove,
       };
-      const gs1 = gs1On(p);
       const byCmd = config.byRatio !== undefined
         ? `^BY${p.moduleWidth},${config.byRatio}`
         : `^BY${p.moduleWidth}`;
       // Serial mode: the seed is wrapped by ^SN/^SF. It still runs through the
       // symbology's fdContent transform (e.g. UPC-E's number-system prefix) so a
       // serialized barcode emits the same payload shape as a non-serial one.
-      const fdTransform = fdTransformFor?.(obj);
-      // GS1 TEMPLATE payload: pre-map to the mode-D ^FD form at SEGMENT level
-      // BEFORE ^FE embed expansion (the post-embed transform would mangle the
-      // #n# references). Unparseable content falls back to raw emit; marker
-      // VALUES are escaped at their ^FN declaration (gs1ModeDExclusiveFns).
-      let content = p.content;
-      let fdTransformOnce = fdTransform;
-      // Shared-slot single-bind: one ^FN value serves several field types, so
-      // the Code 128 escape would corrupt the co-consumers; emit raw like
-      // mode-D does (preflight warns on the value instead).
-      const plainEscape = code128Mode(p) === 'N' ? config.fdPlainEscape : undefined;
-      if (plainEscape && ctx?.rawFdFns && ctx.variables
-          && isLoneMarker(content)) {
-        const cls = classifyField(content, ctx.variables);
-        if (cls.kind === 'single' && ctx.rawFdFns.has(cls.variable.fnNumber)) {
-          fdTransformOnce = (s: string) => planCode128Fd(s, 'sharedRaw').fd;
-        }
-      }
-      // Template payload: escape literal spans BEFORE ^FE/^FC tokenization. A
-      // clock char may be '=' or '<', so a post-token escape would read a
-      // literal `>` next to a token as an invocation and skip the `>0`.
-      // Chips-only payloads stay raw for fdTransformFor's invocation plan;
-      // marker BODIES stay raw too (names may carry >/^/~).
-      if (plainEscape && !isLoneMarker(content)
-          && hasTemplateMarkers(resolveControlMarkers(content))) {
-        content = planCode128Fd(content, 'template').fd;
-        fdTransformOnce = undefined;
-      }
-      if (gs1 && hasTemplateMarkers(content) && !isLoneMarker(content)) {
-        const segs = ctx?.variables ? parseGs1ToSegments(content, ctx.variables) : null;
-        // Already the ^FD form; a second transform would double the >0 escapes.
-        if (segs && segs.length > 0) {
-          content = segmentsToZplFd(segs);
-          fdTransformOnce = undefined;
-        }
-      }
       const seed = serialSeedOf(p);
-      const fieldData = seed !== undefined && p.serial
-        ? serialFieldData(seed, p.serial)
-        : fdFieldFor(content, ctx, fdTransformOnce, undefined,
-            // Chips resolve only outside GS1 mode (a raw byte would corrupt
-            // the element-string payload).
-            config.controlChars === true && !gs1);
       return [
         fieldPos1d(obj, ctx),
         // In-span after the field opener, see qrcode.
         byCmd,
         config.zplCommand(p),
-        fieldData,
+        seed !== undefined && p.serial ? serialFieldData(seed, p.serial) : fdFieldFor(fieldData(obj, ctx), ctx),
       ].filter(Boolean).join('');
     },
   };

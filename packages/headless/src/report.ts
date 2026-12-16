@@ -93,6 +93,7 @@ function preflightOf(
   pageIndex: number,
   variables: readonly Variable[],
   measured?: ObjectBoundsCtx["measured"],
+  slotless = false,
 ): PreflightWarning[] {
   const leaves = exportableLeaves(objects);
   const warn = toWarning(pageIndex);
@@ -105,7 +106,7 @@ function preflightOf(
       leaves,
       exportableLeaves(printed.objects),
       exportableLeaves(printed.objects),
-      { variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null },
+      { variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null, slotless },
       (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
     ),
   );
@@ -116,7 +117,7 @@ function preflightOf(
     ...value.own.map(warn),
     ...ofCopies.map(warn),
     ...gs1NormalizationFindings(leaves).map(warn),
-    ...templateFieldFindings(leaves, variables).map(warn),
+    ...(slotless ? [] : templateFieldFindings(leaves, variables).map(warn)),
   ];
 }
 
@@ -388,6 +389,7 @@ function reportCore(
   pages: Page[],
   measured: ObjectBoundsCtx["measured"] | undefined,
   datasetBound: boolean,
+  slotless = false,
 ) {
   // One probe pass for every consumer, or the off-label check would judge
   // clipping with unprobed default boxes while bounds report real sizes.
@@ -416,7 +418,7 @@ function reportCore(
   // its value is substituted would pass unremarked (bounds already show it).
   const estimated = seedResolvedTextSizes(pages, label, probed);
   const warnings = perPage(pages, label, (objects, pageLabel, i) =>
-    preflightOf(objects, pageLabel, i, variables, probed));
+    preflightOf(objects, pageLabel, i, variables, probed, slotless));
   return { probed, notes, estimated, warnings };
 }
 
@@ -462,9 +464,11 @@ export function warningReport(
   variables: readonly Variable[],
   pages: Page[],
   datasetBound: boolean,
+  /** The export writes no ^FN slot and no ^FE, as a placeholder export does. */
+  slotless = false,
 ) {
   return withFootprintBinding(label, variables, () => {
-    const core = reportCore(label, variables, pages, undefined, datasetBound);
+    const core = reportCore(label, variables, pages, undefined, datasetBound, slotless);
     return {
       warnings: core.warnings,
       ...(core.notes.length > 0 ? { notes: core.notes } : {}),

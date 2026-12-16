@@ -1,5 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import {
   DATAMATRIX_FD_ESCAPE,
@@ -72,12 +73,23 @@ export const DATAMATRIX_PROP_SPECS: PropSpecs<DataMatrixProps> = {
   rows: { type: 'number', scale: 'never' },
 };
 
+const gs1Transform = (p: DataMatrixProps) => (p.gs1 ? dmGs1Transform(p.content) : undefined);
+
+// GS1 data brings its own escape, and a raw byte would corrupt the element string.
+const fieldData = ({ props: p }: { props: DataMatrixProps }, ctx?: ZplEmitContext): FieldData => ({
+  content: canonicalGs1Template(p, ctx?.variables),
+  transform: gs1Transform(p),
+  resolveCtrl: CONTROL_CHARS && !p.gs1,
+});
+
 export const datamatrix: ObjectTypeCore<DataMatrixProps> = {
   label: 'DataMatrix',
   icon: '▦',
   zplCmd: '^BX',
   group: 'code-2d',
   bindable: true,
+  hostPlaceholderRefusal: (obj) => (obj.props.gs1 ? 'gs1' : null),
+  fieldData,
   controlChars: CONTROL_CHARS,
   typedContent: true,
   digitalLinkCarrier: true,
@@ -106,7 +118,7 @@ export const datamatrix: ObjectTypeCore<DataMatrixProps> = {
   // GS1 mode FNC1-escapes the payload; shared with the CSV batch override.
   // Non-GS1 content is arbitrary bytes, emitted verbatim (the printer owns any
   // ^BX escape sequences it contains).
-  fdTransform: (obj) => (obj.props.gs1 ? dmGs1Transform(obj.props.content) : undefined),
+  fdTransform: (obj) => gs1Transform(obj.props),
 
   toZPL: (obj, ctx) => {
     const p = obj.props;
@@ -127,13 +139,7 @@ export const datamatrix: ObjectTypeCore<DataMatrixProps> = {
     return [
       fieldPosZ(obj),
       `^BX${params.join(',')}`,
-      fdFieldFor(
-        canonicalGs1Template(p, ctx?.variables),
-        ctx,
-        p.gs1 ? dmGs1Transform(p.content) : undefined,
-        undefined,
-        CONTROL_CHARS && !p.gs1,
-      ),
+      fdFieldFor(fieldData(obj, ctx), ctx),
     ].join('');
   },
 };

@@ -3,6 +3,7 @@ import type { PropSpecs } from '../types/propSpec';
 import { ROTATION_SPEC } from './rotation';
 import { TEXT_MODES } from './textMode';
 import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FieldData } from "../types/ZplEmit";
 import { textFieldPos, fdFieldFor, resolveFontCmd } from "./zplHelpers";
 import { effectiveScale } from "./transformHelpers";
 import { encodeFbContent } from "../lib/fbContent";
@@ -108,6 +109,14 @@ export const TEXT_PROP_SPECS: PropSpecs<TextProps> = {
 
 const serialSeedOf = (p: TextProps): string | undefined => (p.serial ? serialSeed(p.content) : undefined);
 
+// ^FB and ^TB escape their payloads differently, as measured with Labelary.
+const blockEncoder = (p: TextProps): ((s: string) => string) | undefined => {
+  const mode = resolveTextMode(p);
+  return mode === "fb" ? encodeFbContent : mode === "tb" ? encodeTbContent : undefined;
+};
+
+const fieldData = ({ props: p }: { props: TextProps }): FieldData => ({ content: p.content, encode: blockEncoder(p) });
+
 export const text: ObjectTypeCore<TextProps> = {
   label: "Text",
   icon: "T",
@@ -115,16 +124,15 @@ export const text: ObjectTypeCore<TextProps> = {
   zplCmdFor: (obj) => textZplCmd(obj.props),
   group: "text" as const,
   bindable: true,
+  hostPlaceholderRefusal: (obj) => (serialSeedOf(obj.props) !== undefined ? "serial" : null),
+  fieldData: (obj) => (serialSeedOf(obj.props) !== undefined ? undefined : fieldData(obj)),
   serialisable: true,
   serialSeedOf,
   // Per-row seam the CSV batch override reads: a single-bound block field's
   // row values need the block escaping re-applied (^TB `<`, ^FB `\`), exactly
   // like a barcode's fdContent. toZPL does NOT route this through fdFieldFor's
-  // transform param: its template payload is pre-encoded and would double-encode.
-  fdTransform: (obj) => {
-    const mode = resolveTextMode(obj.props);
-    return mode === "fb" ? encodeFbContent : mode === "tb" ? encodeTbContent : undefined;
-  },
+  // transform param: the template payload is encoded ahead of the markers and would be encoded twice.
+  fdTransform: (obj) => blockEncoder(obj.props),
   propSpecs: TEXT_PROP_SPECS,
   defaultProps: {
     content: '',
@@ -237,30 +245,18 @@ export const text: ObjectTypeCore<TextProps> = {
     }
     const mode = resolveTextMode(p);
     const fontCmd = resolveFontCmd(p, ctx);
-    // ^FB uses `\&` line-breaks + soft hyphens; ^TB has neither and instead
-    // escapes `<` as `<<>` (verified via Labelary). Literal `content` is
-    // pre-encoded here (before fdFieldFor substitutes ^FE/^FC markers, which
-    // must not be re-encoded); the bound-variable default is encoded inside
-    // fdFieldFor via `encodeDefault`. Each encoder is symmetric with the
-    // matching parser decoder, so payloads round-trip.
     let blockCmd = "";
-    let content = p.content;
-    let encodeDefault: (s: string) => string = (s) => s;
     if (mode === "fb") {
       blockCmd = `^FB${p.blockWidth ?? 0},${p.blockLines ?? 1},${p.blockLineSpacing ?? 0},${p.blockJustify ?? "L"},${p.blockHangingIndent ?? 0}`;
-      content = encodeFbContent(p.content);
-      encodeDefault = encodeFbContent;
     } else if (mode === "tb") {
       blockCmd = `^TB${p.rotation},${p.blockWidth ?? 0},${p.blockHeight ?? 0}`;
-      content = encodeTbContent(p.content);
-      encodeDefault = encodeTbContent;
     }
     // Always emit the gap so the round-trip is unambiguous.
     const fpDir = p.fpDirection ?? "H";
     const fpGap = p.fpCharGap ?? 0;
     const fpCmd = fpDir !== "H" || fpGap > 0 ? `^FP${fpDir},${fpGap}` : "";
     const anchor = textFieldPos(obj, ctx?.label, ctx?.variables);
-    const fd = fdFieldFor(content, ctx, undefined, encodeDefault);
+    const fd = fdFieldFor(fieldData(obj), ctx);
     // ^FR is the spec-true reverse: it knocks the glyph ink out of whatever is
     // already drawn (e.g. a black ^GB placed behind the text), so we emit it as
     // a bare field flag and never synthesize a background box. The field's

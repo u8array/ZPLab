@@ -2,6 +2,7 @@ import { editBounds, type PropSpecs } from '../types/propSpec';
 import { clamp, effectiveScale, moduleWidthSpec } from './transformHelpers';
 import type { LabelObjectBase } from '../types/LabelObject';
 import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { type ZplRotation, ROTATION_SPEC } from './rotation';
@@ -79,6 +80,11 @@ export function databarTemplateFd(p: Gs1DatabarProps, variables: readonly Variab
   return gs1ContentToDatabarFd(segs ? segmentsToContent(segs) : p.content);
 }
 
+const fieldData = ({ props: p }: { props: Gs1DatabarProps }, ctx?: ZplEmitContext): FieldData => ({
+  content: databarTemplateFd(p, ctx?.variables),
+  transform: fdTransformFor(p),
+});
+
 export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
   label: 'GS1 Databar',
   icon: 'GS1',
@@ -86,6 +92,9 @@ export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
   group: 'code-1d',
   barcodeClass: '1d',
   bindable: true,
+  // From a lone value ZPLab writes the separators, drops the parentheses and completes the GTIN.
+  hostPlaceholderRefusal: (obj) => (isExpanded(obj.props) && isLoneMarker(obj.props.content) ? 'gs1' : null),
+  fieldData,
   preflight: moduleTooSmallPreflight<Gs1DatabarProps>('magnification'),
   propSpecs: GS1DATABAR_PROP_SPECS,
   defaultProps: {
@@ -123,6 +132,6 @@ export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {
     // ^BRo,s,m,sep,h[,sg]: segments must only be present for Expanded Stacked (7).
     // Including segments on sym 1–6 makes Labelary stack the symbol (wrong rendering).
     const segs = p.symbology === 7 ? `,${p.segments ?? GS1_DATABAR_DEFAULT_SEGMENTS}` : '';
-    return `${fieldPos1d(obj, ctx)}^BY${p.magnification}^BR${p.rotation},${p.symbology},${p.magnification},2,${ZPL_HEIGHT_PLACEHOLDER}${segs}${fdFieldFor(databarTemplateFd(p, ctx?.variables), ctx, fdTransformFor(p))}`;
+    return `${fieldPos1d(obj, ctx)}^BY${p.magnification}^BR${p.rotation},${p.symbology},${p.magnification},2,${ZPL_HEIGHT_PLACEHOLDER}${segs}${fdFieldFor(fieldData(obj, ctx), ctx)}`;
   },
 };

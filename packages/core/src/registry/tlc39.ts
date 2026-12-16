@@ -1,5 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FieldData } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from "./transformHelpers";
 import { limitedSupportPreflight } from "../lib/barcodeScannability";
@@ -34,12 +35,16 @@ export const TLC39_PROP_SPECS: PropSpecs<Tlc39Props> = {
   rotation: ROTATION_SPEC,
 };
 
+const fieldData = (obj: { props: Tlc39Props }): FieldData => ({ content: obj.props.content });
+
 export const tlc39: ObjectTypeCore<Tlc39Props> = {
   label: "TLC39",
   icon: "▦T",
   zplCmd: "^BT",
   group: "legacy",
   bindable: true,
+  hostPlaceholderRefusal: () => null,
+  fieldData,
   preflight: limitedSupportPreflight<Tlc39Props>(['moduleWidth', 'w1'], ['microPdfModuleWidth', 'w2']),
   propSpecs: TLC39_PROP_SPECS,
   defaultProps: {
@@ -63,7 +68,7 @@ export const tlc39: ObjectTypeCore<Tlc39Props> = {
       fieldPosZ(obj),
       `^BY${p.moduleWidth}`,
       `^BT${p.rotation},${p.moduleWidth},${p.wideRatio},${p.height},${p.microPdfModuleWidth},${p.microPdfRowHeight}`,
-      fdFieldFor(p.content, ctx),
+      fdFieldFor(fieldData(obj), ctx),
     ]
       .filter(Boolean)
       .join("");

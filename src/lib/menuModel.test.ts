@@ -24,7 +24,7 @@ describe("buildMenuModel", () => {
   it("keeps the dropdown's item order and sections", () => {
     const m = buildMenuModel(en, FLAGS);
     expect(ids(m)).toEqual([
-      "new", "addPage", "importZpl", "settings", "exportZpl", "output",
+      "new", "addPage", "importZpl", "settings", "exportZpl", "exportPlaceholders", "output",
       "openDesign", "saveDesign", "importCsv",
     ]);
     expect(m.file).toHaveLength(4);
@@ -39,13 +39,14 @@ describe("buildMenuModel", () => {
 
   it("gates export, save and the output entry on documentEmits", () => {
     const m = buildMenuModel(en, { ...FLAGS, hasObjects: false, documentEmits: false });
-    for (const id of ["exportZpl", "saveDesign", "output"]) {
+    for (const id of ["exportZpl", "exportPlaceholders", "saveDesign", "output"]) {
       expect(byId(m, id)?.enabled).toBe(false);
     }
     expect(byId(m, "new")?.enabled).toBe(true);
     // An overlay page emits without objects, so export and save stay reachable.
     const emits = buildMenuModel(en, { ...FLAGS, hasObjects: false, documentEmits: true });
     expect(byId(emits, "exportZpl")?.enabled).toBe(true);
+    expect(byId(emits, "exportPlaceholders")?.enabled).toBe(true);
     expect(byId(emits, "saveDesign")?.enabled).toBe(true);
     // The dialog decides what the entry leads to, so the entry itself only asks whether anything emits.
     expect(byId(emits, "output")?.enabled).toBe(true);
@@ -53,7 +54,7 @@ describe("buildMenuModel", () => {
 
   it("disables document-replacing and emitting entries during a source-edit session", () => {
     const m = buildMenuModel(en, { ...FLAGS, sourceEditing: true, editorFrozen: true });
-    for (const id of ["new", "addPage", "importZpl", "openDesign", "saveDesign", "importCsv", "exportZpl", "output"]) {
+    for (const id of ["new", "addPage", "importZpl", "openDesign", "saveDesign", "importCsv", "exportZpl", "exportPlaceholders", "output"]) {
       expect(byId(m, id)?.enabled, id).toBe(false);
     }
     expect(byId(m, "settings")?.enabled).toBe(true);
@@ -62,7 +63,7 @@ describe("buildMenuModel", () => {
   it("disables add page under a preview and keeps the other entries working", () => {
     const m = buildMenuModel(en, { ...FLAGS, editorFrozen: true });
     expect(byId(m, "addPage")?.enabled).toBe(false);
-    for (const id of ["new", "importZpl", "settings", "exportZpl", "output", "openDesign", "saveDesign", "importCsv"]) {
+    for (const id of ["new", "importZpl", "settings", "exportZpl", "exportPlaceholders", "output", "openDesign", "saveDesign", "importCsv"]) {
       expect(byId(m, id)?.enabled, id).toBe(true);
     }
   });

@@ -12,6 +12,8 @@ export const primaryButtonCls = 'px-3 py-1.5 text-xs font-mono rounded bg-accent
 export const disabledCls = 'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface-2';
 /** The same look for a control that locks with `aria-disabled` and keeps focus. */
 export const ariaDisabledCls = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed';
+/** A dialog button that keeps focus, so Escape still reaches the dialog. */
+export const lockedButtonCls = `px-3 py-1.5 rounded text-xs font-mono transition-colors ${ariaDisabledCls}`;
 /** Content-builder launch button under a token field. Disabled while a variable
  *  is present, since the builder writes a literal that can't coexist with chips. */
 export const builderButtonCls = `self-start text-xs px-2 py-1 rounded border border-border bg-surface-2 hover:bg-border transition-colors ${disabledCls}`;

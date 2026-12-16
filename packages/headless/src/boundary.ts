@@ -28,6 +28,7 @@ import { errorMessage } from "@zplab/core/lib/errorMessage";
 import { designIdSchema } from "@zplab/core/lib/repeatCopyId";
 import { DPMM_VALUES, isDpmm, type DeviceFontLabel, type Dpmm, type LabelConfig } from "@zplab/core/types/LabelConfig";
 import { storedFormatPathSchema } from "@zplab/core/lib/storagePath";
+import { DEFAULT_HOST_PLACEHOLDER_PATTERN, HOST_PLACEHOLDER_PATTERN_MAX } from "@zplab/core/lib/hostPlaceholder";
 import { variableSchema, type Variable, type VariableInput } from "@zplab/core/types/Variable";
 
 // Re-exported so the tools keep their names.
@@ -124,6 +125,11 @@ export const exportZplInputSchema = designFileEnvelopeSchema.extend({
   batch: strictEntry({ headers: z.array(z.string()), rows: z.array(z.array(z.string())), formatPath: z.string().optional() }, "batch")
     .optional()
     .describe("Rows bound to the variables by the design file's csvMapping, as import_zpl returns them. formatPath names the stored page to recall."),
+  placeholders: strictEntry({
+    pattern: z.string().optional().describe(`The placeholder, with exactly one * where the variable name goes. It needs text before and after the *. It takes no ^, no ~, no control character, no line break and no half of a surrogate pair. One side of the * may begin with the other side, but may not hold it anywhere else. It holds at most ${HOST_PLACEHOLDER_PATTERN_MAX} characters. The default is ${DEFAULT_HOST_PLACEHOLDER_PATTERN}.`),
+  }, "placeholders")
+    .optional()
+    .describe("The export returns ZPL for a host system to fill and not a label to print as it is. Each variable is written as a placeholder that the host replaces with its value before it prints. The host must escape each value the way its field reads it, such as for ^FB, for ^TB or for a Code 128 without a mode. Into a GS1-128 the host must write the whole GS1 data in the form of the ^BC mode D. A value must not contain ^, ~ or a control character, because the field has no ^FH. An object or a page that a placeholder cannot carry is refused. The option cannot be combined with batch."),
 });
 
 

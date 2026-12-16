@@ -416,6 +416,8 @@ export const image: ObjectTypeCore<ImageProps> = {
   icon: 'img',
   zplCmd: '^GF',
   group: 'shape',
+  hostPlaceholderRefusal: () => 'noFieldData',
+  fieldData: () => undefined,
   propSpecs: IMAGE_PROP_SPECS,
   defaultProps: {
     imageId: '',

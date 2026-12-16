@@ -75,7 +75,8 @@ export const SERVER_INSTRUCTIONS =
   "reverse box overlaps its contents by design. Bring existing ZPL through " +
   "import_zpl (editable design file) or validate_zpl (lint only). Editing a " +
   "design file you hold goes through patch_design rather than a rebuild, so the " +
-  "parts you are not changing stay as they are. export_zpl returns the final ZPL.";
+  "parts you are not changing stay as they are. export_zpl returns the final ZPL. " +
+  "With `placeholders` it returns ZPL in which each variable is a placeholder for a host system to fill.";
 
 /** Single tool definition shared by the stdio and HTTP entry points. */
 export function buildServer(options: BuildServerOptions = {}): McpServer {
@@ -150,10 +151,17 @@ export function buildServer(options: BuildServerOptions = {}): McpServer {
         "batch.formatPath names, else the sole page with storedFormatPath, else the only page. " +
         "Other pages are left out and noted. A page whose storedFormatDelivery is setup or printer " +
         "is recalled instead of stored, as the app's own export does; the field is set in the app, not by create_draft. " +
-        "A page's hostCommands are asked once per batch job, ahead of its fields. ^HV rides with the fields. A job that stores the format keeps it there. Where the printer already holds the format, every recall block asks it.",
+        "A page's hostCommands are asked once per batch job, ahead of its fields. ^HV rides with the fields. A job that stores the format keeps it there. Where the printer already holds the format, every recall block asks it. " +
+        "With `placeholders`, the result is ZPL for a host system to fill and not a label to print as it is. " +
+        "Each variable stands as a placeholder such as {{name}}, which the host replaces with its value before it prints. " +
+        "The host must escape each value the way its field reads it, such as for ^FB, for ^TB or for a Code 128 without a mode. " +
+        "Into a GS1-128 the host must write the whole GS1 data in the form of the ^BC mode D. " +
+        "A value must not contain ^, ~ or a control character, because the field has no ^FH. " +
+        "An object or a page that a placeholder cannot carry is refused. `refusals` names each reason with a kind. " +
+        "A refused pattern comes back with `patternIssue`. `placeholders` and `batch` exclude each other, and `optionIssue` says so.",
       inputSchema: strictInput(exportZplInputSchema.shape, INSIDE_DESIGN_FILE),
     },
-    async ({ designFile, metadata, batch }) => json(exportZpl(designFile, { metadata, batch })),
+    async ({ designFile, metadata, batch, placeholders }) => json(exportZpl(designFile, { metadata, batch, placeholders })),
   );
 
   server.registerTool(
