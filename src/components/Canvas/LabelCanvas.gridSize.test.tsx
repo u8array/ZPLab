@@ -13,7 +13,7 @@ function sizeSelect(showGrid: boolean, snapEnabled: boolean): HTMLButtonElement 
     <DndContext>
       <LabelCanvas
         unit="mm" showGrid={showGrid} onGridToggle={noop} snapEnabled={snapEnabled} onSnapToggle={noop} smartSnapEnabled={false}
-        selectionGuidesEnabled={false} onSelectionGuidesToggle={noop} snapSizeMm={1} onSnapSizeChange={noop}
+        selectionGuidesEnabled={false} onSelectionGuidesToggle={noop} actionBarEnabled onActionBarToggle={noop} snapSizeMm={1} onSnapSizeChange={noop}
         zoom={1} onZoomChange={noop} viewRotation={0} onViewRotationChange={noop} onOpenProperties={noop}
       />
     </DndContext>,

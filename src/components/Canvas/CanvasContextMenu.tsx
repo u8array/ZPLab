@@ -1,4 +1,5 @@
 import {
+  ArrowPathIcon,
   ChevronUpIcon,
   ChevronDownIcon,
   ChevronDoubleUpIcon,
@@ -35,6 +36,7 @@ const ICONS: Record<string, IconType> = {
   forward: ChevronUpIcon,
   backward: ChevronDownIcon,
   toBack: ChevronDoubleDownIcon,
+  rotate: ArrowPathIcon,
   group: RectangleGroupIcon,
   ungroup: RectangleStackIcon,
   repeat: ViewColumnsIcon,

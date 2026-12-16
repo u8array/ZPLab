@@ -4,13 +4,13 @@ import { buildContextMenu, type ContextMenuCtx } from "./canvasActions";
 const dispatch = () => ({
   copy: vi.fn(), cut: vi.fn(), duplicate: vi.fn(), remove: vi.fn(),
   pasteHere: vi.fn(), reorder: vi.fn(), group: vi.fn(), ungroup: vi.fn(),
-  toggleRepeat: vi.fn(), decouple: vi.fn(),
+  toggleRepeat: vi.fn(), rotate: vi.fn(), decouple: vi.fn(),
   toggleLock: vi.fn(), addHere: vi.fn(), switchType: vi.fn(), copyZplSelected: vi.fn(),
   copyZplLabel: vi.fn(), copyImageSelected: vi.fn(), exportImageSelected: vi.fn(), copyImageLabel: vi.fn(), exportImageLabel: vi.fn(), selectAll: vi.fn(),
 });
 
 const ctx = (over: Partial<ContextMenuCtx> = {}): ContextMenuCtx => ({
-  onObject: true, hasSelection: true, canGroup: false, canUngroup: false, repeatTurnsOn: null, canDecouple: false,
+  onObject: true, hasSelection: true, canGroup: false, canUngroup: false, canRotate: false, repeatTurnsOn: null, canDecouple: false,
   canDelete: true, locked: false, hasClipboard: false, hasObjects: true,
   editorFrozen: false,
   addableGroups: [{ id: "text", label: "Text", types: [{ id: "text", type: "text", label: "Text" }] }],
@@ -30,6 +30,14 @@ const ids = (sections: ReturnType<typeof buildContextMenu>) =>
   sections.flatMap((s) => s.items.map((i) => i.id));
 
 describe("buildContextMenu", () => {
+  it("offers the quarter turn only when canRotate", () => {
+    expect(ids(buildContextMenu(ctx()))).not.toContain("rotate");
+    const d = dispatch();
+    const arrange = buildContextMenu(ctx({ canRotate: true, dispatch: d })).find((s) => s.id === "arrange");
+    arrange?.items.find((i) => i.id === "rotate")?.run?.();
+    expect(d.rotate).toHaveBeenCalledOnce();
+  });
+
   it("labels the repeat entry by its action and hides decouple when not allowed", () => {
     const items = (over: Partial<ContextMenuCtx>) => buildContextMenu(ctx(over)).flatMap((s) => s.items);
     expect(ids(buildContextMenu(ctx()))).not.toContain("repeat");

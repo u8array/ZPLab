@@ -79,7 +79,7 @@ describe("resetSettings (scoped)", () => {
     s.setLocale("fr");
     s.setShowZplCommands(true);
     s.setKeepExportMetadata(true);
-    s.setCanvasSettings({ smartSnapEnabled: false, selectionGuidesEnabled: false, snapEnabled: true });
+    s.setCanvasSettings({ smartSnapEnabled: false, selectionGuidesEnabled: false, actionBarEnabled: false, snapEnabled: true });
     s.acknowledgeLabelaryNotice();
     s.addPage();
     const pagesBefore = useLabelStore.getState().pages.length;
@@ -92,6 +92,7 @@ describe("resetSettings (scoped)", () => {
     expect(after.keepExportMetadata).toBe(false);
     expect(after.canvasSettings.smartSnapEnabled).toBe(true);
     expect(after.canvasSettings.selectionGuidesEnabled).toBe(true);
+    expect(after.canvasSettings.actionBarEnabled).toBe(true);
     expect(after.canvasSettings.snapEnabled).toBe(false);
     expect(after.labelaryNoticeAcknowledged).toBe(false);
     // Design + language kept:
