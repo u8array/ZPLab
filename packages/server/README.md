@@ -30,12 +30,14 @@ All under `/api/v1`. `GET /health` and `GET /openapi.json` need no token.
 - `POST /draft`: build a design file from a size and a list of objects.
 - `POST /validate`: report a design file.
 - `POST /patch`: apply update, add, remove and variable operations to a design file.
-- `POST /export`: generate the ZPL of a design file, plain or with ZPLab's `^FX` metadata, single or as a batch.
+- `POST /export`: generate the ZPL of a design file, plain or with ZPLab's `^FX` metadata, single or as a batch. With `placeholders`, it returns a template for a host system to fill.
 - `POST /import`: parse raw ZPL into a design file.
 - `POST /validate-zpl`: report raw ZPL without building a design.
 - `GET /schema`: the object types and props a design file takes.
 
 Request bodies match the MCP tools for the same operations. Every refusal has the shape `{ "ok": false, "errors": ["..."] }`, with status 400 for input, 401 for the token, 404 for an unknown route or printer, 413 over 16 MiB, 415 for a content type other than `application/json` and 500 for a server fault.
+
+A placeholder export refused for its options, its pattern or its design adds `optionIssue`, `patternIssue` or `refusals` to that shape. [Placeholder export](../mcp-server/README.md#placeholder-export) describes the option and these fields.
 
 ```
 curl -s -H "Authorization: Bearer change-me" -H "Content-Type: application/json" \

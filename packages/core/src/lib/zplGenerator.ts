@@ -4,7 +4,7 @@ import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
 import { emittedTemplatePayload, getEntry, loneBindFdTransform, usesPlainCode128Escape } from '../registry';
-import { fdField, fnDeclaration, stripZplCommandChars } from '../registry/zplHelpers';
+import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
 import { isRecallableFormatPath, storageKey, storageRefMatchesPath } from './storagePath';
@@ -16,14 +16,16 @@ import {
 } from './fnTemplate';
 import { hasClockMarkers, pickClockChars } from './fcTemplate';
 import { boundColumnIndex, getObjectStringContent, resolveVariableValue, type ActiveRow } from './variableBinding';
-import { classifyField } from './variableField';
+import { classifyField, fieldVariableRefs } from './variableField';
+import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdgeCount, type HostPlaceholderPattern } from './hostPlaceholder';
+import { err, ok, type Result } from './result';
 import { escapeGs1FdValue } from './gs1';
 import { fnConsumerBuckets } from './gs1ModeDFns';
 import { planCode128Fd } from './code128Plan';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
 import { rotatedQrGraphic } from './qrGraphic';
-import { formatLabelMetaComment, labelMetaOf } from './zplLabelMeta';
+import { formatLabelMetaComment, labelMetaOf, stripSidecarComments, zplForExport } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
 import type { ZplEmitContext } from '../types/ZplEmit';
@@ -31,7 +33,7 @@ import { baseVariableOf, labelIndexOf, type DesignVariable, type PrintedVariable
 import { exportableLeaves, isGroup, pageLabelConfig, withoutStoredFormat, type LabelObject, type LeafObject, type Page } from '../types/Group';
 import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
 import { labelsReached, printsOf, recordsPerPrint, variablesOnRow } from './labelsAcross';
-import { repeatCopySource } from './repeatCopyId';
+import { designIdOf, repeatCopySource } from './repeatCopyId';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
@@ -51,6 +53,88 @@ function formatDownloadObject(m: CustomFontMapping): string | undefined {
 function emitFieldBody(obj: LeafObject, emitCtx: ZplEmitContext): string {
   const zpl = getEntry(obj.type)?.toZPL(obj, emitCtx) ?? '';
   return obj.comment ? `^FX${stripZplCommandChars(obj.comment)}\n${zpl}` : zpl;
+}
+
+/** Every reason a placeholder export gives, grouped by what it refuses. Each kind is one wire value. */
+export const PLACEHOLDER_EXPORT_REFUSALS = {
+  /** Why an object cannot go out: its entry's refusal, an unknown type, a colliding comment, or its place off the label. */
+  object: [...HOST_PLACEHOLDER_REFUSALS, 'unknownType', 'commentCollides', 'droppedField'],
+  /** Why the data of a field cannot carry its placeholders. */
+  field: HOST_PLACEHOLDER_FIELD_REFUSALS,
+  /** Why a page cannot go out. */
+  page: ['separateLabels', 'recallPage', 'storedFormat', 'hostVerification'],
+  /** Why the finished ZPL cannot go out. The pattern then occurs outside every field, so no page is named. */
+  document: ['patternInZpl', 'patternInMetadata'],
+} as const;
+
+export const PLACEHOLDER_EXPORT_REFUSAL_KINDS = [
+  ...PLACEHOLDER_EXPORT_REFUSALS.object,
+  ...PLACEHOLDER_EXPORT_REFUSALS.field,
+  ...PLACEHOLDER_EXPORT_REFUSALS.page,
+  ...PLACEHOLDER_EXPORT_REFUSALS.document,
+] as const;
+export type PlaceholderExportRefusalKind = (typeof PLACEHOLDER_EXPORT_REFUSAL_KINDS)[number];
+
+export interface PlaceholderExportRefusal {
+  kind: PlaceholderExportRefusalKind;
+  pageIndex?: number;
+  objectId?: string;
+  variable?: string;
+}
+
+/** A verdict of a placeholder export: the refusals, or the number of pattern edges the accepted field data holds. */
+interface PlaceholderVerdict<R = PlaceholderExportRefusal> {
+  refusals: R[];
+  patternEdges: number;
+}
+
+/** Why a page cannot go into a placeholder export, undefined where it can. */
+function placeholderPageRefusal(label: PageLabel): (typeof PLACEHOLDER_EXPORT_REFUSALS.page)[number] | undefined {
+  // A label of a separate row names its variables with a mark that no host knows.
+  if (recordsPerPrint(label) > 1) return 'separateLabels';
+  if (recallOnlyPath(label) !== undefined) return 'recallPage';
+  // A stored format without ^FN prints nothing and keeps the values of one fill.
+  if (label.storedFormatPath !== undefined) return 'storedFormat';
+  // ^HV names an ^FN slot, and a placeholder export has none.
+  return splitHostCommands(label.hostCommands).field.length > 0 ? 'hostVerification' : undefined;
+}
+
+/** The verdict on one leaf as the page emits it. */
+function placeholderLeafVerdict(
+  obj: LeafObject,
+  emitCtx: ZplEmitContext,
+  pattern: HostPlaceholderPattern,
+): PlaceholderVerdict<Omit<PlaceholderExportRefusal, 'pageIndex' | 'objectId'>> {
+  const entry = getEntry(obj.type);
+  const commented = obj.comment && patternEdgeCount(stripZplCommandChars(obj.comment), pattern) > 0 ? [{ kind: 'commentCollides' as const }] : [];
+  const readsVariable = fieldVariableRefs(obj, emitCtx.variables ?? []).length > 0;
+  // An object of an unknown type writes nothing, so its placeholder would go missing.
+  const unfit = readsVariable ? (entry ? entry.hostPlaceholderRefusal(obj) : 'unknownType') : null;
+  if (unfit) return { refusals: [...commented, { kind: unfit }], patternEdges: 0 };
+  const data = entry?.fieldData(obj, emitCtx);
+  const field = data && hostPlaceholderField(data, emitCtx, pattern, getObjectStringContent(obj) ?? data.content);
+  if (field && !field.ok) return { refusals: [...commented, ...field.error], patternEdges: 0 };
+  return { refusals: commented, patternEdges: field ? field.value.patternEdges : 0 };
+}
+
+/** The verdict on one page, asked before any of it is written. */
+function placeholderPageVerdict(label: PageLabel, row: PrintedRow, pattern: HostPlaceholderPattern, pageIndex: number): PlaceholderVerdict {
+  const unfit = placeholderPageRefusal(label);
+  if (unfit) return { refusals: [{ pageIndex, kind: unfit }], patternEdges: 0 };
+  const { shifted, emitCtx } = planRow(label, row, undefined, pattern);
+  // A leaf the label home or the label top pushes off the label emits nothing, so its placeholder would go missing.
+  const kept = new Set(exportableLeaves(shifted).map((o) => o.id));
+  const dropped = exportableLeaves(row.objects).filter((leaf) => !kept.has(leaf.id) && fieldVariableRefs(leaf, row.variables).length > 0);
+  const leaves = exportableLeaves(shifted).map((leaf) => ({ leaf, verdict: placeholderLeafVerdict(leaf, emitCtx, pattern) }));
+  // A copy on a row of labels reports as the object of the design.
+  const at = (leaf: LeafObject) => ({ pageIndex, objectId: designIdOf(leaf.id) });
+  return {
+    refusals: [
+      ...dropped.map((leaf) => ({ ...at(leaf), kind: 'droppedField' as const })),
+      ...leaves.flatMap(({ leaf, verdict }) => verdict.refusals.map((refusal) => ({ ...at(leaf), ...refusal }))),
+    ],
+    patternEdges: leaves.reduce((n, { verdict }) => n + verdict.patternEdges, 0),
+  };
 }
 
 const endsField = (zpl: string): boolean => /\^FS\s*$/i.test(zpl);
@@ -81,6 +165,8 @@ export function planTemplateHeader(
   variables: readonly Variable[],
   frame: OverlayFrame | undefined,
   bareFnSlots?: ReadonlySet<number>,
+  /** A placeholder export declares no slot and arms no ^FE. */
+  hostPattern?: HostPlaceholderPattern,
 ): { headerLines: string[]; emitCtx: ZplEmitContext } {
   const origin = fnDeclarationOrigin(label, frame);
   // O(N+V) vs O(N*V) per-marker re-scan.
@@ -130,8 +216,9 @@ export function planTemplateHeader(
   const emitCtx: ZplEmitContext = { label, variables, anchoredX: (o) => printerAnchoredX(o as LabelObject, label, variables) };
   if (plainSharedFns.size > 0) emitCtx.rawFdFns = plainSharedFns;
   if (bareFnSlots && bareFnSlots.size > 0) emitCtx.bareFnSlots = bareFnSlots;
+  if (hostPattern) emitCtx.placeholderExport = { pattern: hostPattern };
 
-  if (pickedEmbedChar !== null) {
+  if (pickedEmbedChar !== null && !hostPattern) {
     for (const [fn, v] of [...templateVarsByFn].sort(([a], [b]) => a - b)) {
       if (singleBindFns.has(fn)) continue;
       // A recall-supplied slot still needs a field to land in; a ^FD here would seal it against the recall (ZD230).
@@ -153,7 +240,8 @@ export function planTemplateHeader(
   }
 
   if (clockPayloads.length > 0) {
-    const picked = pickClockChars(clockPayloads);
+    // A clock character out of the pattern would read as a half of a placeholder.
+    const picked = pickClockChars(hostPattern ? [...clockPayloads, hostPattern.before, hostPattern.after] : clockPayloads);
     if (picked) {
       // ^SO precedes the per-field ^FC armings so the offsets are set when
       // the firmware activates the secondary/tertiary clock chars. ^SO is
@@ -245,11 +333,61 @@ export function generateMultiPageZplWithMap(
   variables: readonly DesignVariable[] = [],
   design: readonly DesignVariable[] = variables,
 ): { text: string; spans: EmitSpan[]; blocks: BlockSpan[] } {
-  // Before any walk, so replay, upload ledger and regeneration share one object list.
-  const printed = designPages.map((p) => {
+  return emitDocument(label, designPages, variables, design);
+}
+
+/** The design as ZPL a host system fills by text: every variable is its placeholder in a plain ^FD. A refusal anywhere yields no ZPL. */
+export function generatePlaceholderZpl(
+  label: LabelConfig,
+  designPages: Page[],
+  variables: readonly DesignVariable[],
+  pattern: HostPlaceholderPattern,
+  keepMetadata = false,
+): Result<string, PlaceholderExportRefusal[]> {
+  const verdicts = printedRows(label, designPages, variables).map(({ page, row }, pageIndex) =>
+    placeholderPageVerdict(pageLabelConfig(label, page), row, pattern, pageIndex));
+  const refusals = verdicts.flatMap((v) => v.refusals);
+  if (refusals.length > 0) {
+    const seen = new Set<string>();
+    return err(refusals.filter((r) => {
+      const key = JSON.stringify([r.pageIndex, r.objectId, r.kind, r.variable]);
+      return !seen.has(key) && seen.add(key);
+    }));
+  }
+  const { text } = emitDocument(label, designPages, variables, variables, pattern);
+  const plain = stripSidecarComments(text);
+  const inFields = verdicts.reduce((n, v) => n + v.patternEdges, 0);
+  const inPlain = patternEdgeCount(plain, pattern);
+  // A half of the pattern beyond the fields sits in a command.
+  const outside: PlaceholderExportRefusal[] = [
+    ...(inPlain === inFields ? [] : [{ kind: 'patternInZpl' as const }]),
+    ...(keepMetadata && patternEdgeCount(text, pattern) !== inPlain ? [{ kind: 'patternInMetadata' as const }] : []),
+  ];
+  return outside.length > 0 ? err(outside) : ok(zplForExport(text, keepMetadata));
+}
+
+/** The pages whose imported bytes a placeholder export drops, since it writes every page from the model. */
+export function pagesLosingImportedBytes(pages: readonly Page[]): number[] {
+  return pages.flatMap((page, pageIndex) => (page.overlay && isOverlayConsistent(page.overlay) ? [pageIndex] : []));
+}
+
+/** Every page with the row it prints, so replay, upload ledger and regeneration share one object list. */
+function printedRows(label: LabelConfig, designPages: Page[], variables: readonly DesignVariable[]): { page: Page; row: PrintedRow }[] {
+  return designPages.map((p) => {
     const { page, row } = printedPage(p, label, variables);
     return { page, row: askedWhereEmitted(pageLabelConfig(label, p), row) };
   });
+}
+
+function emitDocument(
+  label: LabelConfig,
+  designPages: Page[],
+  variables: readonly DesignVariable[],
+  design: readonly DesignVariable[],
+  /** When set, the document is a placeholder export. */
+  hostPattern?: HostPlaceholderPattern,
+): { text: string; spans: EmitSpan[]; blocks: BlockSpan[] } {
+  const printed = printedRows(label, designPages, variables);
   const pages = printed.map((p) => p.page);
   let out = '';
   const spans: EmitSpan[] = [];
@@ -266,7 +404,7 @@ export function generateMultiPageZplWithMap(
     const pageLabel = pageLabelConfig(label, p);
     const carried = new Set((p.overlay?.segments ?? []).flatMap((seg) => (seg.kind === 'upload' ? [seg.key] : [])));
     const policy = ledger.policyFor(carried);
-    const regenPage = () => generateZplBlock(pageLabel, row, undefined, policy.omit, shippedFonts);
+    const regenPage = () => generateZplBlock(pageLabel, row, undefined, policy.omit, shippedFonts, hostPattern);
     const recallPath = recallOnlyPath(pageLabel);
     if (recallPath !== undefined) {
       // The printer holds the format, so the job keeps only the uploads it still ships and fills every slot.
@@ -283,13 +421,18 @@ export function generateMultiPageZplWithMap(
       return;
     }
     let emitted: PageBlock;
-    try {
-      emitted = emitPageBlock(pageLabel, p, row.variables, policy, shippedFonts);
-    } catch (err) {
-      // A throw here is an unexpected bug, not an expected inconsistency (those
-      // are handled internally); warn instead of failing silently, then regenerate.
-      console.warn('emitPageBlock failed, regenerating page from model', err);
+    if (hostPattern) {
+      // Captured bytes would replay their ^FN slots, so a page of a placeholder export comes from the model alone.
       emitted = regenPage();
+    } else {
+      try {
+        emitted = emitPageBlock(pageLabel, p, row.variables, policy, shippedFonts);
+      } catch (err) {
+        // A throw here is an unexpected bug, not an expected inconsistency (those
+        // are handled internally); warn instead of failing silently, then regenerate.
+        console.warn('emitPageBlock failed, regenerating page from model', err);
+        emitted = regenPage();
+      }
     }
     // Unset means full density, so a page after a ^JMB page resets the wire;
     // while nothing is declared yet there is nothing to reset.
@@ -1126,19 +1269,27 @@ export function planFieldEmission(label: PageLabel, objects: LabelObject[], vari
   return planRowEmission(label, emittedRow(objects, { label, variables }));
 }
 
-function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>): { headerLines: string[]; bodies: EmittedBody[] } {
+function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern): { headerLines: string[]; bodies: EmittedBody[] } {
+  const { shifted, headerLines, emitCtx } = planRow(label, row, bareFnSlots, hostPattern);
+  return {
+    headerLines,
+    bodies: exportableLeaves(shifted).map((o) => ({ objectId: o.id, text: emitFieldBody(o, emitCtx) })),
+  };
+}
+
+/** The objects a row emits, the header lines ahead of them and the context its emitters read. */
+function planRow(
+  label: PageLabel,
+  row: PrintedRow,
+  bareFnSlots?: ReadonlySet<number>,
+  hostPattern?: HostPlaceholderPattern,
+): { shifted: LabelObject[]; headerLines: string[]; emitCtx: ZplEmitContext } {
   const homeX = label.labelHomeX ?? 0;
   const homeY = label.labelHomeY ?? 0;
   const top = label.labelTop ?? 0;
   const { variables } = row;
   const shifted = shiftObjectsByHome(row.objects, homeX, homeY, top, label, variables);
-
-  const { headerLines, emitCtx } = planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots);
-
-  return {
-    headerLines,
-    bodies: exportableLeaves(shifted).map((o) => ({ objectId: o.id, text: emitFieldBody(o, emitCtx) })),
-  };
+  return { shifted, ...planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots, hostPattern) };
 }
 
 /** One leaf's emitted field bytes, id-attributed for the span map. */
@@ -1176,6 +1327,7 @@ function generateZplBlock(
   omitUploads?: ReadonlySet<string>,
   /** Shared across a document's blocks so a font ships once. A replayed block's own ~DY stays invisible to it, which costs size only. */
   shippedFonts = new Set<string>(),
+  hostPattern?: HostPlaceholderPattern,
 ): PageBlock {
   // ^PW/^LL are physical head dots, see deriveUnitScale, while the body's object
   // dots emit in the effective ^JM scale.
@@ -1328,7 +1480,7 @@ function generateZplBlock(
     lines.push(`^CF${slots.join(",")}`);
   }
 
-  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots);
+  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots, hostPattern);
   lines.push(...headerLines);
   const bodyIdByLine = new Map<number, string>();
   for (const b of bodies) {

@@ -8,7 +8,7 @@ import { isDesktopShell } from '../../lib/platform';
 import { systemFontFaceStyle } from '../../lib/fontFaceStyle';
 import { fontNameIssueText } from '../../lib/fontNameIssueText';
 import { listSystemFonts, readSystemFont, type SystemFont } from '../../lib/systemFonts';
-import { ariaDisabledCls, inputCls, labelCls } from '../ui/formStyles';
+import { inputCls, labelCls, lockedButtonCls } from '../ui/formStyles';
 import { DialogShell } from '../ui/DialogShell';
 
 interface AddFontDialogProps {
@@ -24,9 +24,7 @@ type FontCandidate = File | SystemFont;
 
 const candidateFileName = (candidate: FontCandidate) => (candidate instanceof File ? candidate.name : candidate.file_name);
 
-/** aria-disabled, not disabled: a locked control keeps focus, so the dialog's own key handler still sees Escape. */
-const lockedBtnCls = `px-3 py-1.5 rounded text-xs font-mono transition-colors ${ariaDisabledCls}`;
-const secondaryBtnCls = `${lockedBtnCls} whitespace-nowrap border`;
+const secondaryBtnCls = `${lockedButtonCls} whitespace-nowrap border`;
 
 /** Modal because the installed-fonts list needs more room than the sidebar gives. */
 export function AddFontDialog({ onDone, repairPath }: AddFontDialogProps) {
@@ -165,14 +163,14 @@ export function AddFontDialog({ onDone, repairPath }: AddFontDialogProps) {
         <div className="flex shrink-0 justify-end gap-2 px-4 py-3 border-t border-border">
           <button
             type="button"
-            className={`${lockedBtnCls} text-muted hover:text-text hover:bg-surface-2`}
+            className={`${lockedButtonCls} text-muted hover:text-text hover:bg-surface-2`}
             onClick={close}
           >
             {t.fonts.cancel}
           </button>
           <button
             type="submit"
-            className={`${lockedBtnCls} bg-accent text-bg hover:opacity-90`}
+            className={`${lockedButtonCls} bg-accent text-bg hover:opacity-90`}
             aria-disabled={!canAdd}
             aria-busy={busy || undefined}
           >

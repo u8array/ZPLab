@@ -35,6 +35,8 @@ export const ellipse: ObjectTypeCore<EllipseProps> = {
   icon: '○',
   zplCmd: '^GE',
   group: 'shape',
+  hostPlaceholderRefusal: () => 'noFieldData',
+  fieldData: () => undefined,
   propSpecs: ELLIPSE_PROP_SPECS,
   defaultProps: {
     width: 150,

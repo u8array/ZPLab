@@ -32,6 +32,12 @@ export const demoLabel = {
   ],
 };
 
+/** A design that a placeholder export refuses, as its UPC-E reads a variable. */
+export const reshapedDemoLabel = {
+  ...demoLabel,
+  pages: [{ objects: [textObject("titel", "«bezeichnung»"), { id: "kurz", type: "upce", x: 10, y: 320, rotation: 0, props: { content: "«preis»" } }] }],
+};
+
 /** Minimal valid single-page design file. */
 export const designFile = {
   schemaVersion: 3,

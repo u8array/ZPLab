@@ -29,6 +29,8 @@ export const box: ObjectTypeCore<BoxProps> = {
   icon: '□',
   zplCmd: '^GB',
   group: 'shape',
+  hostPlaceholderRefusal: () => 'noFieldData',
+  fieldData: () => undefined,
   propSpecs: BOX_PROP_SPECS,
   defaultProps: {
     width: 200,

@@ -1,7 +1,9 @@
 import type { LabelObjectBase } from "../types/LabelObject";
-import type { ZplEmitContext } from "../types/ZplEmit";
-import type { Variable } from "../types/Variable";
+import type { FieldData, ZplEmitContext } from "../types/ZplEmit";
+import { isLoneMarker, markerRe, type Variable } from "../types/Variable";
 import { hasTemplateMarkers, markersToEmbeds } from "../lib/fnTemplate";
+import { hostPlaceholderFd, patternEdgeCount, type HostPlaceholderFieldRefusal, type HostPlaceholderPattern } from "../lib/hostPlaceholder";
+import { err, ok, type Result } from "../lib/result";
 import { hasClockMarkers, markersToTokens } from "../lib/fcTemplate";
 import { hasControlMarkers, resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "../lib/variableField";
@@ -264,14 +266,23 @@ function hex(ch: string): string {
   );
 }
 
+/** Whether field data needs ^FH to reach the printer intact. */
+export function needsFieldHex(payload: string): boolean {
+  return NEEDS_FH.test(payload);
+}
+
+/** The payload as ^FH_ carries it, null where it needs no escape. */
+function fhEscaped(payload: string): string | null {
+  return needsFieldHex(payload) ? payload.replace(FH_ESCAPE, hex) : null;
+}
+
 /** Hex-escape ^/~ and control bytes via ^FH_ (and _ itself) so user content
  *  cannot be read as commands and nonprintables survive re-emit. `arm` carries
  *  per-field ^FC/^FE armings; it sits after a ^FH but flush against ^FD,
  *  because ^FE only applies when it immediately precedes its ^FD (spec p.191). */
 export function fdField(payload: string, arm = ''): string {
-  if (!NEEDS_FH.test(payload)) return `${arm}^FD${payload}^FS`;
-  const escaped = payload.replace(FH_ESCAPE, hex);
-  return `^FH${FH_DELIM}${arm}^FD${escaped}^FS`;
+  const escaped = fhEscaped(payload);
+  return escaped === null ? `${arm}^FD${payload}^FS` : `^FH${FH_DELIM}${arm}^FD${escaped}^FS`;
 }
 
 /** The ^FN of a declaration, with the prompt where the variable has one. */
@@ -284,35 +295,15 @@ export function withChipPass(wire?: (payload: string) => string): (payload: stri
   return wire ? (s) => wire(resolveControlMarkers(s)) : resolveControlMarkers;
 }
 
-/** Single-bind content (`«name»`) emits `^FN{n}` + default; a template expands
- *  to `^FE` embeds, everything else stays literal. `transform` (e.g. GS1 FNC1
- *  escaping) is applied to the final field-data payload so it composes with
- *  binding instead of bypassing it. `encodeDefault` block-encodes only the
- *  bound default (e.g. ^TB `<<>` escaping); literal/template `content` must
- *  already be encoded by the caller, since encoding after marker substitution
- *  would corrupt the inserted ^FE/^FC tokens. */
-export function fdFieldFor(
-  content: string,
-  ctx?: ZplEmitContext,
-  transform: (payload: string) => string = (s) => s,
-  encodeDefault: (payload: string) => string = (s) => s,
-  /** Opt-in per emitter: only `controlChars`-capable types may turn chips into
-   *  raw bytes; everywhere else a leftover chip stays literal marker text,
-   *  like any other unresolved marker. */
-  resolveCtrl = false,
-): string {
-  // Single-bind emits the variable's ^FN + default literally (never expanding a
-  // marker inside the mirrored default), so preview and export agree. Derived
-  // from content: content == exactly one known marker.
-  if (ctx?.variables) {
-    const cls = classifyField(content, ctx.variables);
-    if (cls.kind === "single") {
-      const v = cls.variable;
-      if (ctx.bareFnSlots?.has(v.fnNumber)) return `${fnDeclaration(v)}^FS`;
-      const whole = resolveCtrl ? withChipPass(transform) : transform;
-      return `${fnDeclaration(v)}${fdField(whole(encodeDefault(v.defaultValue)))}`;
-    }
-  }
+/** Whether the field hands its whole data to one ^FN slot. A placeholder export has no slots. */
+export function fillsOneSlot(content: string, ctx?: ZplEmitContext): boolean {
+  return isLoneMarker(content) && ctx?.placeholderExport === undefined;
+}
+
+const unchanged = (s: string): string => s;
+
+/** The arming and the payload of a field that fills no slot of its own. */
+function armedPayload(content: string, data: FieldData, ctx?: ZplEmitContext): { arm: string; payload: string } {
   // Template path: arm ^FE/^FC on this field (absent ctx delim = templates not
   // emittable, so content stays literal). Firmware scopes both armings to the
   // ^FD they precede, even for default chars (spec p.189/191; ZD230-verified:
@@ -332,8 +323,91 @@ export function fdFieldFor(
     arm = `^FC${ctx.clockChars.date},${ctx.clockChars.time},${ctx.clockChars.tertiary}${arm}`;
   }
   // Byte before transform, as at withChipPass.
-  if (resolveCtrl && hasControlMarkers(payload)) payload = resolveControlMarkers(payload);
-  return fdField(transform(payload), arm);
+  if (data.resolveCtrl && hasControlMarkers(payload)) payload = resolveControlMarkers(payload);
+  return { arm, payload: (data.transform ?? unchanged)(payload) };
+}
+
+/** The payload of a field before a marker is replaced. */
+export function fieldPayload(data: FieldData): string {
+  const content = (data.encode ?? unchanged)(data.content);
+  return (data.transform ?? unchanged)(data.resolveCtrl ? resolveControlMarkers(content) : content);
+}
+
+const markerBodies = (text: string): string[] => [...text.matchAll(markerRe())].map((m) => m[1] ?? "");
+
+/** How often each of the names stands as a marker in the text. */
+function markerCounts(text: string, names: ReadonlySet<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const m of text.matchAll(markerRe())) {
+    const name = m[1] ?? "";
+    if (names.has(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** The field a placeholder export writes and the number of pattern edges its data holds. */
+export function hostPlaceholderField(
+  data: FieldData,
+  ctx: ZplEmitContext,
+  pattern: HostPlaceholderPattern,
+  /** The content of the object before its entry wrote the field data. */
+  source: string,
+): Result<{ zpl: string; patternEdges: number }, HostPlaceholderFieldRefusal[]> {
+  const variables = ctx.variables ?? [];
+  const names = new Set(variables.map((v) => v.name));
+  const content = (data.encode ?? unchanged)(data.content);
+  // A writer or a block encoding that rewrites a marker can take a variable's marker away.
+  const written = markerBodies(content);
+  const rewritten = markerBodies(source).flatMap((body, i) => (body === written[i] ? [] : [body, written[i] ?? ""])).find((body) => names.has(body));
+  if (rewritten !== undefined) return err([{ kind: "nameEncoded", variable: rewritten }]);
+  // The transform runs ahead of the placeholders, so no escape of the field rewrites one.
+  const payload = fieldPayload(data);
+  // A control key or a transform that takes a marker away would leave the host nothing to fill.
+  const kept = markerCounts(payload, names);
+  for (const [name, count] of markerCounts(content, names)) {
+    if ((kept.get(name) ?? 0) < count) return err([{ kind: "nameEncoded", variable: name }]);
+  }
+  const cls = classifyField(content, variables);
+  if (cls.kind === "single" || (cls.kind === "template" && cls.refs.length > 0)) {
+    // An armed ^FC would read characters of the host's value as clock fields.
+    if (hasClockMarkers(content)) return err([{ kind: "clockWithVariable" }]);
+    const fd = hostPlaceholderFd(payload, names, pattern);
+    if (!fd.ok) return err([fd.error]);
+    // ^FH would hex-escape the placeholder and read escapes in the host's value.
+    if (needsFieldHex(fd.value)) return err([{ kind: "fieldHex" }]);
+    return ok({ zpl: fdField(fd.value), patternEdges: patternEdgeCount(fd.value, pattern) });
+  }
+  const plain = armedPayload(content, data, ctx);
+  const refusals: HostPlaceholderFieldRefusal[] = [];
+  // The clock fields of the page and the pattern can use up every clock character, and the clock would then print as text.
+  if (!ctx.clockChars && hasClockMarkers(content)) refusals.push({ kind: "clockUnarmed" });
+  // No placeholder stands in this field, so a half of the pattern in its data would read as one.
+  if (patternEdgeCount(fhEscaped(plain.payload) ?? plain.payload, pattern) > 0) refusals.push({ kind: "textCollides" });
+  return refusals.length > 0 ? err(refusals) : ok({ zpl: fdField(plain.payload, plain.arm), patternEdges: 0 });
+}
+
+/** The ^FD of a field. A lone variable marker fills its ^FN slot and other variable markers become ^FE embeds. */
+export function fdFieldFor(data: FieldData, ctx?: ZplEmitContext): string {
+  if (ctx?.placeholderExport) {
+    // The generator asks the same question of the object's own content first.
+    const field = hostPlaceholderField(data, ctx, ctx.placeholderExport.pattern, data.content);
+    return field.ok ? field.value.zpl : "";
+  }
+  const encode = data.encode ?? unchanged;
+  const content = encode(data.content);
+  // Single-bind emits the variable's ^FN + default literally, so preview and export agree.
+  // Derived from content: content is exactly one known marker.
+  if (ctx?.variables) {
+    const cls = classifyField(content, ctx.variables);
+    if (cls.kind === "single") {
+      const v = cls.variable;
+      if (ctx.bareFnSlots?.has(v.fnNumber)) return `${fnDeclaration(v)}^FS`;
+      const whole = data.resolveCtrl ? withChipPass(data.transform ?? unchanged) : data.transform ?? unchanged;
+      return `${fnDeclaration(v)}${fdField(whole(encode(v.defaultValue)))}`;
+    }
+  }
+  const { arm, payload } = armedPayload(content, data, ctx);
+  return fdField(payload, arm);
 }
 
 export const ZPL_COLORS = ['B', 'W'] as const;

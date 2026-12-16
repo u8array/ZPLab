@@ -1,9 +1,10 @@
 import type { LabelObjectBase, ObjectChanges, ObjectGroup } from './LabelObject';
 import type { ContentSpec } from './contentSpec';
-import type { HriBehavior, TransformContext, ZplEmitContext } from './ZplEmit';
+import type { FieldData, HriBehavior, TransformContext, ZplEmitContext } from './ZplEmit';
 import type { PreflightCtx, PreflightProducerResult } from './preflight';
 import type { DeviceFontLabel } from './LabelConfig';
 import type { PropSpecs } from './propSpec';
+import type { HostPlaceholderRefusal } from '../lib/hostPlaceholder';
 
 
 /** Same label slice preflight gets; lets normalizeChanges resolve the
@@ -54,6 +55,10 @@ export interface ObjectTypeCore<P extends object = object> {
   interpretationLocked?: boolean;
   /** Emits ^FD via fdFieldFor; enables bind-to-variable control. */
   bindable?: boolean;
+  /** Why a host system could not fill this object's data by text, or null. */
+  hostPlaceholderRefusal: (obj: LabelObjectBase & { props: P }) => HostPlaceholderRefusal | null;
+  /** What toZPL hands to fdFieldFor, so a placeholder export can judge the field before it is written. Undefined where the object writes no such field. */
+  fieldData: (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext) => FieldData | undefined;
   /** Carrier offers the typed-content builder (URL/WiFi/vCard/...). Single
    *  source for cross-cutting consumers (marker-value preflight); the panels
    *  keep their own builder buttons. DataMatrix in GS1 mode carries GS1 data

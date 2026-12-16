@@ -493,6 +493,7 @@ export const persistPartialize = (state: LabelState) => ({
   paletteView: state.paletteView,
   showZplCommands: state.showZplCommands,
   keepExportMetadata: state.keepExportMetadata,
+  placeholderPattern: state.placeholderPattern,
   mcpServerEnabled: state.mcpServerEnabled,
   mcpServerPort: state.mcpServerPort,
   variables: state.variables,

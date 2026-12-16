@@ -20,6 +20,7 @@ const EXPECTED_PERSIST_KEYS = [
   'pages',
   'paletteRows',
   'paletteView',
+  'placeholderPattern',
   'previewProvider',
   'printerProfile',
   'printTarget',

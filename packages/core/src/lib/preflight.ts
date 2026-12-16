@@ -13,7 +13,7 @@ import { objectRotation } from "../registry/rotation";
 import { atEmittedOrigin, emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
-import { GS1_DATABAR_FNC1, GS1_GS, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
+import { escapeGs1FdValue, GS1_DATABAR_FNC1, GS1_GS, gs1SeparatorFollows, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, typedSegmentValue, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
 import { DATAMATRIX_FD_ESCAPE, typedGs1ToDataMatrixFd } from "./dataMatrixFd";
 import { gs1CarrierFor, planGs1Fd } from "./gs1Plan";
 import { extractTemplateRefs, hasTemplateMarkers, pickEmbedChar } from "./fnTemplate";
@@ -21,13 +21,14 @@ import { hasClockMarkers, pickClockChars } from "./fcTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
-import { isLoneMarker, recordsRead } from "../types/Variable";
+import { isLoneMarker, markerOf, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
 import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
+import { fieldPayload, needsFieldHex } from "../registry/zplHelpers";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
@@ -61,6 +62,7 @@ interface MarkerValueDeps {
   variables: readonly Variable[];
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null;
   columnMapping: ColumnMapping | null;
+  slotless?: boolean;
 }
 
 // Per-leaf cache: the row-walk over a large CSV must not rerun every render.
@@ -78,6 +80,131 @@ const databarFnc1InValue = (type: string, ai: string, value: string): string | n
 
 const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
   a === b || (!!a && !!b && (Object.keys({ ...a, ...b }) as (keyof Variable)[]).every((key) => a[key] === b[key]));
+
+const invocationMessage = (names: string) =>
+  `">" before an invocation character in ${names} prints as a barcode invocation, not text`;
+
+const HOST_ESCAPE_SHOWN = 5;
+
+// A quotation mark or a non-printable character would be misread inside the quotes.
+const quotedChar = (char: string): string =>
+  char > " " && char <= "~" && char !== '"' ? `"${char}"` : `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}`;
+
+const shownChars = (chars: readonly string[]): string =>
+  chars.slice(0, HOST_ESCAPE_SHOWN).map(quotedChar).join(", ") + (chars.length > HOST_ESCAPE_SHOWN ? ", …" : "");
+
+const AI_OR_STRAY = /\(\d{2,4}\)|[() ]/g;
+
+/** The default value without the parentheses and spaces that mode D strips, plus those characters. Parentheses around an AI stay. */
+function gs1HostReading(value: string): { kept: string; stray: string[] } {
+  const stray = new Set<string>();
+  // Without parentheses around the first AI the parser reads every parenthesis as part of a value.
+  const typed = /^ *\(\d{2,4}\)/.test(value);
+  const kept = value.replace(typed ? AI_OR_STRAY : /[() ]/g, (match) => {
+    if (match.length > 1) return match;
+    stray.add(match);
+    return "";
+  });
+  return { kept, stray: [...stray] };
+}
+
+// A host cannot read the catalog, so the sentence names the table by AI prefix.
+const GS1_SEPARATOR_EXCEPTIONS = 'An AI whose first two digits are 00 to 04, 11 to 20, 31 to 36 or 41 needs no ">8" after its value';
+
+/** Warnings for what a GS1-128 writes beyond the character escapes, as the host must write it. */
+function gs1HostDuties(name: string, given: string): string[] {
+  const value = gs1HostReading(given).kept;
+  const segs = parseGs1ToSegments(value) ?? [];
+  const duty = (text: string) => `${text}, and the host must write every value that way`;
+  return [
+    ...(segs.length > 0 && typedGs1Shape(value) === null ? [duty(`each AI in ${name} must stand in parentheses`)] : []),
+    ...(segs.some((sg) => typedSegmentValue(sg.ai, sg.value) !== sg.value) ? [duty(`the GTIN in ${name} needs 14 digits with its check digit`)] : []),
+    ...(segs.some((sg, i) => gs1SeparatorFollows(sg.ai, i === segs.length - 1))
+      ? [`${duty(`">8" must stand between each AI value in ${name} and the next AI`)}. ${GS1_SEPARATOR_EXCEPTIONS}`]
+      : []),
+  ];
+}
+
+// The host's value is the whole data of such a field, so the field writes no fixed text around it.
+const isGs1WholeField = (leaf: LeafObject, content: string): boolean =>
+  isGs1Active(getEntry(leaf.type), leaf.props) && gs1CarrierFor(leaf.type) === "code128" && isLoneMarker(content);
+
+// ^BR has no escape, so one of these in a host value changes what the symbol holds.
+const DATABAR_NO_ESCAPE = `${GS1_DATABAR_FNC1}()`;
+
+const isDatabarTemplate = (leaf: LeafObject, content: string): boolean =>
+  isGs1Active(getEntry(leaf.type), leaf.props) && gs1CarrierFor(leaf.type) === "databar" && !isLoneMarker(content);
+
+/** Warnings for the default value of a GS1-128 placeholder that a host must not write as it stands. */
+export function gs1HostDefaultFindings(leaves: readonly LeafObject[], variables: readonly Variable[]): PreflightFinding[] {
+  const byName = new Map(variables.map((v) => [v.name, v]));
+  const out: PreflightFinding[] = [];
+  for (const leaf of leaves) {
+    const content = getObjectStringContent(leaf);
+    if (content === undefined || !isGs1WholeField(leaf, content)) continue;
+    const v = byName.get(extractTemplateRefs(content)[0] ?? "");
+    if (!v) continue;
+    if (v.defaultValue === "") continue;
+    const { kept, stray } = gs1HostReading(v.defaultValue);
+    const detail = !parseGs1ToSegments(kept)?.length
+      ? `ZPLab cannot read the default value of ${v.name} as GS1 data, so it cannot name what the host must write`
+      : stray.length > 0 ? `${shownChars(stray)} in ${v.name} must stay out of the data the host writes, apart from the parentheses around each AI` : null;
+    if (detail) out.push({ objectId: leaf.id, kind: "markerValueUnsafe", severity: PREFLIGHT_SEVERITY.markerValueUnsafe, detail });
+  }
+  return out;
+}
+
+/** What the default values of a placeholder export ask of the host. */
+function hostValueFindings(leaves: readonly LeafObject[], variables: readonly Variable[]): PreflightFinding[] {
+  const byName = new Map(variables.map((v) => [v.name, v]));
+  const out: PreflightFinding[] = [];
+  for (const leaf of leaves) {
+    const content = getObjectStringContent(leaf);
+    if (content === undefined) continue;
+    const read = [...new Set(extractTemplateRefs(content))].flatMap((name) => byName.get(name) ?? []);
+    if (read.length === 0) continue;
+    const warn = (detail: string) => out.push({ objectId: leaf.id, kind: "markerValueUnsafe", severity: PREFLIGHT_SEVERITY.markerValueUnsafe, detail });
+    const names = (vars: readonly Variable[]) => vars.map((v) => v.name).join(", ");
+    const entry = getEntry(leaf.type);
+    const invoking = usesPlainCode128Escape(entry, leaf.props)
+      ? read.filter((v) => planHasLoss(planCode128Fd(v.defaultValue, "templateValue"), "invocationRead"))
+      : [];
+    const gs1Whole = isGs1WholeField(leaf, content);
+    const writtenBy = (v: Variable, text: string): string => {
+      if (gs1Whole) return escapeGs1FdValue(text);
+      const marker = markerOf(v.name);
+      // Between two markers the text is fixed text of the field.
+      const data = entry?.fieldData({ ...leaf, props: { ...leaf.props, content: marker + text + marker } } as never);
+      const payload = data ? fieldPayload(data) : "";
+      const start = payload.indexOf(marker);
+      const end = payload.indexOf(marker, start + marker.length);
+      return start < 0 || end < 0 ? text : payload.slice(start + marker.length, end);
+    };
+    const noEscape = isDatabarTemplate(leaf, content) ? DATABAR_NO_ESCAPE : "";
+    const hostCannotWrite = (text: string): boolean => needsFieldHex(text) || [...noEscape].some((char) => text.includes(char));
+    const keptOut: string[] = [];
+    for (const v of read) {
+      if (gs1Whole) gs1HostDuties(v.name, v.defaultValue).forEach((duty) => warn(duty));
+      const written = writtenBy(v, v.defaultValue);
+      const changed = written !== v.defaultValue;
+      if (!changed && !hostCannotWrite(written)) continue;
+      const rewritten: string[] = [];
+      const barred: string[] = [];
+      for (const char of new Set(v.defaultValue)) {
+        // After the rewritten characters, only a character the host cannot write can still add to the answer.
+        if ((!changed || rewritten.length > HOST_ESCAPE_SHOWN) && !hostCannotWrite(char)) continue;
+        const one = writtenBy(v, char);
+        if (hostCannotWrite(one)) barred.push(char);
+        else if (one !== char) rewritten.push(char);
+      }
+      if (rewritten.length > 0) warn(`${shownChars(rewritten)} in ${v.name} must be written as this field requires, and the host must write every value the same way`);
+      if (barred.length > 0) keptOut.push(`${shownChars(barred)} in ${v.name} must stay out of the values the host fills in`);
+    }
+    if (invoking.length > 0) warn(invocationMessage(names(invoking)));
+    keptOut.forEach((detail) => warn(detail));
+  }
+  return out;
+}
 
 /** Export-side warning for typed-content, GS1 and block-mode marker values:
  *  the builder's Apply gate only covers authoring time, so a later CSV
@@ -106,7 +233,7 @@ export function markerValueFindings(
       !gs1Data && !typed && leaf.type === "text"
         ? resolveTextMode(leaf.props as Parameters<typeof resolveTextMode>[0])
         : null;
-    const blockHazard = blockMode === "tb" ? "<" : blockMode === "fb" ? "\\" : null;
+    const blockHazard = deps.slotless ? null : blockMode === "tb" ? "<" : blockMode === "fb" ? "\\" : null;
     if (!gs1Data && !typed && !blockHazard) continue;
     // A typed payload decodes its fields, so the refs must include the names inside them.
     const parsed = typed ? parseContent(content) : null;
@@ -278,70 +405,77 @@ export function markerValueFindings(
   };
   const plainLeaf = (leaf: LeafObject) => usesPlainCode128Escape(getEntry(leaf.type), leaf.props);
   const buckets = fnConsumerBuckets(leaves, deps.variables);
-  slotValueWarnings(
-    buckets.modeDShared,
-    isModeDLeaf,
-    (val) => val.includes(">"),
-    (names) => `">" in ${names} prints as an invocation code (slot shared with a non-GS1 field)`,
-  );
+  // A placeholder export has no slot, so its values are judged per field.
+  const slots = !deps.slotless;
+  if (!slots) out.push(...hostValueFindings(leaves, deps.variables));
+  if (slots) {
+    slotValueWarnings(
+      buckets.modeDShared,
+      isModeDLeaf,
+      (val) => val.includes(">"),
+      (names) => `">" in ${names} prints as an invocation code (slot shared with a non-GS1 field)`,
+    );
+  }
   // Plain-^BC value channels: the LEAF shape picks the plan mode, the loss
   // kind picks the message. Known over-warn on mixed slots' template leaf
   // (the single-bind emit carries the invocation form there).
   const c0Message = (names: string) =>
     `control bytes in ${names} are dropped from the printed symbol (^FH path)`;
-  slotValueWarnings(
-    buckets.plainShared,
-    plainLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "rawUnescaped"),
-    (names) => `">", "^" or "~" in ${names} corrupts the symbol (shared ^FN slot emits unescaped)`,
-  );
-  slotValueWarnings(
-    buckets.plainShared,
-    plainLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "controlBytesDropped"),
-    c0Message,
-  );
-  // No value predicate: divergence is already decided per value in slotEncodingConflicts.
-  const conflicts = slotEncodingConflicts(leaves, deps.variables, (v) => subsOf(v).raw, buckets);
-  slotValueWarnings(
-    conflicts.fns,
-    (leaf) => conflicts.consumerIds.has(leaf.id),
-    () => true,
-    (names) => `${names} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`,
-  );
+  if (slots) {
+    slotValueWarnings(
+      buckets.plainShared,
+      plainLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "rawUnescaped"),
+      (names) => `">", "^" or "~" in ${names} corrupts the symbol (shared ^FN slot emits unescaped)`,
+    );
+    slotValueWarnings(
+      buckets.plainShared,
+      plainLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "controlBytesDropped"),
+      c0Message,
+    );
+    // No value predicate: divergence is already decided per value in slotEncodingConflicts.
+    const conflicts = slotEncodingConflicts(leaves, deps.variables, (v) => subsOf(v).raw, buckets);
+    slotValueWarnings(
+      conflicts.fns,
+      (leaf) => conflicts.consumerIds.has(leaf.id),
+      () => true,
+      (names) => `${names} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`,
+    );
+  }
   // Exclusive slots: a lone bind is a whole ^FD (invocation form covers
   // control bytes AND protects `>`+invocation sequences by encoding them);
   // a template value keeps ^FH and ships the sequences verbatim.
-  const invMessage = (names: string) =>
-    `">" before an invocation character in ${names} prints as a barcode invocation, not text`;
   const templateLeaf = (leaf: LeafObject) =>
     plainLeaf(leaf) && !isLoneMarker(getObjectStringContent(leaf) ?? "");
   const loneLeaf = (leaf: LeafObject) =>
     plainLeaf(leaf) && isLoneMarker(getObjectStringContent(leaf) ?? "");
-  slotValueWarnings(
-    buckets.plainExclusive,
-    templateLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "templateValue"), "invocationRead"),
-    invMessage,
-  );
-  slotValueWarnings(
-    buckets.plainExclusive,
-    loneLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "whole"), "invocationRead"),
-    invMessage,
-  );
-  slotValueWarnings(
-    buckets.plainExclusive,
-    templateLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "templateValue"), "controlBytesDropped"),
-    c0Message,
-  );
-  slotValueWarnings(
-    buckets.plainExclusive,
-    loneLeaf,
-    (val) => planHasLoss(planCode128Fd(val, "whole"), "controlBytesDropped"),
-    c0Message,
-  );
+  if (slots) {
+    slotValueWarnings(
+      buckets.plainExclusive,
+      templateLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "templateValue"), "invocationRead"),
+      invocationMessage,
+    );
+    slotValueWarnings(
+      buckets.plainExclusive,
+      loneLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "whole"), "invocationRead"),
+      invocationMessage,
+    );
+    slotValueWarnings(
+      buckets.plainExclusive,
+      templateLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "templateValue"), "controlBytesDropped"),
+      c0Message,
+    );
+    slotValueWarnings(
+      buckets.plainExclusive,
+      loneLeaf,
+      (val) => planHasLoss(planCode128Fd(val, "whole"), "controlBytesDropped"),
+      c0Message,
+    );
+  }
   // Exhausted ^FC/^FE candidate sets arm nothing at export: markers ship as
   // literal text. Mirror planTemplateHeader's scan exactly (skip only KNOWN
   // single-binds; include the chars the plain-^BC escape injects).
@@ -357,7 +491,7 @@ export function markerValueFindings(
     if (armsFe(c)) templatePayloads.push(scan);
     if (hasClockMarkers(c)) clockPayloads.push(scan);
   }
-  const embedsDead = templatePayloads.length > 0 && pickEmbedChar(templatePayloads) === null;
+  const embedsDead = slots && templatePayloads.length > 0 && pickEmbedChar(templatePayloads) === null;
   const clocksDead = clockPayloads.length > 0 && pickClockChars(clockPayloads) === null;
   if (embedsDead || clocksDead) {
     for (const leaf of leaves) {

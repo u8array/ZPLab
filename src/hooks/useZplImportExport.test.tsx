@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { renderHook, cleanup } from "@testing-library/react";
+import { act, renderHook, cleanup } from "@testing-library/react";
 import type * as FileDialogs from "../lib/fileDialogs";
 import type * as LabelImage from "../lib/labelImage";
 import type * as PrintSheet from "../lib/printSheet";
 import { useZplImportExport } from "./useZplImportExport";
 import { useLabelStore } from "../store/labelStore";
+import { saveErrorMessage } from "../lib/fileDialogs";
+import type { PlaceholderSaveOutcome } from "../lib/placeholderExport";
 import type { Page } from "@zplab/core/types/Group";
 import type { Variable } from "@zplab/core/types/Variable";
 
@@ -49,6 +51,8 @@ beforeEach(() => {
     previewMode: { status: "idle" },
     outputSource: "label",
     keepExportMetadata: false,
+    placeholderPattern: "{{*}}",
+    userError: null,
   });
 });
 
@@ -66,6 +70,52 @@ describe("direct-print ZPL and the sidecar setting", () => {
     useLabelStore.setState({ keepExportMetadata: true });
     const { result } = renderHook(() => useZplImportExport({ current: null }));
     expect(result.current.currentZpl()).toContain("^FXZPLab:");
+  });
+});
+
+describe("a placeholder export", () => {
+  const exported = async () => {
+    const { result } = renderHook(() => useZplImportExport({ current: null }));
+    let outcome: PlaceholderSaveOutcome | undefined;
+    await act(async () => {
+      outcome = await result.current.handleExportPlaceholders("^XA^XZ", "<*>");
+    });
+    return outcome;
+  };
+
+  it("remembers the pattern and ends the export once the file is written", async () => {
+    expect(await exported()).toBe("saved");
+    expect(saveTextFile).toHaveBeenCalledWith("^XA^XZ", expect.objectContaining({ filename: "label-placeholders.zpl" }));
+    expect(useLabelStore.getState().placeholderPattern).toBe("<*>");
+  });
+
+  it("keeps the remembered pattern when the save is cancelled", async () => {
+    saveTextFile.mockResolvedValueOnce(false);
+    expect(await exported()).toBe("cancelled");
+    expect(useLabelStore.getState().placeholderPattern).toBe("{{*}}");
+  });
+
+  it("leaves a newly opened dialog alone when an earlier save settles", async () => {
+    let settle: (wrote: boolean) => void = () => undefined;
+    saveTextFile.mockReturnValueOnce(new Promise<boolean>((resolve) => (settle = resolve)));
+    const { result } = renderHook(() => useZplImportExport({ current: null }));
+    act(() => result.current.openPlaceholderExport());
+    let saved: Promise<unknown> = Promise.resolve();
+    act(() => void (saved = result.current.handleExportPlaceholders("^XA^XZ", "<*>")));
+    act(() => result.current.closePlaceholderExport());
+    act(() => result.current.openPlaceholderExport());
+    await act(async () => {
+      settle(true);
+      await saved;
+    });
+    expect(result.current.showPlaceholderExport).toBe(true);
+  });
+
+  it("reports a file that cannot be written", async () => {
+    saveTextFile.mockRejectedValueOnce(new Error("disk full"));
+    expect(await exported()).toBe("failed");
+    expect(useLabelStore.getState().userError?.message).toBe(saveErrorMessage);
+    expect(useLabelStore.getState().placeholderPattern).toBe("{{*}}");
   });
 });
 

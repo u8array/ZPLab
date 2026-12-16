@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Socket } from "node:net";
-import { demoLabel, designFile } from "@zplab/headless/testing";
+import { demoLabel, designFile, reshapedDemoLabel } from "@zplab/headless/testing";
 import { createApp } from "./app.js";
 import type { Printer } from "./printers.js";
 import { deadPrinter, received, stubPrinter } from "./printerStub.js";
@@ -366,5 +366,112 @@ describe("printer routes", () => {
     expect(query.responses["200"]!.content["application/x-ndjson"]!.schema).toEqual({ $ref: "#/components/schemas/PrinterReplyLine" });
     expect(paths["/api/v1/printers/{id}/send"]!.post.responses["200"]!.content["application/json"]!.schema).toEqual({ $ref: "#/components/schemas/PrinterSendResult" });
     for (const route of ["send", "query"]) expect(paths[`/api/v1/printers/{id}/${route}`]!.post.responses["404"], route).toBeDefined();
+  });
+});
+
+describe("the placeholder export", () => {
+  it("writes each variable as a placeholder, double braces by default", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: {} });
+    expect(r.status).toBe(200);
+    expect(r.json.zpl).toContain("^FD{{bezeichnung}}^FS");
+    expect(r.json.zpl).toContain("^FDPreis: {{preis}}^FS");
+    expect(r.json.zpl).not.toMatch(/\^F[NE]/);
+  });
+
+  it("takes the caller's pattern", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: { pattern: "<<*>>" } });
+    expect(r.status).toBe(200);
+    expect(r.json.zpl).toContain("^FD<<bezeichnung>>^FS");
+  });
+
+  it("refuses a pattern that would start a command and reports its kind", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: { pattern: "^XZ^XA*^XZ" } });
+    expect(r.status).toBe(400);
+    expect(r.json).toEqual({ ok: false, errors: ["placeholders.pattern must not contain ^ or ~"], patternIssue: "commandChar" });
+  });
+
+  it("refuses a pattern longer than 64 characters", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: { pattern: `${"{".repeat(100_000)}*${"}".repeat(100_000)}` } });
+    expect(r.status).toBe(400);
+    expect(r.json).toEqual({ ok: false, errors: ["placeholders.pattern must not be longer than 64 characters"], patternIssue: "tooLong" });
+  });
+
+  it("refuses a pattern that is not a string", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: { pattern: 7 } });
+    expect(r.status).toBe(400);
+    expect(r.json.ok).toBe(false);
+    expect(r.json.errors).toHaveLength(1);
+    expect((r.json.errors as string[])[0]).toMatch(/^placeholders\.pattern: /);
+    expect(r.json).not.toHaveProperty("patternIssue");
+  });
+
+  it("refuses the option as a flag and names a key it does not take", async () => {
+    const flag = await post("/export", { designFile: demoLabel, placeholders: true });
+    expect(flag.status).toBe(400);
+    expect((flag.json.errors as string[])[0]).toMatch(/^placeholders: /);
+    const stray = await post("/export", { designFile: demoLabel, placeholders: { patern: "<<*>>" } });
+    expect(stray.status).toBe(400);
+    expect(stray.json.errors).toEqual(['placeholders: unknown key "patern". placeholders takes pattern.']);
+  });
+
+  it("refuses the option together with a batch", async () => {
+    const r = await post("/export", { designFile: demoLabel, placeholders: {}, batch: { headers: ["preis"], rows: [["1,99"]] } });
+    expect(r.status).toBe(400);
+    expect(r.json).toEqual({
+      ok: false,
+      errors: ["placeholders and batch exclude each other, as a batch fills in the values that placeholders leave to the host"],
+      optionIssue: "placeholdersWithBatch",
+    });
+  });
+
+  it("refuses a design it cannot carry and reports each refusal as a kind", async () => {
+    const r = await post("/export", { designFile: reshapedDemoLabel, placeholders: {} });
+    expect(r.status).toBe(400);
+    expect(r.json.refusals).toEqual([{ pageIndex: 0, objectId: "kurz", kind: "reshapedData" }]);
+    expect(r.json.errors).toHaveLength(1);
+    expect((r.json.errors as string[])[0]).toMatch(/^page 1, kurz: /);
+    expect(r.json).not.toHaveProperty("zpl");
+    expect((await post("/export", { designFile: reshapedDemoLabel })).status).toBe(200);
+  });
+
+  it("names the kept metadata or the ZPL as the place a pattern occurs outside the fields", async () => {
+    const kept = await post("/export", { designFile: demoLabel, placeholders: { pattern: "{*}" }, metadata: true });
+    expect(kept.status).toBe(400);
+    expect(kept.json.refusals).toEqual([{ kind: "patternInMetadata" }]);
+    expect((await post("/export", { designFile: demoLabel, placeholders: { pattern: "{*}" } })).status).toBe(200);
+    const command = await post("/export", { designFile: demoLabel, placeholders: { pattern: "FO*%" }, metadata: true });
+    expect(command.json.refusals).toEqual([{ kind: "patternInZpl" }]);
+  });
+
+  it("documents the option and its refusal", async () => {
+    const doc = await get("/openapi.json", null);
+    interface Schema { type?: string; properties?: Record<string, Schema>; additionalProperties?: boolean; required?: string[]; enum?: string[]; items?: Schema; description?: string; $ref?: string }
+    interface Op { post: { requestBody: { content: Record<string, { schema: Schema }> }; responses: Record<string, { content: Record<string, { schema: Schema }> }> } }
+    const paths = doc.json.paths as Record<string, Op>;
+    const schemas = (doc.json.components as { schemas: Record<string, Schema> }).schemas;
+    const option = paths["/api/v1/export"]!.post.requestBody.content["application/json"]!.schema.properties!.placeholders!;
+    expect(option.type).toBe("object");
+    expect(option.additionalProperties).toBe(false);
+    expect(option.required).toBeUndefined();
+    expect(option.properties!.pattern!.type).toBe("string");
+    expect(option.description).toContain("host system");
+    expect(option.properties!.pattern!.description).toContain("{{*}}");
+
+    expect(paths["/api/v1/export"]!.post.responses["400"]!.content["application/json"]!.schema).toEqual({ $ref: "#/components/schemas/ExportZplError" });
+    expect(paths["/api/v1/validate"]!.post.responses["400"]!.content["application/json"]!.schema).toEqual({ $ref: "#/components/schemas/ToolError" });
+    const described = (path: string) => (paths[path]!.post.responses["400"] as { description?: string }).description;
+    expect(described("/api/v1/export")).toBe("What the input lacks, or why the design cannot be exported");
+    expect(described("/api/v1/validate")).toBe("What the input lacks");
+    const refusal = schemas.ExportZplError!;
+    expect(refusal.required).toEqual(["ok", "errors"]);
+    const bad = await post("/export", { designFile: demoLabel, placeholders: { pattern: "{{}}" } });
+    expect(refusal.properties!.patternIssue!.enum).toContain(bad.json.patternIssue);
+    const both = await post("/export", { designFile: demoLabel, placeholders: {}, batch: { headers: ["preis"], rows: [["1,99"]] } });
+    expect(refusal.properties!.optionIssue!.enum).toContain(both.json.optionIssue);
+    const refused = await post("/export", { designFile: reshapedDemoLabel, placeholders: {} });
+    const answered = refused.json.refusals as Record<string, string>[];
+    expect(Object.keys(refusal.properties!.refusals!.items!.properties!)).toEqual(expect.arrayContaining(answered.flatMap((row) => Object.keys(row))));
+    expect(refusal.properties!.refusals!.items!.properties!.kind!.enum).toEqual(expect.arrayContaining(answered.map((row) => row.kind)));
+    expect(refusal.properties!.refusals!.items!.properties!.kind!.enum).toEqual(expect.arrayContaining(["patternInZpl", "patternInMetadata"]));
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, SERVER_INSTRUCTIONS } from "./server";
-import { demoLabel } from "@zplab/headless/testing";
+import { demoLabel, reshapedDemoLabel } from "@zplab/headless/testing";
 
 async function connect(hosted = false): Promise<Client> {
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
@@ -30,16 +30,16 @@ describe("server handshake", () => {
   });
 });
 
-describe("an argument at the wrong level", () => {
-  const call = async (client: Client, name: string, args: Record<string, unknown>) => {
-    try {
-      const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
-      return { refused: res.isError === true, text: res.content[0]?.text ?? "" };
-    } catch (e) {
-      return { refused: true, text: e instanceof Error ? e.message : String(e) };
-    }
-  };
+const call = async (client: Client, name: string, args: Record<string, unknown>) => {
+  try {
+    const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
+    return { refused: res.isError === true, text: res.content[0]?.text ?? "" };
+  } catch (e) {
+    return { refused: true, text: e instanceof Error ? e.message : String(e) };
+  }
+};
 
+describe("an argument at the wrong level", () => {
   it("is refused by name, with where it belongs, instead of failing the fields that were sent", async () => {
     // Replays the ticket: the design's fields landed next to designFile.
     const spilled = await call(await connect(true), "validate_draft", { designFile: { pages: [] }, schemaVersion: 6, variables: [], widthMm: 100, heightMm: 60 });
@@ -150,5 +150,74 @@ describe("a hosted server", () => {
     expect(instructions).toContain("Offer once");
     expect(instructions).toContain("without asking again");
     expect(instructions).toContain("Ask before open_in_app");
+  });
+});
+
+describe("export_zpl with placeholders", () => {
+  interface Answer { ok: boolean; zpl?: string; errors?: string[]; optionIssue?: string; patternIssue?: string; refusals?: unknown[] }
+  const exportWith = async (args: Record<string, unknown>) => {
+    const r = await call(await connect(), "export_zpl", { designFile: demoLabel, ...args });
+    return r.refused ? { thrown: r.text } : { answer: JSON.parse(r.text) as Answer };
+  };
+
+  it("lists the option with a string pattern and a description", async () => {
+    const { tools } = await (await connect()).listTools();
+    const tool = tools.find((t) => t.name === "export_zpl");
+    const schema = tool?.inputSchema as unknown as { properties: { placeholders: { type: string; additionalProperties: boolean; description: string; properties: { pattern: { type: string; description: string } } } } };
+    expect(schema.properties.placeholders.type).toBe("object");
+    expect(schema.properties.placeholders.additionalProperties).toBe(false);
+    expect(schema.properties.placeholders.properties.pattern.type).toBe("string");
+    expect(schema.properties.placeholders.description).toContain("host system");
+    expect(schema.properties.placeholders.properties.pattern.description).toContain("{{*}}");
+    expect(tool?.description).toContain("not a label to print as it is");
+    expect(SERVER_INSTRUCTIONS).toContain("With `placeholders` it returns ZPL in which each variable is a placeholder");
+    expect(tool?.description).toContain("refusals");
+  });
+
+  it("writes each variable as a placeholder, double braces by default", async () => {
+    const plain = (await exportWith({ placeholders: {} })).answer;
+    expect(plain?.ok).toBe(true);
+    expect(plain?.zpl).toContain("^FD{{bezeichnung}}^FS");
+    expect(plain?.zpl).not.toMatch(/\^F[NE]/);
+    expect((await exportWith({ placeholders: { pattern: "<<*>>" } })).answer?.zpl).toContain("^FDPreis: <<preis>>^FS");
+  });
+
+  it("refuses a pattern that would start a command and reports its kind", async () => {
+    expect((await exportWith({ placeholders: { pattern: "~JA*~" } })).answer).toEqual({ ok: false, errors: ["placeholders.pattern must not contain ^ or ~"], patternIssue: "commandChar" });
+  });
+
+  it("refuses a pattern that is not a string and names its path", async () => {
+    const r = await exportWith({ placeholders: { pattern: 7 } });
+    expect(r.answer).toBeUndefined();
+    expect(r.thrown).toContain("placeholders");
+    expect(r.thrown).toContain("pattern");
+  });
+
+  it("refuses the option as a flag and names a key it does not take", async () => {
+    expect((await exportWith({ placeholders: true })).thrown).toContain("placeholders");
+    expect((await exportWith({ placeholders: { patern: "<<*>>" } })).thrown).toContain('unknown key "patern". placeholders takes pattern.');
+  });
+
+  it("refuses the option together with a batch", async () => {
+    expect((await exportWith({ placeholders: {}, batch: { headers: ["preis"], rows: [["1,99"]] } })).answer).toEqual({
+      ok: false,
+      errors: ["placeholders and batch exclude each other, as a batch fills in the values that placeholders leave to the host"],
+      optionIssue: "placeholdersWithBatch",
+    });
+  });
+
+  it("refuses a design it cannot carry and reports each refusal as a kind", async () => {
+    const r = (await exportWith({ designFile: reshapedDemoLabel, placeholders: {} })).answer;
+    expect(r?.ok).toBe(false);
+    expect(r?.refusals).toEqual([{ pageIndex: 0, objectId: "kurz", kind: "reshapedData" }]);
+    expect(r?.errors?.[0]).toMatch(/^page 1, kurz: /);
+    expect(r).not.toHaveProperty("zpl");
+    expect((await exportWith({ designFile: reshapedDemoLabel })).answer?.ok).toBe(true);
+  });
+
+  it("names the kept metadata or the ZPL as the place a pattern occurs outside the fields", async () => {
+    expect((await exportWith({ placeholders: { pattern: "{*}" }, metadata: true })).answer?.refusals).toEqual([{ kind: "patternInMetadata" }]);
+    expect((await exportWith({ placeholders: { pattern: "{*}" } })).answer?.ok).toBe(true);
+    expect((await exportWith({ placeholders: { pattern: "FO*%" }, metadata: true })).answer?.refusals).toEqual([{ kind: "patternInZpl" }]);
   });
 });

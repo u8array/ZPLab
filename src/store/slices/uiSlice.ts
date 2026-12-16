@@ -18,6 +18,7 @@ import { generateMcpToken } from '../../lib/mcpServer';
 import { currentObjects, selectEditorFrozen, selectEffectivePreviewProvider } from '../labelStore.selectors';
 import { findObjectById, hasLockedAncestor } from '@zplab/core/types/Group';
 import { getEntry } from '@zplab/core/registry';
+import { DEFAULT_HOST_PLACEHOLDER_PATTERN } from '@zplab/core/lib/hostPlaceholder';
 import { NO_RULER_GUIDES, type RulerGuides } from '../../lib/rulerGuides';
 
 import { newId } from "@zplab/core/lib/ids";
@@ -160,6 +161,8 @@ export interface UiSlice {
   showZplCommands: boolean;
   /** Keep ZPLab's ^FX metadata in exported ZPL so it reads back losslessly; off by default. */
   keepExportMetadata: boolean;
+  /** The pattern of the last placeholder export. */
+  placeholderPattern: string;
   /** Desktop-only opt-in for the local MCP loopback server. Off by default so
    *  no port opens unless the user asks; persisted like other prefs. */
   mcpServerEnabled: boolean;
@@ -242,6 +245,7 @@ export interface UiSlice {
   togglePaletteEditing: () => void;
   setShowZplCommands: (show: boolean) => void;
   setKeepExportMetadata: (on: boolean) => void;
+  setPlaceholderPattern: (pattern: string) => void;
   /** Persist the enable flag; generates a token on first enable so the section
    *  never starts the server tokenless. Does not start/stop the server itself
    *  (that side effect is orchestrated by the useMcpServer hook). */
@@ -310,6 +314,7 @@ type UiPrefs = Pick<
   | 'paletteEditing'
   | 'showZplCommands'
   | 'keepExportMetadata'
+  | 'placeholderPattern'
   | 'mcpServerEnabled'
   | 'mcpServerPort'
 >;
@@ -333,6 +338,7 @@ function defaultUiPrefs(): UiPrefs {
     paletteEditing: false,
     showZplCommands: false,
     keepExportMetadata: false,
+    placeholderPattern: DEFAULT_HOST_PLACEHOLDER_PATTERN,
     mcpServerEnabled: false,
     mcpServerPort: DEFAULT_MCP_PORT,
   };
@@ -511,6 +517,7 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
   setRulerGuides: (guides) => set({ rulerGuides: guides }),
   setShowZplCommands: (show) => set({ showZplCommands: show }),
   setKeepExportMetadata: (on) => set({ keepExportMetadata: on }),
+  setPlaceholderPattern: (pattern) => set({ placeholderPattern: pattern }),
   setMcpServerEnabled: (enabled) => set({ mcpServerEnabled: enabled }),
   setMcpServerPort: (port) => set({ mcpServerPort: port }),
   regenerateMcpToken: () => {

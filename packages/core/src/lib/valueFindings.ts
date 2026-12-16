@@ -1,11 +1,13 @@
 import { barcodeEncodeFindingsCore, type EncodeEnv, type EncodeVerdict } from "./barcodeEncodePreflight";
-import { markerValueFindings, type PreflightFinding } from "./preflight";
+import { gs1HostDefaultFindings, markerValueFindings, type PreflightFinding } from "./preflight";
 import type { LeafObject } from "../registry";
 import { recordsRead, type ColumnMapping } from "../types/Variable";
 
 export interface ValueEnv extends EncodeEnv {
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null;
   columnMapping: ColumnMapping | null;
+  /** The export writes no ^FN slot and no ^FE. */
+  slotless?: boolean;
 }
 
 /** The findings a value can raise, from the marker values and the encode of the printed value.
@@ -18,8 +20,13 @@ export function valueFindings(
   env: ValueEnv,
   encode: (leaf: LeafObject, resolved: LeafObject) => EncodeVerdict,
 ): PreflightFinding[] {
+  const markerLeaves = recordsRead(env.variables) > 1 ? row : leaves;
+  const encoded = barcodeEncodeFindingsCore(reached, env, encode);
+  // The encode error already names a default value the encoder refuses.
+  const refused = new Set(encoded.filter((f) => f.kind === "renderFailed").map((f) => f.objectId));
   return [
-    ...markerValueFindings(recordsRead(env.variables) > 1 ? row : leaves, { variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping }),
-    ...barcodeEncodeFindingsCore(reached, env, encode),
+    ...markerValueFindings(markerLeaves, { variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping, slotless: env.slotless }),
+    ...(env.slotless ? gs1HostDefaultFindings(markerLeaves, env.variables).filter((f) => !refused.has(f.objectId)) : []),
+    ...encoded,
   ];
 }
