@@ -109,6 +109,9 @@ export function describeFinding(
   if (f.kind === 'rowSlotRenumbered') {
     return { title: tr.rowSlotRenumberedTitleFmt.replace('{fn}', '^FN'), detail: f.command };
   }
+  if (f.kind === 'composedSlot') {
+    return { title: tr.composedSlotTitle, detail: f.command };
+  }
   if (f.kind === 'rowDefaultDropped') {
     return { title: tr.rowDefaultDroppedTitle, detail: f.command };
   }

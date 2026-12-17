@@ -10,6 +10,7 @@ const full: Page = {
   jmDensity: "B",
   storedFormatPath: "R:A.ZPL",
   storedFormatDelivery: "setup",
+  storedFormatSlots: "forms",
   hostCommands: ["~HS"],
   overlay: buildBlockOverlay("^XA^XZ", [], { regenSafe: true }),
 };
@@ -25,6 +26,7 @@ describe("Page keys", () => {
     expect(folded.jmDensity).toBe("B");
     expect(folded.storedFormatPath).toBe("R:A.ZPL");
     expect(folded.storedFormatDelivery).toBe("setup");
+    expect(folded.storedFormatSlots).toBe("forms");
     expect(folded.hostCommands).toEqual(["~HS"]);
     expect(folded).not.toHaveProperty("overlay");
   });
@@ -37,6 +39,7 @@ describe("Page keys", () => {
     expect(copy.hostCommands).toEqual(["~HS"]);
     expect(copy.storedFormatPath).toBeUndefined();
     expect(copy.storedFormatDelivery).toBeUndefined();
+    expect(copy.storedFormatSlots).toBeUndefined();
     expect(copy.overlay).toBeUndefined();
   });
 });

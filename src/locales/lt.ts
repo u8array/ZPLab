@@ -1220,6 +1220,7 @@ const lt = {
     fnRenumberedTitleFmt: 'Bendras {fn} lizdas su kitokia numatytąja reikšme arba raginimu: laukas perkeltas į laisvą lizdą',
     fnDefaultDroppedTitleFmt: 'Visi {fn} lizdai užimti: šis laukas perima pirmojo puslapio numatytąją reikšmę ir raginimą',
     rowSlotRenumberedTitleFmt: '{fn} numeris didesnis nei 99: laukas perkeltas į laisvą lizdą',
+    composedSlotTitle: 'Laukas kiekvienai duomenų eilutei turėjo savo galutinį tekstą: jis grįžta kaip atskiras kintamasis',
     rowDefaultDroppedTitle: 'Vėlesnė eilės etiketė turi savo numatytąją reikšmę arba raginimą: ji perima pirmosios etiketės',
     mixedGeoTitle: 'Keli etikečių dydžiai: vėlesni puslapiai naudoja pirmąjį dydį',
     mixedGeoDetailFmt: '{cmds} skiriasi tarp blokų ({detail})',

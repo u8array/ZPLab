@@ -161,7 +161,9 @@ export function createCloseField(
     // The ^FX hint is untrusted: reject marker-unsafe / reserved names (e.g.
     // `clock:Y`, `sku»oops`) so the content-marker model stays consistent.
     const hinted = variableNameFromComment(commentHint);
-    const base = hinted && isValidVariableName(hinted) ? hinted : defaultVariableName(fnNumber);
+    const named = hinted !== null && isValidVariableName(hinted) ? hinted : undefined;
+    if (named !== undefined) s.fnNames.set(fnNumber, named);
+    const base = named ?? defaultVariableName(fnNumber);
     const v: Variable = {
       id: newId(),
       name: claimVariableName(s, base),
@@ -172,6 +174,7 @@ export function createCloseField(
     return v;
   };
 
+  const embedded = new Set<number>();
   // Bootstrap Variables for FNs referenced by embeds before marker substitution.
   const applyFnEmbeds = (payload: string): string => {
     // Closed `<e><n><e>` only; a naked `<e><digits>` would dangle phantom Variables.
@@ -192,7 +195,10 @@ export function createCloseField(
       seen.add(n);
     }
     if (seen.size === 0) return payload;
-    for (const n of seen) upsertVariable(n, "");
+    for (const n of seen) {
+      embedded.add(n);
+      upsertVariable(n, "");
+    }
     // Same per-format scope as the lookup: embeds reference this page's slots.
     const fnToName = new Map(
       variables.slice(s.varScopeStart).map((v) => [v.fnNumber, v.name]),
@@ -210,6 +216,8 @@ export function createCloseField(
   };
 
   const flushField = () => {
+    embedded.clear();
+    s.fieldSlots = undefined;
     // ZD230-measured: a positioned ^FN without a font command prints in the ^CF default font. Only a
     // field parked off-label is the declaration the generator hides there.
     if (!s.field.fieldType && s.comment.fnNumber !== null && s.field.openedAt !== null
@@ -237,6 +245,7 @@ export function createCloseField(
           if (recallValue === undefined && s.field.pendingHexControl) s.declaredHexControl.set(s.comment.fnNumber, s.field.pendingHexControl);
         }
         s.declaredFns.add(s.comment.fnNumber);
+        if (s.recall === null) s.bareFns.add(s.comment.fnNumber);
         s.comment.fnNumber = null;
         s.comment.fnComment = undefined;
       }
@@ -747,6 +756,9 @@ export function createCloseField(
     const lastSerialisable = !!justPushed && !lastGs1
       && !!getEntry(justPushed.type)?.serialisable;
     if (s.field.snPending && lastGs1) notePartial(s.result, `^${s.field.snMode}`);
+
+    const fn = s.comment.fnNumber;
+    if (fn !== null || embedded.size > 0) s.fieldSlots = { ...(fn !== null ? { fn } : {}), ...(embedded.size > 0 ? { embeds: [...embedded] } : {}) };
 
     // Bind pending ^FN slot; existing Variable for same fnNumber is reused.
     if (s.comment.fnNumber !== null) {

@@ -1982,6 +1982,7 @@ describe("a stored format on the wire", () => {
   it("rides create_draft into export_zpl as the head's ^DF", () => {
     const draft = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, storedFormatPath: "E:JOB.ZPL", objects: [{ type: "text", id: "t", x: 1, y: 1, props: { content: "hi" } }] }));
     expect(draft.designFile.pages[0]?.storedFormatPath).toBe("E:JOB.ZPL");
+    expect(draft.designFile.pages[0]?.storedFormatSlots).toBe("forms");
     expect(ok(exportZpl(draft.designFile)).zpl.startsWith("^XA\n^DFE:JOB.ZPL\n")).toBe(true);
     expect(ok(validateDraft(draft.designFile)).ok).toBe(true);
   });
@@ -2006,6 +2007,48 @@ describe("a stored format on the wire", () => {
     file.pages.push({ objects: first.objects.map((o) => ({ ...o, id: `${o.id}2` })), storedFormatPath: "R:B.ZPL" } as never);
     const zpl = ok(exportZpl(file)).zpl;
     expect(zpl.split("\n").filter((l) => l.startsWith("^DF"))).toEqual(["^DFE:A.ZPL", "^DFR:B.ZPL"]);
+  });
+
+  it("reports no encoding conflict for a batch that gives a text field and a QR code a slot each", () => {
+    const objects = [{ type: "text", x: 40, y: 40, props: { content: "«tag»" } }, { type: "qrcode", x: 40, y: 200, props: { content: "«tag»" } }];
+    const draft = ok(createDraft({ widthMm: 100, heightMm: 60, dpmm: 8, objects }));
+    const file = { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue: "A1" }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+    const exported = ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], ["R2"]] } }));
+    expect(exported.zpl).toContain("^FN2001^FDQA,R1^FS");
+    expect(exported.warnings ?? []).toEqual([]);
+  });
+});
+
+describe("the encoding conflict export_zpl reports is the one of the job it writes", () => {
+  const batch = { headers: ["asset"], rows: [["R1"], ["R2"]] };
+  const fileOf = (objects: Parameters<typeof createDraft>[0]["objects"], defaultValue: string) => {
+    const draft = ok(createDraft({ widthMm: 100, heightMm: 150, dpmm: 8, objects }));
+    return { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+  };
+  const conflicting = (report: { warnings?: { objectId: string; detail?: string }[] }): string[] =>
+    (report.warnings ?? []).filter((w) => w.detail?.includes("encode it differently")).map((w) => w.objectId);
+
+  it("names a mixed field beside a QR code for the inline export and not for the batch that composes it", () => {
+    const file = fileOf([{ type: "text", id: "mixed", x: 40, y: 40, props: { content: "x«tag»y" } }, { type: "qrcode", id: "qr", x: 40, y: 200, props: { content: "«tag»" } }], "A1");
+    expect(conflicting(ok(exportZpl(file)))).toEqual(["mixed", "qr"]);
+    const batched = ok(exportZpl(file, { batch }));
+    expect(batched.zpl).toContain("^FN8001^FDxR1y^FS");
+    expect(conflicting(batched)).toEqual([]);
+    expect(conflicting(ok(validateDraft(file)))).toEqual(["mixed", "qr"]);
+  });
+
+  it("names the fields that share a slot beyond the bands for the batch and not for the inline export", () => {
+    const forms = [
+      { type: "text", id: "txt", x: 40, y: 40, props: { content: "«tag»" } },
+      { type: "qrcode", id: "qr", x: 40, y: 100, props: { content: "«tag»" } },
+      { type: "text", id: "fb", x: 40, y: 300, props: { content: "«tag»", blockWidth: 200 } },
+      { type: "aztec", id: "aztec", x: 40, y: 500, props: { content: "«tag»" } },
+      { type: "gs1databar", id: "bar", x: 40, y: 800, props: { content: "«tag»", symbology: 6 } },
+    ];
+    const file = fileOf(forms, "a\nb");
+    expect(conflicting(ok(exportZpl(file)))).toEqual([]);
+    expect(conflicting(ok(exportZpl(file, { batch })))).toEqual(["txt", "fb"]);
+    expect(conflicting(ok(validateDraft(file)))).toEqual(["txt", "fb"]);
   });
 });
 

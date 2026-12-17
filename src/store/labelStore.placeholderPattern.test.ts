@@ -5,7 +5,7 @@ describe("the placeholder pattern of a stored session", () => {
   it("falls back to the default when a stored session lacks the pattern", async () => {
     localStorage.clear();
     const state = { label: { widthMm: 100, heightMm: 150, dpmm: 8 }, printerProfile: {}, variables: [], pages: [{ objects: [] }], currentPageIndex: 0 };
-    localStorage.setItem("zpl-designer-session", JSON.stringify({ state, version: 22 }));
+    localStorage.setItem("zpl-designer-session", JSON.stringify({ state, version: 23 }));
     vi.resetModules();
     const { useLabelStore } = await import("./labelStore");
     expect(useLabelStore.persist.hasHydrated()).toBe(true);
@@ -16,7 +16,7 @@ describe("the placeholder pattern of a stored session", () => {
   it("restores the stored pattern", async () => {
     localStorage.clear();
     const state = { label: { widthMm: 100, heightMm: 150, dpmm: 8 }, printerProfile: {}, variables: [], pages: [{ objects: [] }], currentPageIndex: 0, placeholderPattern: "<*>" };
-    localStorage.setItem("zpl-designer-session", JSON.stringify({ state, version: 22 }));
+    localStorage.setItem("zpl-designer-session", JSON.stringify({ state, version: 23 }));
     vi.resetModules();
     const { useLabelStore } = await import("./labelStore");
     expect(useLabelStore.getState().placeholderPattern).toBe("<*>");

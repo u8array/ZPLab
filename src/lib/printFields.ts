@@ -54,7 +54,8 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
     // Only a field of an asked variable shows a finding, so the encoder runs on that field alone.
     const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, row.variables).some((v) => askedIds.has(baseVariableOf(v).id))).map((leaf) => leaf.id));
     for (const leaf of leaves) for (const v of fieldVariableRefs(leaf, row.variables)) read.add(baseVariableOf(v).id);
-    const findings = valueFindings(leaves, leaves, leaves, { variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
+    const job = writesEveryRecord(route) && batch ? "batch" : "inline";
+    const findings = valueFindings(leaves, leaves, leaves, { label: pageLabel, job, variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));

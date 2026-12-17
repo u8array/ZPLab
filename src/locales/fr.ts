@@ -1220,6 +1220,7 @@ const fr = {
     fnRenumberedTitleFmt: 'Emplacement {fn} partagé avec une valeur par défaut ou une invite différente : champ déplacé vers un emplacement libre',
     fnDefaultDroppedTitleFmt: "Tous les emplacements {fn} occupés : ce champ reprend la valeur par défaut et l'invite de la première page",
     rowSlotRenumberedTitleFmt: 'Numéro {fn} supérieur à 99 : champ déplacé vers un emplacement libre',
+    composedSlotTitle: 'Le champ contenait son texte définitif pour chaque ligne de données : il revient comme une variable à part',
     rowDefaultDroppedTitle: 'Une étiquette suivante de la rangée a une valeur par défaut ou une invite propre : elle reprend celles de la première étiquette',
     mixedGeoTitle: "Plusieurs formats d'étiquette : les pages suivantes utilisent le premier format",
     mixedGeoDetailFmt: '{cmds} diffèrent entre les blocs ({detail})',

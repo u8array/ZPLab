@@ -3,6 +3,9 @@ import type { LabelConfig } from './LabelConfig';
 import type { LabelObjectBase } from './LabelObject';
 import type { HostPlaceholderPattern } from '../lib/hostPlaceholder';
 
+/** How each slot writes its value, by the number of the slot. */
+export type SlotWrites = ReadonlyMap<number, (payload: string) => string>;
+
 export interface TransformContext {
   /** Konva scaleX from the transform end. */
   sx: number;
@@ -40,6 +43,10 @@ export interface ZplEmitContext {
    *  for them or the template data wins, for placed fields and ^FE embeds
    *  alike (ZD230-measured, #407; Labelary cannot referee the embed case). */
   bareFnSlots?: ReadonlySet<number>;
+  /** How a slot writes its value where a plan gives it one form. */
+  slotWrites?: SlotWrites;
+  /** The variables, by number, that hold finished field data for a block no recall fills. */
+  plainFields?: ReadonlySet<number>;
   /** A placeholder export: every variable goes out as this pattern around its name in a plain ^FD. */
   placeholderExport?: { pattern: HostPlaceholderPattern };
   /** The generator supplies printerAnchoredX here because the measuring kernel imports the registry. */

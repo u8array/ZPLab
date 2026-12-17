@@ -1220,6 +1220,7 @@ const ko = {
     fnRenumberedTitleFmt: '기본값 또는 프롬프트가 다른 {fn} 슬롯을 공유: 필드가 빈 슬롯으로 이동되었습니다',
     fnDefaultDroppedTitleFmt: '모든 {fn} 슬롯이 사용 중: 이 필드는 첫 페이지의 기본값과 프롬프트를 이어받습니다',
     rowSlotRenumberedTitleFmt: '99를 넘는 {fn} 번호: 필드가 빈 슬롯으로 이동되었습니다',
+    composedSlotTitle: '필드가 데이터 행마다 최종 텍스트를 포함하고 있었습니다: 별도의 변수로 돌아옵니다',
     rowDefaultDroppedTitle: '행의 이후 라벨에 고유한 기본값 또는 프롬프트가 있음: 첫 라벨의 것을 이어받습니다',
     mixedGeoTitle: '여러 라벨 크기: 이후 페이지는 첫 번째 크기를 사용합니다',
     mixedGeoDetailFmt: '블록 간에 {cmds}이(가) 다릅니다 ({detail})',

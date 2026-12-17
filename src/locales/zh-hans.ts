@@ -1220,6 +1220,7 @@ const zhHans = {
     fnRenumberedTitleFmt: '共享的 {fn} 槽位默认值或提示文本不同：字段已移动到空闲槽位',
     fnDefaultDroppedTitleFmt: '所有 {fn} 槽位均已占用：该字段沿用第一页的默认值和提示文本',
     rowSlotRenumberedTitleFmt: '{fn} 编号超过 99：字段已移动到空闲槽位',
+    composedSlotTitle: '字段为每个数据行包含其最终文本：它作为一个独立变量返回',
     rowDefaultDroppedTitle: '行中后续标签有自己的默认值或提示文本：沿用第一个标签的',
     mixedGeoTitle: '存在多种标签尺寸：后续页面使用第一种尺寸',
     mixedGeoDetailFmt: '{cmds} 在各区块之间不同（{detail}）',

@@ -1220,6 +1220,7 @@ const sl = {
     fnRenumberedTitleFmt: 'Skupna reža {fn} z drugačno privzeto vrednostjo ali pozivom: polje premaknjeno v prosto režo',
     fnDefaultDroppedTitleFmt: 'Vse reže {fn} zasedene: to polje prevzame privzeto vrednost in poziv prve strani',
     rowSlotRenumberedTitleFmt: 'Številka {fn} nad 99: polje premaknjeno v prosto režo',
+    composedSlotTitle: 'Polje je za vsako vrstico podatkov vsebovalo svoje končno besedilo: vrne se kot samostojna spremenljivka',
     rowDefaultDroppedTitle: 'Poznejša etiketa vrste ima svojo privzeto vrednost ali poziv: prevzame tista prve etikete',
     mixedGeoTitle: 'Več velikosti nalepk: poznejše strani uporabljajo prvo velikost',
     mixedGeoDetailFmt: '{cmds} se razlikujejo med bloki ({detail})',

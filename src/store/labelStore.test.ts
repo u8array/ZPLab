@@ -983,6 +983,21 @@ describe('setPageStoredFormatPath', () => {
     expect(state().pages[1]?.storedFormatPath).toBe('E:JOB.ZPL');
   });
 
+  it('gives a page the slot layout of forms with its first path, keeps what it has through a rename and drops it with the path', () => {
+    useLabelStore.setState({ pages: [{ objects: [] }, { objects: [], storedFormatPath: 'E:OLD.ZPL' }], currentPageIndex: 0 });
+    state().setPageStoredFormatPath('E:JOB.ZPL');
+    expect(state().pages[0]?.storedFormatSlots).toBe('forms');
+    expect(currentPageLabel(state()).storedFormatSlots).toBe('forms');
+    state().setPageStoredFormatPath('E:NEW.ZPL');
+    expect(state().pages[0]?.storedFormatSlots).toBe('forms');
+    state().setPageStoredFormatPath(undefined);
+    expect(state().pages[0]).toEqual({ objects: [] });
+    useLabelStore.setState({ currentPageIndex: 1 });
+    state().setPageStoredFormatPath('E:NEXT.ZPL');
+    expect(state().pages[1]).toEqual({ objects: [], storedFormatPath: 'E:NEXT.ZPL' });
+    expect(currentPageLabel(state())).not.toHaveProperty('storedFormatSlots');
+  });
+
   it('sets the delivery of the current page only, and reads it back through the page label', () => {
     useLabelStore.setState({ pages: [{ objects: [] }, { objects: [], storedFormatPath: 'E:JOB.ZPL' }], currentPageIndex: 1 });
     state().setPageStoredFormatDelivery('setup');
@@ -1056,6 +1071,21 @@ describe('migrateLegacy: a main-era ^DF that only the overlay bytes carried', ()
     delete persisted.pages[0]?.overlay?.head;
     const migrated = migrateLegacy(persisted, 18) as typeof persisted;
     expect(migrated.pages[0]?.storedFormatPath).toBe('E:OLD.ZPL');
+  });
+});
+
+describe('migrateLegacy: a session whose overlays predate the slots the parser records', () => {
+  it('reads the slots off the bytes of each overlay saved before the parser recorded them', () => {
+    const imported = importZplText(['^XA', '^FN3^FDdeclared^FS', '^FO10,10^A0N,30,30^FN1^FDa^FS', '^FO10,90^A0N,30,30^FE^FDb #1#^FS', '^XZ'].join('\n'), 8);
+    const persisted = JSON.parse(JSON.stringify({ label: { widthMm: 50, heightMm: 30, dpmm: 8 }, pages: imported.pages, variables: imported.variables })) as {
+      pages: { overlay?: { bareSlots?: number[]; segments: { slots?: unknown }[] } }[];
+    };
+    const recorded = structuredClone(persisted.pages[0]?.overlay);
+    expect(recorded).toMatchObject({ bareSlots: [3], segments: [{}, { slots: { fn: 1 } }, {}, { slots: { embeds: [1] } }, {}] });
+    delete persisted.pages[0]?.overlay?.bareSlots;
+    for (const segment of persisted.pages[0]?.overlay?.segments ?? []) delete segment.slots;
+    const migrated = migrateLegacy(persisted, 22) as typeof persisted;
+    expect(migrated.pages[0]?.overlay).toEqual(recorded);
   });
 });
 

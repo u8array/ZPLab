@@ -1220,6 +1220,7 @@ const zhHant = {
     fnRenumberedTitleFmt: '共用的 {fn} 插槽預設值或提示文字不同：欄位已移至空閒插槽',
     fnDefaultDroppedTitleFmt: '所有 {fn} 插槽均已佔用：此欄位沿用第一頁的預設值和提示文字',
     rowSlotRenumberedTitleFmt: '{fn} 編號超過 99：欄位已移至空閒插槽',
+    composedSlotTitle: '欄位為每個資料列包含其最終文字：它作為一個獨立變數返回',
     rowDefaultDroppedTitle: '列中後續標籤有自己的預設值或提示文字：沿用第一個標籤的',
     mixedGeoTitle: '存在多種標籤尺寸：後續頁面使用第一種尺寸',
     mixedGeoDetailFmt: '{cmds} 在各區塊之間不同（{detail}）',

@@ -1,5 +1,5 @@
 import { exportableLeaves, type LabelObject } from "../types/Group";
-import { getEntry, usesPlainCode128Escape } from "../registry";
+import { getEntry, takesSlot, usesPlainCode128Escape } from "../registry";
 import { extractTemplateRefs } from "./fnTemplate";
 import { getObjectStringContent } from "./variableBinding";
 import { code128Mode } from "./code128Plan";
@@ -27,7 +27,7 @@ function sweepFnConsumers(
   // A non-exported consumer never prints, so it must not influence the sets.
   for (const leaf of exportableLeaves(objects)) {
     const c = getObjectStringContent(leaf);
-    if (c === undefined) continue;
+    if (c === undefined || !takesSlot(leaf, variables)) continue;
     const target = isModeDLeaf(leaf)
       ? modeD
       : isExpandedDatabarLeaf(leaf)

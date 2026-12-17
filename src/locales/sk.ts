@@ -1220,6 +1220,7 @@ const sk = {
     fnRenumberedTitleFmt: 'Zdieľaný slot {fn} s inou predvolenou hodnotou alebo výzvou: pole presunuté do voľného slotu',
     fnDefaultDroppedTitleFmt: 'Všetky sloty {fn} obsadené: toto pole preberá predvolenú hodnotu a výzvu prvej strany',
     rowSlotRenumberedTitleFmt: 'Číslo {fn} nad 99: pole presunuté do voľného slotu',
+    composedSlotTitle: 'Pole obsahovalo pre každý riadok dát svoj konečný text: vracia sa ako samostatná premenná',
     rowDefaultDroppedTitle: 'Neskoršia etiketa radu má vlastnú predvolenú hodnotu alebo výzvu: preberá tie z prvej etikety',
     mixedGeoTitle: 'Viacero veľkostí štítkov: neskoršie strany používajú prvú veľkosť',
     mixedGeoDetailFmt: '{cmds} sa medzi blokmi líšia ({detail})',

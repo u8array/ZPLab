@@ -26,7 +26,7 @@ import { createLabelConfigHandlers } from "./zplParser/handlers/labelConfig";
 import { createSetupScriptHandlers } from "./zplParser/handlers/setupScript";
 import { createUnitsHandler } from "./zplParser/handlers/units";
 import { createUnsupportedHandlers } from "./zplParser/handlers/unsupported";
-import { buildBlockOverlay, type BlockOverlay, type DfSpan, type FormatHead, type OverlayFrame, type JmSpan, type LinkedSpan } from "./zplOverlay/overlay";
+import { buildBlockOverlay, type BlockOverlay, type DfSpan, type FieldSlots, type FormatHead, type OverlayFrame, type JmSpan, type LinkedSpan } from "./zplOverlay/overlay";
 import type {
   Handler,
   ImportFinding,
@@ -220,13 +220,18 @@ function regenLossReason(
 
 /** Parse a ZPL II byte stream into an editable design model. `captureOverlay`
  *  builds a source-patch overlay (segments linking each object to its bytes;
- *  gaps preserved as raw) for byte-identical re-export. Off by default. */
+ *  gaps preserved as raw) for byte-identical re-export. Off by default.
+ *  `prefix` holds the prefix chars a block cut out of a longer stream opens under. */
 export function parseZPL(
   zpl: string,
   dpmm = 8,
-  opts: { captureOverlay?: boolean } = {},
+  opts: { captureOverlay?: boolean; prefix?: Pick<FormatHead, "caret" | "tilde"> } = {},
 ): ParsedZPL {
   const s = createParserState();
+  if (opts.prefix) {
+    s.format.caretChar = opts.prefix.caret;
+    s.format.tildeChar = opts.prefix.tilde ?? s.format.tildeChar;
+  }
   const tokens = tokenize(zpl, s.format);
   // partials stays behind s.result: the map is swapped at each page close
   // so per-format repeats of a command are re-reported on their own page.
@@ -244,8 +249,8 @@ export function parseZPL(
   const overlaySpans: LinkedSpan[] = [];
   const linkedIds = new Set<string>();
   const linkedFrames = new Map<string, OverlayFrame>();
-  const linkObject = (start: number, end: number, objectId: string, frame = pg.ovFrame) => {
-    overlaySpans.push({ start, end, link: { kind: "object", objectId } });
+  const linkObject = (start: number, end: number, objectId: string, frame = pg.ovFrame, slots?: FieldSlots) => {
+    overlaySpans.push({ start, end, link: { kind: "object", objectId, ...(slots ? { slots } : {}) } });
     linkedIds.add(objectId);
     if (frame) linkedFrames.set(objectId, frame);
   };
@@ -521,7 +526,7 @@ export function parseZPL(
             .slice(pg.span)
             .map((sp) => ({ ...sp, start: sp.start - pg.start, end: sp.end - pg.start })),
           // A dropped field's bytes would print again once the field behind them is gone.
-          { regenSafe: pageRegenSafe, frame, head: pg.head, openTail: pg.openTail, droppedField: unterminated.length > pg.unterminated },
+          { regenSafe: pageRegenSafe, frame, head: pg.head, openTail: pg.openTail, droppedField: unterminated.length > pg.unterminated, bareSlots: [...s.bareFns] },
         );
       } catch (err) {
         console.warn("buildBlockOverlay failed, dropping overlay for this page", err);
@@ -543,6 +548,7 @@ export function parseZPL(
       findings,
       // A question between two blocks rides the page whose ^XZ it followed.
       hostCommands: hostQuery.slice(pg.host).map((t) => t.canonical),
+      slotNames: new Map(s.fnNames),
       labelSize: { widthMm: w, heightMm: h },
       labelConfig: pageConfig,
       span: { start: pg.start, end },
@@ -777,7 +783,7 @@ export function parseZPL(
             pg.sawOriginlessField ||= pg.ovOriginless;
             pg.sawDrawnTagField ||= encodedTag;
           } else if (own) {
-            linkObject(closing, fieldEnd, own.id);
+            linkObject(closing, fieldEnd, own.id, pg.ovFrame, s.fieldSlots);
             pg.sawOriginlessField ||= pg.ovOriginless;
             pg.sawDrawnTagField ||= encodedTag;
           }

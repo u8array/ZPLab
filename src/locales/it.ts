@@ -1220,6 +1220,7 @@ const it = {
     fnRenumberedTitleFmt: 'Slot {fn} condiviso con un valore predefinito o un testo di richiesta diverso: campo spostato in uno slot libero',
     fnDefaultDroppedTitleFmt: 'Tutti gli slot {fn} occupati: questo campo prende il valore predefinito e il testo di richiesta della prima pagina',
     rowSlotRenumberedTitleFmt: 'Numero {fn} superiore a 99: campo spostato in uno slot libero',
+    composedSlotTitle: 'Il campo conteneva il suo testo finale per ogni riga di dati: ritorna come variabile a sé',
     rowDefaultDroppedTitle: 'Un’etichetta successiva della fila ha un valore predefinito o un testo di richiesta proprio: prende quelli della prima etichetta',
     mixedGeoTitle: 'Più dimensioni di etichetta: le pagine successive usano la prima dimensione',
     mixedGeoDetailFmt: '{cmds} differiscono tra i blocchi ({detail})',

@@ -1220,6 +1220,7 @@ const tr = {
     fnRenumberedTitleFmt: 'Farklı varsayılan değere veya isteme sahip paylaşılan {fn} yuvası: alan boş bir yuvaya taşındı',
     fnDefaultDroppedTitleFmt: 'Tüm {fn} yuvaları dolu: bu alan ilk sayfanın varsayılan değerini ve istemini alır',
     rowSlotRenumberedTitleFmt: "{fn} numarası 99'un üzerinde: alan boş bir yuvaya taşındı",
+    composedSlotTitle: 'Alan her veri satırı için son metnini içeriyordu: kendi başına bir değişken olarak geri gelir',
     rowDefaultDroppedTitle: 'Sıradaki sonraki bir etiketin kendi varsayılan değeri veya istemi var: ilk etiketinkileri alır',
     mixedGeoTitle: 'Birden fazla etiket boyutu: sonraki sayfalar ilk boyutu kullanır',
     mixedGeoDetailFmt: 'Bloklar arasında {cmds} farklılık gösteriyor ({detail})',

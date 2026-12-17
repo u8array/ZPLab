@@ -18,6 +18,7 @@ export type ImportFindingKind =
   | "fnDefaultDropped"
   | "rowSlotRenumbered"
   | "rowDefaultDropped"
+  | "composedSlot"
   | "mixedPageGeometry"
   | "unterminatedField"
   | "hexControl";
@@ -115,6 +116,8 @@ export interface ParsedPage {
    *  reset): page 0 equals block 0's config, which the single-label import
    *  reads so block-scoped fields like ^PQ can't leak from later blocks. */
   labelConfig: Partial<LabelConfig>;
+  /** The name the source gives a slot of the page, by the number of the slot. */
+  slotNames: ReadonlyMap<number, string>;
   /** The block's ^DF path, canonical; absent when it stores nothing. */
   storedFormatPath?: string;
   /** The block's first ^XF path as written. Absent when it recalls nothing. */

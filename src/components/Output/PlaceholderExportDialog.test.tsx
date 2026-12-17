@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { LabelObject } from "@zplab/core/types/Group";
+import { designAsPageLabel } from "@zplab/core/types/LabelConfig";
 import type { Variable } from "@zplab/core/types/Variable";
 import { markerValueFindings } from "@zplab/core/lib/preflight";
 import { importZplText } from "@zplab/core/lib/zplImportService";
@@ -109,7 +110,8 @@ describe("PlaceholderExportDialog", () => {
   it("shows no warning for a default value", () => {
     const wifi = { id: "q", type: "qrcode", x: 10, y: 10, rotation: 0, props: { content: "WIFI:T:WPA;S:«LOT»;;", magnification: 3, errorCorrection: "M", model: 2, rotation: "N" } } as LabelObject;
     const variables = [{ ...lot, defaultValue: "A;B" }];
-    expect(markerValueFindings([wifi as LeafObject], { variables, dataset: null, columnMapping: null })).toHaveLength(1);
+    const label = designAsPageLabel(useLabelStore.getState().label);
+    expect(markerValueFindings([wifi as LeafObject], { label, variables, dataset: null, columnMapping: null })).toHaveLength(1);
     useLabelStore.setState({ pages: [{ objects: [wifi] }], variables });
     open();
     expect(screen.queryByRole("alert")).toBeNull();

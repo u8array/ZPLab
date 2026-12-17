@@ -1220,6 +1220,7 @@ const ja = {
     fnRenumberedTitleFmt: 'デフォルト値またはプロンプトが異なる{fn}スロットを共有: フィールドは空きスロットに移動しました',
     fnDefaultDroppedTitleFmt: 'すべての{fn}スロットが使用中です: このフィールドは最初のページのデフォルト値とプロンプトを引き継ぎます',
     rowSlotRenumberedTitleFmt: '99を超える{fn}番号: フィールドは空きスロットに移動しました',
+    composedSlotTitle: 'フィールドはデータ行ごとに最終的なテキストを含んでいました: 独立した変数として戻ります',
     rowDefaultDroppedTitle: '行の後続ラベルに独自のデフォルト値またはプロンプトがあります: 最初のラベルのものを引き継ぎます',
     mixedGeoTitle: '複数のラベルサイズ: 以降のページは最初のサイズを使用します',
     mixedGeoDetailFmt: 'ブロック間で{cmds}が異なります ({detail})',

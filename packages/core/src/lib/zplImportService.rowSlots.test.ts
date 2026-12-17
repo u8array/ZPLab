@@ -158,7 +158,7 @@ describe("the slots of a later label, imported into a design without that row", 
     expect(imported.variables.find((v) => v.fnNumber === 1)?.prompt).toBeUndefined();
   });
 
-  it.each([200, 2001, 9999])("keeps ^FN%i, a slot no row reaches, as a variable of its own", (fn) => {
+  it.each([200, 2001, 8000])("keeps ^FN%i, a slot no row reaches, as a variable of its own", (fn) => {
     const imported = importZplText(`^XA\n^FO20,30^A0N,30,30^FN${fn}^FDx^FS\n^XZ`, 8);
     expect(imported.variables.map((v) => [v.fnNumber, v.defaultValue])).toEqual([[1, "x"]]);
     expect(kinds(imported.report.findings)).toEqual([`rowSlotRenumbered ^FN${fn} → ^FN1`]);

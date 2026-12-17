@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isHostCommandLine } from "./hostCommands";
 import { DEFAULT_FONT_DEVICE, storedFormatPathSchema } from "./storagePath";
-import { JM_DENSITY_VALUES, STORED_FORMAT_DELIVERIES, labelConfigSchema, sanitizeRfidEpc, type JmDensity, type LabelConfig, type StoredFormatDelivery } from "../types/LabelConfig";
+import { JM_DENSITY_VALUES, STORED_FORMAT_DELIVERIES, STORED_FORMAT_SLOT_LAYOUTS, labelConfigSchema, sanitizeRfidEpc, type JmDensity, type LabelConfig, type StoredFormatDelivery, type StoredFormatSlots } from "../types/LabelConfig";
 import { labelObjectBaseSchema } from "../types/LabelObject";
 import { designIdSchema } from "./repeatCopyId";
 import { LABEL_MARK, unmarkedString } from "../types/LabelMark";
@@ -14,7 +14,8 @@ import {
 import { dbSourceRefSchema, type DbSourceRef } from "../types/DataSource";
 import type { LabelObject } from "../types/Group";
 import { pageHostCommands, withoutRepeat } from "../types/Group";
-import { blockOverlaySchema, overlayText, type BlockOverlay } from "./zplOverlay/overlay";
+import { blockOverlaySchema, overlayText, type BlockOverlay, type FieldSlots, type OverlaySegment } from "./zplOverlay/overlay";
+import { parseZPL } from "./zplParser";
 import { reconstructLegacyBlockHeads, storedFormatPathOf } from "./zplHeadScan";
 import { visitLeavesInPages, foldSerialLeaf, fixTlc39SlotsLeaf, bindSingleMarkerLeaf, migrateGs1DatabarLeaf, safeUniqueNameById } from "./objectTree";
 import { sanitiseLoadedVariables } from "./loadedVariables";
@@ -39,7 +40,7 @@ export interface DesignFileFailure {
 
 export type DesignFileResult = { ok: true; value: DesignFile } | DesignFileFailure;
 
-export interface DesignFilePage { objects: LabelObject[]; overlay?: BlockOverlay; jmDensity?: JmDensity; storedFormatPath?: string; storedFormatDelivery?: StoredFormatDelivery; hostCommands?: readonly string[] }
+export interface DesignFilePage { objects: LabelObject[]; overlay?: BlockOverlay; jmDensity?: JmDensity; storedFormatPath?: string; storedFormatDelivery?: StoredFormatDelivery; storedFormatSlots?: StoredFormatSlots; hostCommands?: readonly string[] }
 export interface DesignFile {
   label: LabelConfig;
   pages: DesignFilePage[];
@@ -92,6 +93,7 @@ const pageSchema = z.object({
   jmDensity: z.enum(JM_DENSITY_VALUES).optional(),
   storedFormatPath: storedFormatPathSchema().optional(),
   storedFormatDelivery: z.enum(STORED_FORMAT_DELIVERIES).optional(),
+  storedFormatSlots: z.enum(STORED_FORMAT_SLOT_LAYOUTS).optional(),
   hostCommands: z.array(z.string()).optional().transform((lines) => pageHostCommands({ hostCommands: lines?.filter(isHostCommandLine) })),
 });
 
@@ -154,6 +156,7 @@ export function parseDesignFile(text: string): DesignFileResult {
   if (parsed.success) {
     const pages = parsed.data.pages as unknown as DesignFilePage[];
     reconstructLegacyHeads(pages, parsed.data.label);
+    recordLegacySlots(pages, parsed.data.label.dpmm);
     sanitizeRfidEpc(parsed.data.label);
     const variables = parsed.data.variables ?? [];
     const repaired = sanitiseLoadedVariables(variables, pages);
@@ -273,6 +276,38 @@ export function reconstructLegacyHeads(pages: DesignFilePage[], label?: { jmDens
     if (path !== undefined) page.storedFormatPath = path;
     if (page.overlay?.head) page.overlay.head = { ...page.overlay.head, dfSpans: spans };
   });
+}
+
+type LinkedField = Extract<OverlaySegment, { kind: "object" }>;
+
+function linkedFields(overlay: BlockOverlay): { at: number; field: LinkedField }[] {
+  let end = 0;
+  return overlay.segments.flatMap((segment) => {
+    const at = end;
+    end += segment.text.length;
+    return segment.kind === "object" ? [{ at, field: segment }] : [];
+  });
+}
+
+/** Overlays saved before the parser recorded slots get the record the parser reads off their own bytes. */
+export function recordLegacySlots(pages: Pick<DesignFilePage, "overlay">[], dpmm?: number): void {
+  for (const page of pages) {
+    const overlay = page.overlay;
+    if (!overlay || overlay.bareSlots !== undefined) continue;
+    // A block cut at its ^XA opens under the prefix chars its head recorded.
+    const prefix = overlay.head?.at === "^XA".length ? overlay.head : undefined;
+    const parsed = parseZPL(overlayText(overlay), dpmm, { captureOverlay: true, prefix }).pages[0]?.overlay;
+    if (!parsed) continue;
+    const kept = linkedFields(overlay);
+    const read = linkedFields(parsed);
+    if (read.length !== kept.length || read.some((r, i) => r.at !== kept[i]?.at || r.field.text !== kept[i]?.field.text)) continue;
+    const slots = new Map<OverlaySegment, FieldSlots | undefined>(kept.map((k, i) => [k.field, read[i]?.field.slots]));
+    const segments = overlay.segments.map((segment) => {
+      const named = slots.get(segment);
+      return named ? { ...segment, slots: named } : segment;
+    });
+    page.overlay = { ...overlay, segments, bareSlots: parsed.bareSlots ?? [] };
+  }
 }
 
 interface SerializedDesign {
