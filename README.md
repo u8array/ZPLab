@@ -120,7 +120,7 @@ Select several objects with Shift-click or a lasso. Position and size changes ap
 The **ZPL** panel at the bottom shows the generated ZPL, **Copy** puts it on the clipboard. **Output** opens the output dialog. On desktop the panel shows the print target. A click shows its state and offers to read its configuration. The canvas is ZPLab's rendering of the label. A second rendering comes from the preview renderer under **File → Settings… → App → Preview**: the connected printer (desktop) or, with consent, the third-party service [Labelary](https://labelary.com/). **Preview** shows it for comparison.
 
 - **File → Export ZPL:** saves a `.zpl` file, or `.prn` where the save dialog offers file types
-- **File → Export with placeholders…:** saves a `.zpl` template for a host system, see [Export with placeholders](#export-with-placeholders)
+- **File → Export with placeholders…:** saves a `.zpl` template for a host system
 - **File → Output:** opens the output dialog with two destinations.
   - **Print** sends the code to a Zebra over the network, through the Zebra Browser Print agent in the browser, or through the system spooler or USB on desktop. Its **Other printer** way renders the label and hands it to the operating system's print dialog, which reaches any printer with a driver. Its **Renderer** select picks the preview renderer. On desktop, **Check printer** asks the printer for its state over the network or USB.
   - **File** writes a **PDF** with one page per label page, rendered by the chosen **Renderer**. The **Scope** option **One label per data row** needs a renderer other than **Built-in** and holds one page per row. **PNG** saves the canvas drawing of the current label.
@@ -171,40 +171,6 @@ When the parser cannot match source fields to objects, export regenerates the pa
 The **Variables** tab adds a variable with a name, an `^FN` slot and a default value. Bind it from a field's **Edit content** dialog in the **Properties** tab, opened by the `{x}` button beside the content field. A field holding one variable exports as `^FN`, a variable inside other content as `^FE`.
 
 Fill **Prompt at print** in the **Variables** tab, and the variable asks for its value at print. The prompt allows the letters A to Z, the digits 1 to 9 and spaces. **File → Output** then shows a field for each such variable that the label prints, labelled with the prompt. A variable that a data column fills is not asked. The typed value replaces the default on the canvas, in the preview and in what **File → Output** and **File → Export batch ZPL** produce. It applies until you load another design or reload the app. The **ZPL** panel and **File → Export ZPL** keep the default. It stops applying once the variable's default is edited. It is never saved with the design. A value that would not print correctly gets a warning under its field, for example an empty barcode or one that cannot encode. Enter moves to the next field and starts the output from the last one. At a warning the first Enter stops, and a second Enter continues.
-
-### Export with placeholders
-
-**File → Export with placeholders…** saves the design as a template for a host system such as an ERP. The export writes a placeholder for each variable used in a printed field. Each placeholder stands in a plain `^FD`, without `^FN` or `^FE`. The host replaces each placeholder with a value and prints the result. For a text field that holds only the variable `lot` with the default `A1`, **Export ZPL** writes the first line and the placeholder export writes the second.
-
-```
-^FO40,45^A0N,30,0^FN1^FDA1^FS
-^FO40,45^A0N,30,0^FD{{lot}}^FS
-```
-
-Enter the **Placeholder pattern** in the dialog. The `*` stands for the variable name. The dialog opens with the pattern of the last export. Before the first export and after a reset of the settings it opens with `{{*}}`. The pattern needs exactly one `*` with text before and after it. The text before the `*` is the start of the pattern, and the text after it is the end. The pattern must not contain `^`, `~` or a control character. It holds at most 64 characters. The start and the end may each contain the other only at its very beginning. So `%*%` is allowed and `%%*%` is not.
-
-The export rebuilds each page from its objects and writes `^CI28`. Supply values in UTF-8. Each placeholder carries the current name of its variable. Commands that exist only in the source of an imported page are dropped. The canvas and the preview do not show the exported placeholders. The export does not read the rows of connected data.
-
-Fill the template on the host:
-
-- Replace every placeholder before you print. Replace all placeholders in one pass over the template. Do not replace them one after the other, because a value may hold text that reads as another placeholder.
-- Escape each value as its field requires. The placeholder carries no escape. The command before the `^FD` of a placeholder decides which of the rules below applies to it. The escape applies whether the variable fills the field or stands next to fixed text.
-  - In a field block with `^FB`, write `a\b` as `a\\b`, a line break as `\&` and a soft hyphen as `\-`.
-  - In a text block with `^TB`, write `a<b` as `a<<>b`. A text block has no line break, so write a space.
-  - The template writes a Code 128 as `^BC`. **GS1 mode** is a `^BC` with the mode `D`, and **Automatic subset** is a `^BC` with the mode `A`. In a Code 128 without **GS1 mode** and without **Automatic subset**, write every `>` as `>0`, `^` as `><` and `~` as `>=`. The printer reads an unescaped `>` before a digit, `:`, `;`, `<` or `=` as a command of the barcode.
-  - In a GS1-128, which is a Code 128 in **GS1 mode**, write every application identifier in parentheses, followed by its data. Write every `>` inside the data as `>0`. Write `>8` between the data of one application identifier and the next application identifier. An application identifier whose first two digits are 00, 01, 02, 03, 04, 11 to 20, 31 to 36 or 41 needs no `>8` after its data. A GTIN, a lot number `A>1` and a serial number give `(01)09506000134352(10)A>01>8(21)S7`. A price per unit `000365` and a lot number `A1` give `(8005)000365>8(10)A1`. After the application identifiers 01, 02 and 03, write all 14 digits of the GTIN, the check digit included. Keep parentheses and spaces out of the data.
-  - In a GS1 DataBar Expanded, keep `#` and parentheses out of every value.
-- Give each field the form it requires, even where several fields hold the same variable. A Code 128 and a text field take different text for a value with `>`.
-- Keep `^`, `~` and control characters out of every value. The escaped forms above are the only exception. The export writes no `^FH` into a field with a placeholder.
-
-The export refuses some designs. The most common reasons are listed below. The dialog lists each reason with the page, the object and the variable where they apply. It shows the page only when the design has several pages.
-
-- **Derived data:** a variable must not sit in a serial counter, a GS1 DataMatrix, a UPC-E or a rotated QR code. It must not be the whole content of a GS1 DataBar Expanded either. ZPLab derives the ZPL of these objects from the value. In a GS1-128, the variable must be the whole content. A MaxiCode in mode 2 or 3 must not hold a variable. Its data needs separators that a host cannot write by replacing text.
-- **Variable names:** the name of a variable that a field uses must not contain `^`, `~` or a control character. The name must not contain the start or the end of the pattern. Together with the pattern around it, the name must not form a further start or end. In a field block the name must not contain `\` or a soft hyphen. In a text block a name with a `<` is refused, unless a `>` follows the `<` in the same field before the next `<`.
-- **Text and comments:** fixed text in the same field as a variable must not contain `^`, `~` or a control character below the space character, such as a tab. A line break is allowed in a field block and in a text block. No field text and no object comment may contain the start or the end of the pattern.
-- **Clocks:** a clock must not share a field with a variable. On a page with a clock, each of the groups `% $ * + =`, `{ < [ ( ?` and `# @ | & !` needs one character that occurs neither in the pattern nor in the clock fields of that page.
-- **Pages:** **Labels across** must not be combined with **Each label takes its own values**. A page must not store its format or recall its stored format, and it must not ask for a field with `^HV`. **Home X**, **Home Y** and **Top shift** must not push a field with a variable off the label.
-- **Pattern outside the fields:** the start and the end of the pattern must not occur in a command. With **Keep ZPLab metadata in exports** on, they must not occur in the metadata either.
 
 ### Fonts
 

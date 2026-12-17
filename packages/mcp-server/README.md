@@ -40,8 +40,6 @@ With this pattern, a field that holds only the variable `lot` is written as `^FD
 - `warnings` come from the preflight check, run with the default values of the variables. They include warnings for fields whose default value the host must write in another form or keep free of a character.
 - The export regenerates every page from its objects. For each page that still holds source from an import, `notes` carries one entry that names the page.
 
-[Export with placeholders](../../README.md#export-with-placeholders) in the main README lists what the host must do and which designs are refused.
-
 ## Run
 
 ```
