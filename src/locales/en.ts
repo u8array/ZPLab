@@ -1220,6 +1220,7 @@ const en = {
     fnRenumberedTitleFmt: 'Shared {fn} slot with a different default or prompt: field moved to a free slot',
     fnDefaultDroppedTitleFmt: "All {fn} slots taken: this field takes the first page's default and prompt",
     rowSlotRenumberedTitleFmt: '{fn} number above 99: field moved to a free slot',
+    composedSlotTitle: 'Field carried its finished text per data row: it comes back as a variable of its own',
     rowDefaultDroppedTitle: "A later label of the row has its own default or prompt: it takes the first label's",
     mixedGeoTitle: 'Multiple label sizes: later pages use the first size',
     mixedGeoDetailFmt: '{cmds} differ between blocks ({detail})',

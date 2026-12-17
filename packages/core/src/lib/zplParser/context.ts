@@ -21,6 +21,7 @@ import { effectiveDpmm } from "../../types/LabelConfig";
 import { CMD_HEAD_LEN, getDecoder, hasTruncatingByte } from "./helpers";
 import { storagePathMatcher } from "../storagePath";
 import type { UploadedGraphic } from "./types";
+import type { FieldSlots } from "../zplOverlay/overlay";
 
 /** A partial import of one command for one cause, anchored at that command's own bytes. */
 export interface PartialNote {
@@ -369,8 +370,14 @@ export interface ParserState {
   /** ^FN slots declared without a field, positioned or not: marker-less by design,
    *  so the serial orphan sweep must not remove them, and their raw bytes make regen lossy. */
   declaredFns: Set<number>;
+  /** The slots of `declaredFns` the bytes of this format name themselves. */
+  bareFns: Set<number>;
+  /** The slots the bytes of the last flushed field name. */
+  fieldSlots: FieldSlots | undefined;
   /** The prompt each ^FN slot of this format keeps, applied at page close since a later embed may create the variable. */
   fnPrompts: Map<number, string>;
+  /** The name the source gives a slot of this format, by the number of the slot. */
+  fnNames: Map<number, string>;
   /** ^FN slots whose single-bind marker a post-^FS ^SN stripped. Orphan
    *  cleanup runs at page close, not here: the slot is shared, so a later
    *  field or embed may still reference the variable (spec p.200). */
@@ -631,7 +638,9 @@ export function resetFormatScopedState(s: ParserState): void {
   s.varScopeStart = s.result.variables.length;
   s.serialStrippedFns.clear();
   s.declaredFns.clear();
+  s.bareFns.clear();
   s.fnPrompts.clear();
+  s.fnNames.clear();
   s.declaredHexControl.clear();
   s.comment.pending = undefined;
   s.comment.run = null;
@@ -720,7 +729,10 @@ export function createParserState(): ParserState {
     reverseBg: null,
     reverseBgCommits: 0,
     declaredFns: new Set<number>(),
+    bareFns: new Set<number>(),
+    fieldSlots: undefined,
     fnPrompts: new Map(),
+    fnNames: new Map(),
     serialStrippedFns: new Set<number>(),
     varScopeStart: 0,
     sawXa: false,

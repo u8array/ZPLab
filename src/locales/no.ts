@@ -1220,6 +1220,7 @@ const no = {
     fnRenumberedTitleFmt: 'Delt {fn}-plass med en annen standardverdi eller ledetekst: feltet ble flyttet til en ledig plass',
     fnDefaultDroppedTitleFmt: 'Alle {fn}-plasser opptatt: dette feltet overtar standardverdien og ledeteksten fra den første siden',
     rowSlotRenumberedTitleFmt: '{fn}-nummer over 99: feltet ble flyttet til en ledig plass',
+    composedSlotTitle: 'Feltet inneholdt sin endelige tekst for hver datarad: det kommer tilbake som en egen variabel',
     rowDefaultDroppedTitle: 'En senere etikett i raden har sin egen standardverdi eller ledetekst: den overtar den første etikettens',
     mixedGeoTitle: 'Flere etikettstørrelser: senere sider bruker den første størrelsen',
     mixedGeoDetailFmt: '{cmds} skiller seg mellom blokker ({detail})',

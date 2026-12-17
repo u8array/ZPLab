@@ -1220,6 +1220,7 @@ const de = {
     fnRenumberedTitleFmt: 'Gemeinsamer {fn}-Slot mit abweichendem Standardwert oder Abfragetext: Feld wurde auf einen freien Slot verschoben',
     fnDefaultDroppedTitleFmt: 'Alle {fn}-Slots belegt: Dieses Feld übernimmt Standardwert und Abfragetext der ersten Seite',
     rowSlotRenumberedTitleFmt: '{fn}-Nummer über 99: Feld wurde auf einen freien Slot verschoben',
+    composedSlotTitle: 'Feld enthielt je Datenzeile seinen fertigen Text: Es kommt als eigene Variable zurück',
     rowDefaultDroppedTitle: 'Ein späteres Etikett der Reihe hat einen eigenen Standardwert oder Abfragetext: Es übernimmt den des ersten Etiketts',
     mixedGeoTitle: 'Mehrere Etikettengrößen: spätere Seiten übernehmen die erste Größe',
     mixedGeoDetailFmt: '{cmds} unterscheiden sich zwischen Blöcken ({detail})',

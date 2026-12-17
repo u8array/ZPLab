@@ -1220,6 +1220,7 @@ const da = {
     fnRenumberedTitleFmt: 'Delt {fn}-plads med en anden standardværdi eller prompt: felt flyttet til en ledig plads',
     fnDefaultDroppedTitleFmt: 'Alle {fn}-pladser optaget: dette felt overtager standardværdien og prompten fra den første side',
     rowSlotRenumberedTitleFmt: '{fn}-nummer over 99: felt flyttet til en ledig plads',
+    composedSlotTitle: 'Feltet indeholdt sin endelige tekst for hver datarække: det kommer tilbage som sin egen variabel',
     rowDefaultDroppedTitle: 'En senere etiket i rækken har sin egen standardværdi eller prompt: den overtager den første etikets',
     mixedGeoTitle: 'Flere etiketstørrelser: senere sider bruger den første størrelse',
     mixedGeoDetailFmt: '{cmds} adskiller sig mellem blokke ({detail})',

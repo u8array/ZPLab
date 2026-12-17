@@ -234,7 +234,7 @@ describe("what a placeholder export leaves as it was", () => {
 
   it("leaves out the warning about fields that encode a slot differently", () => {
     const qr = { id: "q", type: "qrcode", x: 10, y: 400, rotation: 0, props: { content: "«lot»" } };
-    const { normal, filled } = warningsOf(design([qr, code128("b", "«lot»")], lot("A>1"), { heightMm: 100 }));
+    const { normal, filled } = warningsOf(design([qr, textObject("t", "Lot: «lot»")], lot("A>1"), { heightMm: 100 }));
     expect(normal.some((w) => w.includes("encode it differently"))).toBe(true);
     expect(filled.some((w) => w.includes("slot"))).toBe(false);
   });

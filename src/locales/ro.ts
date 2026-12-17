@@ -1220,6 +1220,7 @@ const ro = {
     fnRenumberedTitleFmt: 'Slot {fn} partajat cu o valoare implicită sau un text de solicitare diferit: câmpul a fost mutat într-un slot liber',
     fnDefaultDroppedTitleFmt: 'Toate sloturile {fn} ocupate: acest câmp preia valoarea implicită și textul de solicitare ale primei pagini',
     rowSlotRenumberedTitleFmt: 'Număr {fn} peste 99: câmpul a fost mutat într-un slot liber',
+    composedSlotTitle: 'Câmpul conținea textul său final pentru fiecare rând de date: revine ca variabilă proprie',
     rowDefaultDroppedTitle: 'O etichetă ulterioară din rând are o valoare implicită sau un text de solicitare propriu: preia pe cele ale primei etichete',
     mixedGeoTitle: 'Mai multe dimensiuni de etichetă: paginile ulterioare folosesc prima dimensiune',
     mixedGeoDetailFmt: '{cmds} diferă între blocuri ({detail})',

@@ -1220,6 +1220,7 @@ const hr = {
     fnRenumberedTitleFmt: 'Dijeljeni utor {fn} s drugačijom zadanom vrijednošću ili upitom: polje premješteno u slobodan utor',
     fnDefaultDroppedTitleFmt: 'Svi utori {fn} zauzeti: ovo polje preuzima zadanu vrijednost i upit prve stranice',
     rowSlotRenumberedTitleFmt: 'Broj {fn} iznad 99: polje premješteno u slobodan utor',
+    composedSlotTitle: 'Polje je za svaki redak podataka sadržavalo svoj konačni tekst: vraća se kao zasebna varijabla',
     rowDefaultDroppedTitle: 'Kasnija naljepnica reda ima vlastitu zadanu vrijednost ili upit: preuzima one prve naljepnice',
     mixedGeoTitle: 'Više veličina naljepnica: kasnije stranice koriste prvu veličinu',
     mixedGeoDetailFmt: '{cmds} razlikuju se između blokova ({detail})',

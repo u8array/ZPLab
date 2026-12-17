@@ -1220,6 +1220,7 @@ const es = {
     fnRenumberedTitleFmt: 'Ranura {fn} compartida con un valor predeterminado o un texto de solicitud distinto: el campo se movió a una ranura libre',
     fnDefaultDroppedTitleFmt: 'Todas las ranuras {fn} ocupadas: este campo toma el valor predeterminado y el texto de solicitud de la primera página',
     rowSlotRenumberedTitleFmt: 'Número {fn} superior a 99: el campo se movió a una ranura libre',
+    composedSlotTitle: 'El campo contenía su texto final por cada fila de datos: vuelve como una variable propia',
     rowDefaultDroppedTitle: 'Una etiqueta posterior de la fila tiene su propio valor predeterminado o texto de solicitud: toma los de la primera etiqueta',
     mixedGeoTitle: 'Varios tamaños de etiqueta: las páginas posteriores usan el primer tamaño',
     mixedGeoDetailFmt: '{cmds} difieren entre bloques ({detail})',

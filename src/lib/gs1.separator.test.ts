@@ -163,7 +163,7 @@ describe("the FNC1 separator of GS1 DataBar Expanded", () => {
     expect(generateZPL(LABEL, [withHash])).toContain("^FD8010AB#1#10X^FS");
     expect(gs1NormalizationFindings([databar(`8010AB1${GS1_GS}10X`) as LeafObject])).toEqual([]);
     const cpid = [{ id: "v", name: "cpid", fnNumber: 1, defaultValue: "AB#1" }];
-    const bound = markerValueFindings([databar(`8010«cpid»${GS1_GS}10X`) as LeafObject], { variables: cpid, dataset: null, columnMapping: null });
+    const bound = markerValueFindings([databar(`8010«cpid»${GS1_GS}10X`) as LeafObject], { label: LABEL, variables: cpid, dataset: null, columnMapping: null });
     expect(bound.map((f) => [f.kind, f.detail]))
       .toEqual([["gs1ValueInvalid", 'defaults: (8010) "#" prints as the FNC1 separator of ^BR']]);
   });
@@ -177,17 +177,17 @@ describe("the FNC1 separator of GS1 DataBar Expanded", () => {
       const first = generateZPL(LABEL, [databar(content)], variables);
       const back = parseSingle(first);
       expect((back.objects[0] as unknown as { props: { content: string } }).props.content, content).not.toContain("#");
-      expect(markerValueFindings(back.objects as LeafObject[], { variables: back.variables, dataset: null, columnMapping: null }), content).toEqual([]);
+      expect(markerValueFindings(back.objects as LeafObject[], { label: LABEL, variables: back.variables, dataset: null, columnMapping: null }), content).toEqual([]);
       expect(generateZPL(LABEL, back.objects, back.variables), content).toBe(first);
     }
   });
 
   it("warns of a # in the default of a bound field and in the fixed text of a template", () => {
     const whole = [{ id: "v", name: "cpid", fnNumber: 1, defaultValue: `8010AB#1${GS1_GS}10X` }];
-    expect(markerValueFindings([databar("«cpid»") as LeafObject], { variables: whole, dataset: null, columnMapping: null }).map((f) => f.detail))
+    expect(markerValueFindings([databar("«cpid»") as LeafObject], { label: LABEL, variables: whole, dataset: null, columnMapping: null }).map((f) => f.detail))
       .toEqual(['defaults: (8010) "#" prints as the FNC1 separator of ^BR']);
     const serial = [{ id: "s", name: "sn", fnNumber: 1, defaultValue: "X" }];
-    expect(markerValueFindings([databar("(8010)AB#1(21)«sn»") as LeafObject], { variables: serial, dataset: null, columnMapping: null }).map((f) => f.detail))
+    expect(markerValueFindings([databar("(8010)AB#1(21)«sn»") as LeafObject], { label: LABEL, variables: serial, dataset: null, columnMapping: null }).map((f) => f.detail))
       .toEqual(['(8010) "#" prints as the FNC1 separator of ^BR']);
   });
 
@@ -235,7 +235,7 @@ describe("the FNC1 separator of GS1 DataBar Expanded", () => {
       expect(generateZPL(LABEL, again.objects.filter((o) => o.type === "gs1databar"), again.variables), zpl).toBe(first);
     }
     const declaredAfter = parseSingle(`^XA${field}^FO0,0^FN1^FD261231^FS^XZ`);
-    expect(markerValueFindings(declaredAfter.objects as LeafObject[], { variables: declaredAfter.variables, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings(declaredAfter.objects as LeafObject[], { label: LABEL, variables: declaredAfter.variables, dataset: null, columnMapping: null })).toEqual([]);
   });
 
   it("keeps a second export byte-identical for content it cannot segment", () => {
@@ -352,21 +352,33 @@ describe("the import of GS1 content and the separators it carries", () => {
 
 describe("a raw template whose fixed-length value is one variable", () => {
   const CARRIERS = [
-    ["code128", (content: string) => leaf("code128", content), "^FD(8005)#1#>8(10)ABC^FS"],
-    ["datamatrix", (content: string) => leaf("datamatrix", content), "^FD_18005#1#_110ABC^FS"],
-    ["gs1databar", (content: string) => databar(content), "^FD8005@1@#10ABC^FS"],
+    ["code128", (content: string) => leaf("code128", content), "^FD(8005)#1#>8(10)ABC^FS", (value: string) => `^FN8001^FD(8005)${value}>8(10)ABC^FS`],
+    ["datamatrix", (content: string) => leaf("datamatrix", content), "^FD_18005#1#_110ABC^FS", (value: string) => `^FN8001^FD_18005${value}_110ABC^FS`],
+    ["gs1databar", (content: string) => databar(content), "^FD8005@1@#10ABC^FS", (value: string) => `^FN8001^FD8005${value}#10ABC^FS`],
   ] as const;
+  const CONTENTS = ["8005«price»10ABC", `8005«price»${GS1_GS}10ABC`];
+  const VALUES = ["", "12", "000365"];
   const price = (defaultValue: string) => [{ id: "v", name: "price", fnNumber: 1, defaultValue }];
 
-  it("writes the separator in a batch for a default that is empty, short or exact", () => {
+  it("writes the separator into the ^FE template for a default that is empty, short or exact", () => {
     for (const [type, make, field] of CARRIERS) {
-      for (const content of ["8005«price»10ABC", `8005«price»${GS1_GS}10ABC`]) {
-        for (const defaultValue of ["", "12", "000365"]) {
-          const batch = generateBatchZpl(LABEL, [make(content)], price(defaultValue),
-            { headers: ["price"], rows: [["000365"]] }, { bindings: { v: "price" } });
-          expect(batch, `${type} ${content} ${defaultValue}`).toContain(field);
-          expect(batch, `${type} ${content} ${defaultValue}`).not.toContain("_1D");
+      for (const content of CONTENTS) {
+        for (const defaultValue of VALUES) {
+          for (const zpl of [generateZPL(LABEL, [make(content)], price(defaultValue)), generateStoredFormatBlock(LABEL, [make(content)], price(defaultValue))]) {
+            expect(zpl, `${type} ${content} ${defaultValue}`).toContain(field);
+            expect(zpl, `${type} ${content} ${defaultValue}`).not.toContain("_1D");
+          }
         }
+      }
+    }
+  });
+
+  it("sends the separator in a batch for a value that is empty, short or exact", () => {
+    for (const [type, make, , sent] of CARRIERS) {
+      for (const content of CONTENTS) {
+        const batch = generateBatchZpl(LABEL, [make(content)], price("000365"), { headers: ["price"], rows: VALUES.map((value) => [value]) }, { bindings: { v: "price" } });
+        for (const value of VALUES) expect(batch, `${type} ${content} ${value}`).toContain(sent(value));
+        expect(batch, `${type} ${content}`).not.toContain("_1D");
       }
     }
   });
@@ -390,7 +402,7 @@ describe("a raw template whose fixed-length value is one variable", () => {
   it("asks for no (AI)value form of a raw ^BC mode D template", () => {
     const raw = leaf("code128", `8005«price»${GS1_GS}10ABC`) as LeafObject;
     expect(gs1NormalizationFindings([raw])).toEqual([]);
-    expect(markerValueFindings([raw], { variables: price("000365"), dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([raw], { label: LABEL, variables: price("000365"), dataset: null, columnMapping: null })).toEqual([]);
     expect(gs1NormalizationFindings([leaf("code128", "(8005«price»(10)ABC") as LeafObject]).map((f) => f.detail))
       .toEqual(["GS1 content with a variable must be written as (AI)value"]);
   });
@@ -414,6 +426,8 @@ describe("a raw template whose fixed-length value is text and a variable", () =>
       { headers: variables.map((v) => v.name), rows: [variables.map(() => "1")] },
       { bindings: Object.fromEntries(variables.map((v) => [v.id, v.name])) }),
   ];
+  // The batch sends the field with every embed merged, here with the value 1 of its row.
+  const sent = (field: string): string => `^FN8001${field.replace(/([#@])\d\1/g, "1")}`;
 
   it("keeps the digits behind the variable in the value by default width", () => {
     const content = `8005«price»101${GS1_GS}17261231`;
@@ -422,7 +436,9 @@ describe("a raw template whose fixed-length value is text and a variable", () =>
       [leaf("datamatrix", content), "^FD_18005#1#101_117261231^FS"],
       [databar(content), "^FD8005@1@101#17261231^FS"],
     ] as const) {
-      for (const zpl of exports(object, vars({ price: "123" }))) expect(zpl, object.type).toContain(field);
+      const [inline, batch] = exports(object, vars({ price: "123" }));
+      expect(inline, object.type).toContain(field);
+      expect(batch, object.type).toContain(sent(field));
     }
   });
 
@@ -434,10 +450,10 @@ describe("a raw template whose fixed-length value is text and a variable", () =>
       [databar(content), "^FD1726@1@8005@2@#10ABC^FS"],
     ] as const) {
       for (const price of ["", "12", "000365"]) {
-        for (const zpl of exports(object, vars({ md: "1231", price }))) {
-          expect(zpl, `${object.type} ${price}`).toContain(field);
-          expect(zpl, `${object.type} ${price}`).not.toContain("_1D");
-        }
+        const [inline, batch] = exports(object, vars({ md: "1231", price }));
+        expect(inline, `${object.type} ${price}`).toContain(field);
+        expect(batch, `${object.type} ${price}`).toContain(sent(field));
+        for (const zpl of [inline, batch]) expect(zpl, `${object.type} ${price}`).not.toContain("_1D");
       }
     }
   });
@@ -481,13 +497,13 @@ describe("a raw template whose fixed-length value is text and a variable", () =>
 
 describe("an (AI)value template whose variable name holds a parenthesis", () => {
   const typed = (name: string): string => `(10)«${name}»(21)Z`;
-  const exportsOf = (object: LabelObject, name: string): string[] => {
+  /** The document export and the setup script hold `armed`. */
+  const expectBound = (object: LabelObject, name: string, armed: string): void => {
     const variables = [{ id: "v", name, fnNumber: 1, defaultValue: "AB" }];
-    return [
-      generateZPL(LABEL, [object], variables),
-      generateBatchZpl(LABEL, [object], variables, { headers: ["c"], rows: [["R1"], ["R2"]] }, { bindings: { v: "c" } }),
-      generateStoredFormatBlock(LABEL, [object], variables),
-    ];
+    for (const zpl of [generateZPL(LABEL, [object], variables), generateStoredFormatBlock(LABEL, [object], variables)]) expect(zpl).toContain(armed);
+    const batch = generateBatchZpl(LABEL, [object], variables, { headers: ["c"], rows: [["R1"], ["R2"]] }, { bindings: { v: "c" } });
+    const data = armed.replace(/^\^FE./, "");
+    for (const row of ["R1", "R2"]) expect(batch).toContain(`^FN8001${data.replace(/([#@])1\1/, row)}`);
   };
   const AI_INSIDE = ["x(21)y", "(21)"];
   const NO_AI_INSIDE = ["a(10", "x(1)y", "x(12345)y"];
@@ -504,15 +520,15 @@ describe("an (AI)value template whose variable name holds a parenthesis", () => 
   });
 
   it.each(AI_INSIDE)("keeps the variable %j bound in GS1 DataMatrix", (name) => {
-    for (const zpl of exportsOf(leaf("datamatrix", typed(name)), name)) expect(zpl).toContain("^FE#^FD_110#1#_121Z^FS");
+    expectBound(leaf("datamatrix", typed(name)), name, "^FE#^FD_110#1#_121Z^FS");
   });
 
   it.each([...AI_INSIDE, ...NO_AI_INSIDE].flatMap((name) => [[name, 6], [name, 7]] as const))("keeps the variable %j bound in GS1 DataBar Expanded of symbology %i", (name, symbology) => {
-    for (const zpl of exportsOf(databar(typed(name), symbology), name)) expect(zpl).toContain("^FE@^FD10@1@#21Z^FS");
+    expectBound(databar(typed(name), symbology), name, "^FE@^FD10@1@#21Z^FS");
   });
 
   it.each([...AI_INSIDE, ...NO_AI_INSIDE])("keeps the variable %j bound in ^BC mode D and writes the >8", (name) => {
-    for (const zpl of exportsOf(leaf("code128", typed(name)), name)) expect(zpl).toContain("^FE#^FD(10)#1#>8(21)Z^FS");
+    expectBound(leaf("code128", typed(name)), name, "^FE#^FD(10)#1#>8(21)Z^FS");
   });
 
   it("splits at an AI behind an unclosed marker", () => {
@@ -544,7 +560,7 @@ describe("a ^BR value declared in a field of its own", () => {
       const back = parseSingle(zpl);
       expect(back.variables[0]?.defaultValue, zpl).toBe(VALUE.replace("#", GS1_GS));
       const bars = back.objects.filter((o) => o.type === "gs1databar");
-      expect(markerValueFindings(bars as LeafObject[], { variables: back.variables, dataset: null, columnMapping: null }), zpl).toEqual([]);
+      expect(markerValueFindings(bars as LeafObject[], { label: LABEL, variables: back.variables, dataset: null, columnMapping: null }), zpl).toEqual([]);
       const element = planGs1Fd(back.variables[0]?.defaultValue ?? "", "databar").bwipText;
       expect(() => symbolOf({ bcid: "databarexpanded", text: element }), zpl).not.toThrow();
       const first = generateZPL(LABEL, bars, back.variables);

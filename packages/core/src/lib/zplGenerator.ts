@@ -3,12 +3,12 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { emittedTemplatePayload, getEntry, loneBindForm, RAW_FORM, usesPlainCode128Escape } from '../registry';
+import { emittedTemplatePayload, getEntry, loneBindForm, RAW_FORM, takesSlot, usesPlainCode128Escape } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
-import { isRecallableFormatPath, storageKey, storageRefMatchesPath } from './storagePath';
-import { formatDelivery, recallOnlyPath } from './storedFormat';
+import { storageKey, storageRefMatchesPath } from './storagePath';
+import { batchComposes, formatDelivery, formsTakeOwnSlots, keepsNamedFormat, namedFormatPath, recallOnlyPath } from './storedFormat';
 import {
   extractTemplateRefs,
   hasTemplateMarkers,
@@ -21,21 +21,21 @@ import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdge
 import { err, ok, type Result } from './result';
 import { escapeGs1FdValue } from './gs1';
 import { fnConsumerBuckets } from './gs1ModeDFns';
-import { withFormSlots, type SlotWrites } from './slotForms';
+import { withFormSlots } from './slotForms';
+import { composedForBlock, composedForRecall, type ComposedSlots, type RecallComposed } from './composedFields';
 import { planCode128Fd } from './code128Plan';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
-import { rotatedQrGraphic } from './qrGraphic';
 import { formatLabelMetaComment, labelMetaOf, stripSidecarComments, zplForExport } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
-import type { ZplEmitContext } from '../types/ZplEmit';
-import { baseVariableOf, labelIndexOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
+import type { SlotWrites, ZplEmitContext } from '../types/ZplEmit';
+import { baseVariableOf, formSlotOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
 import { exportableLeaves, isGroup, pageLabelConfig, withoutStoredFormat, type LabelObject, type LeafObject, type Page } from '../types/Group';
 import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
 import { labelsReached, printsOf, recordsPerPrint, variablesOnRow } from './labelsAcross';
 import { designIdOf, repeatCopySource } from './repeatCopyId';
-import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
+import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type BlockOverlay, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
 import { reconstructBlockHead, storedFormatSpanOf } from './zplHeadScan';
 import type { ObjectBoundsCtx } from './objectBounds';
@@ -140,6 +140,14 @@ function placeholderPageVerdict(label: PageLabel, row: PrintedRow, pattern: Host
 
 const endsField = (zpl: string): boolean => /\^FS\s*$/i.test(zpl);
 
+interface SlotPlan {
+  writes: SlotWrites;
+  /** Whether the block stores under the name of the page. */
+  named: boolean;
+  /** The plain variables of the row, handed to the emit context. */
+  plain?: ReadonlySet<number>;
+}
+
 /** ^FO x/y maximum (spec p. 201). */
 const FO_MAX = 32000;
 const ZERO_FRAME: OverlayFrame = { homeX: 0, homeY: 0, top: 0 };
@@ -168,15 +176,17 @@ export function planTemplateHeader(
   bareFnSlots?: ReadonlySet<number>,
   /** A placeholder export declares no slot and arms no ^FE. */
   hostPattern?: HostPlaceholderPattern,
-  slotWrites?: SlotWrites,
+  slotPlan?: SlotPlan,
 ): { headerLines: string[]; emitCtx: ZplEmitContext } {
+  const slotWrites = slotPlan?.writes;
   const origin = fnDeclarationOrigin(label, frame);
   // O(N+V) vs O(N*V) per-marker re-scan.
   const varsByName = new Map(variables.map((v) => [v.name, v]));
   const buckets = fnConsumerBuckets(shifted, variables);
   const modeDFns = buckets.modeDExclusive;
   const plain128Fns = buckets.plainExclusive;
-  const plainSharedFns = slotWrites ? new Set([...buckets.plainShared].filter((fn) => !slotWrites.has(fn))) : buckets.plainShared;
+  const finished = (fn: number): boolean => slotWrites?.has(fn) === true || slotPlan?.plain?.has(fn) === true;
+  const plainSharedFns = slotPlan ? new Set([...buckets.plainShared].filter((fn) => !finished(fn))) : buckets.plainShared;
 
   const templatePayloads: string[] = [];
   const clockPayloads: string[] = [];
@@ -186,7 +196,7 @@ export function planTemplateHeader(
   const singleBindFns = new Set<number>();
   // Group exclusion cascades: a hidden single-bind must not suppress the
   // header default its visible template co-consumer depends on.
-  for (const leaf of exportableLeaves(shifted)) {
+  for (const leaf of slotLeaves(label, shifted, variables)) {
     const c = getObjectStringContent(leaf);
     if (c === undefined) continue;
     // Content == exactly one known marker is single-bind: emitted inline as
@@ -217,6 +227,8 @@ export function planTemplateHeader(
   const headerLines: string[] = [];
   const emitCtx: ZplEmitContext = { label, variables, anchoredX: (o) => printerAnchoredX(o as LabelObject, label, variables) };
   if (plainSharedFns.size > 0) emitCtx.rawFdFns = plainSharedFns;
+  if (slotWrites) emitCtx.slotWrites = slotWrites;
+  if (slotPlan?.plain) emitCtx.plainFields = slotPlan.plain;
   if (bareFnSlots && bareFnSlots.size > 0) emitCtx.bareFnSlots = bareFnSlots;
   if (hostPattern) emitCtx.placeholderExport = { pattern: hostPattern };
 
@@ -236,7 +248,8 @@ export function planTemplateHeader(
         : plain128Fns.has(fn)
           ? planCode128Fd(v.defaultValue, 'templateValue').fd
           : v.defaultValue);
-      headerLines.push(`${origin}${fnDeclaration(v)}${fdField(def)}`);
+      // A stored empty ^FD prints as a stray field once a recall fills the slot, as measured on the ZD230.
+      headerLines.push(`${origin}${fnDeclaration(v)}${slotPlan?.named && def === '' ? '^FS' : fdField(def)}`);
     }
     emitCtx.embedChar = pickedEmbedChar;
   }
@@ -406,8 +419,11 @@ function emitDocument(
     const pageLabel = pageLabelConfig(label, p);
     const carried = new Set((p.overlay?.segments ?? []).flatMap((seg) => (seg.kind === 'upload' ? [seg.key] : [])));
     const policy = ledger.policyFor(carried);
-    const regenPage = () => generateZplBlock(pageLabel, row, undefined, policy.omit, shippedFonts, hostPattern);
     const recallPath = recallOnlyPath(pageLabel);
+    const formed = recallPath === undefined && keepsNamedFormat(pageLabel) ? formedRow(pageLabel, row) : undefined;
+    const written = formed?.row ?? row;
+    const slotPlan = formed?.plan;
+    const regenPage = () => generateZplBlock(pageLabel, written, undefined, policy.omit, shippedFonts, hostPattern, slotPlan);
     if (recallPath !== undefined) {
       // The printer holds the format, so the job keeps only the uploads it still ships and fills every slot.
       const held = generateZplBlock(askingFieldQuestions(pageLabel), row, undefined, policy.omit, shippedFonts);
@@ -428,7 +444,7 @@ function emitDocument(
       emitted = regenPage();
     } else {
       try {
-        emitted = emitPageBlock(pageLabel, p, row.variables, policy, shippedFonts);
+        emitted = emitPageBlock(pageLabel, { ...p, objects: written.objects }, written.variables, policy, shippedFonts, slotPlan);
       } catch (err) {
         // A throw here is an unexpected bug, not an expected inconsistency (those
         // are handled internally); warn instead of failing silently, then regenerate.
@@ -790,6 +806,33 @@ function linkedOrderChanged(segmentObjectOrder: readonly string[], exportable: r
   return liveLinkedOrder.some((id, i) => id !== segmentLiveOrder[i]);
 }
 
+/** The leaves the row gives other slots than the import gave the slots their source bytes name. */
+function offRowSlots(label: PageLabel, overlay: BlockOverlay, objects: LabelObject[], variables: readonly PrintedVariable[]): Set<string> {
+  const reads = new Map(slotLeaves(label, objects, variables).map((leaf) => [leaf.id, classifyField(getObjectStringContent(leaf) ?? '', variables)]));
+  const off = new Set<string>();
+  const left = new Set<number>();
+  const moved = new Map(overlay.movedSlots);
+  const onDesign = (slots: readonly number[]): number[] => slots.map((slot) => moved.get(slot) ?? slot);
+  const declared = new Set(onDesign(overlay.bareSlots ?? []));
+  for (const cls of reads.values()) if (cls.kind === 'single') declared.add(cls.variable.fnNumber);
+  for (const seg of overlay.segments) {
+    // Bytes that name no slot have none the row could move.
+    if (seg.kind !== 'object' || !seg.slots) continue;
+    const cls = reads.get(seg.objectId);
+    const given = cls?.kind === 'single' ? [cls.variable] : cls?.kind === 'template' ? cls.refs : [];
+    const stated = onDesign(seg.slots.fn === undefined ? [] : [seg.slots.fn]);
+    const named = new Set([...stated, ...onDesign(seg.slots.embeds ?? [])]);
+    if (given.every((v) => named.has(v.fnNumber))) continue;
+    off.add(seg.objectId);
+    for (const slot of stated) left.add(slot);
+  }
+  // A mixed field that embeds a slot another field declares goes out again once that slot is left.
+  for (const [id, cls] of reads) {
+    if (cls.kind === 'template' && cls.refs.some((v) => left.has(v.fnNumber) && !declared.has(v.fnNumber))) off.add(id);
+  }
+  return off;
+}
+
 /** Overlay replay plus the head those bytes carry, so the ^JM pass patches a
  *  parser-recorded position, not an inferred one. Label is pre-resolved (^JM override folded in). */
 function emitPageBlock(
@@ -799,8 +842,9 @@ function emitPageBlock(
   /** Absent for a lone block, which then replays every upload it holds. */
   policy?: UploadPolicy,
   shippedFonts?: Set<string>,
+  slotPlan?: SlotPlan,
 ): PageBlock {
-  const regen = () => generateZplBlock(label, { objects: page.objects, variables }, undefined, policy?.omit, shippedFonts);
+  const regen = () => generateZplBlock(label, { objects: page.objects, variables }, undefined, policy?.omit, shippedFonts, undefined, slotPlan);
   const overlay = page.overlay;
   if (!overlay || !isOverlayConsistent(overlay)) return regen();
 
@@ -874,8 +918,9 @@ function emitPageBlock(
   });
   if (fullRegen) return regen();
 
+  const offSlot = slotPlan ? offRowSlots(label, overlay, page.objects, variables) : new Set<string>();
   const dirtyLeaves = exportable.filter(
-    (l) => segmentIds.has(l.id) && (l.dirty || binarySegIds.has(l.id)),
+    (l) => segmentIds.has(l.id) && (l.dirty || binarySegIds.has(l.id) || offSlot.has(l.id)),
   );
   const newLeaves = exportable.filter((l) => !segmentIds.has(l.id));
 
@@ -900,6 +945,9 @@ function emitPageBlock(
     label,
     variables,
     overlay.frame,
+    undefined,
+    undefined,
+    slotPlan,
   );
 
   // No ^A@->^A{alias} rewrite on the regen path: a regenerated direct-path ^A@
@@ -949,7 +997,7 @@ function emitPageBlock(
     const live = exportableById.get(seg.objectId);
     if (!live) continue; // deleted or hidden
     const copies = copiesBehind.get(seg.objectId) ?? [];
-    const replays = !live.dirty && !binarySegIds.has(seg.objectId);
+    const replays = !live.dirty && !binarySegIds.has(seg.objectId) && !offSlot.has(seg.objectId);
     if (!replays || copies.length > 0) emitHeaderOnce(); // template/clock header precedes the first regenerated field
     const shifted = dirtyShiftedById.get(seg.objectId);
     let body: string | undefined;
@@ -1036,11 +1084,9 @@ function recallHostCommands(label: PageLabel, block: 'first' | 'repeat'): HostCo
 
 interface RecallEntry {
   fn: number;
-  /** The label of the row whose record fills the slot. */
-  labelIndex: number;
-  colIdx: number;
+  /** What the slot holds for one print, or its default where there is none. */
+  valueOf: (print: ActiveRow | null) => string;
   transform: (s: string) => string;
-  defaultValue: string;
 }
 
 const NO_ROWS = { headers: [] as readonly string[], rows: [] as readonly (readonly string[])[] };
@@ -1049,13 +1095,24 @@ const NO_BINDINGS = { bindings: {} as Record<string, string> };
 const shiftedByLabelHome = (label: PageLabel, objects: LabelObject[], variables: readonly Variable[]): LabelObject[] =>
   shiftObjectsByHome(objects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, variables);
 
-const slotLeaves = (label: PageLabel, shifted: LabelObject[], variables: readonly Variable[]): LeafObject[] =>
-  exportableLeaves(shifted).filter((o) => !rotatedQrGraphic(o, variables, clockCtxFromLabel(label)));
+const slotLeaves = (label: LabelConfig, shifted: LabelObject[], variables: readonly Variable[]): LeafObject[] =>
+  exportableLeaves(shifted).filter((o) => takesSlot(o, variables, clockCtxFromLabel(label)));
+
+const slotReaders = (label: PageLabel, row: PrintedRow): LeafObject[] => slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
+
+const NO_SLOT_WRITES: SlotWrites = new Map();
+
+/** The row a block that stores a format writes, in the slot layout of that format. */
+function formedRow(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[] = slotReaders(label, row)): { row: PrintedRow; plan: SlotPlan } {
+  const named = keepsNamedFormat(label);
+  const formed = formsTakeOwnSlots(label) ? withFormSlots(row, readers, named) : { row, writes: NO_SLOT_WRITES };
+  return { row: formed.row, plan: { writes: formed.writes, named } };
+}
 
 /** The row with each prompt on the first label whose field takes a slot. */
 function askedWhereEmitted(label: PageLabel, row: PrintedRow): PrintedRow {
   if (!row.variables.some((v) => v.prompt !== undefined)) return row;
-  const emitted = slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
+  const emitted = slotReaders(label, row);
   const read = new Set(emitted.flatMap((leaf) => extractTemplateRefs(getObjectStringContent(leaf) ?? '')));
   const asked = new Set<Variable>();
   const asking = new Set<PrintedVariable>();
@@ -1073,19 +1130,22 @@ const emittedRow = (objects: LabelObject[], ctx: RepeatCtx & { label: PageLabel 
 /** The leaves of a page that take a slot in its stored format. */
 export function storedFormatSlotLeaves(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): LeafObject[] {
   const row = printedRow(objects, { label, variables });
-  return slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
+  return slotReaders(label, row);
 }
 
-/** The stored template and the slots a recall supplies: the mapped ones while the job stores the format itself,
+/** The stored template and the slots a recall supplies: the mapped and the composed ones while the job stores the format itself,
  *  every slot once the printer holds it, since a stored ^FD seals its slot against the recall (ZD230). */
 function planRecalls(
   label: PageLabel,
-  row: PrintedRow,
+  emitted: PrintedRow,
   dataset: { headers: readonly string[] },
   columnMapping: { bindings: Record<string, string> },
   shippedFonts?: Set<string>,
-  slotWrites?: SlotWrites,
-): { template: PageBlock; path: string; recalls: RecallEntry[] } {
+  composed?: RecallComposed,
+): { template: PageBlock; path: string; recalls: RecallEntry[]; row: PrintedRow } {
+  const { row, plan } = formatRow(label, emitted, composed);
+  const slotWrites = plan.writes;
+  const composedData = composed?.data;
   // The row holds the copies of a repeating object, so they donate like any leaf.
   const { objects, variables } = row;
   const identity = (s: string) => s;
@@ -1103,6 +1163,11 @@ function planRecalls(
   const plainSharedFns = batchBuckets.plainShared;
   const entries: RecallEntry[] = [];
   for (const v of variables) {
+    const composed = composedData?.get(v.fnNumber);
+    if (composed) {
+      entries.push({ fn: v.fnNumber, valueOf: composed, transform: identity });
+      continue;
+    }
     const colIdx = boundColumnIndex(v, dataset, columnMapping);
     if (colIdx === -1 && !recallOnly) continue;
     // Apply the bound field's ^FD transform (QR prefix, UPC-E compaction, GS1
@@ -1124,7 +1189,7 @@ function planRecalls(
       && usesPlainCode128Escape(boundEntry, bound.props)
       && plainSharedFns.has(v.fnNumber);
     const boundForm = bound && !isGroup(bound) ? loneBindForm(bound) : undefined;
-    const transform = slotWrites?.get(v.fnNumber) ?? (boundPlainShared
+    const transform = slotWrites.get(v.fnNumber) ?? (boundPlainShared
       ? (s: string) => planCode128Fd(s, 'sharedRaw').fd
       : boundForm && boundForm.key !== RAW_FORM
         ? boundForm.write
@@ -1133,18 +1198,19 @@ function planRecalls(
           : plain128Fns.has(v.fnNumber)
             ? (s: string) => planCode128Fd(s, 'templateValue').fd
             : identity);
-    entries.push({ fn: v.fnNumber, labelIndex: labelIndexOf(v), colIdx, transform, defaultValue: v.defaultValue });
+    entries.push({ fn: v.fnNumber, valueOf: (print) => resolveVariableValue(v, print), transform });
   }
 
   // Supplied slots stay bare in the stored format; the recall fills them.
   const bareFns = new Set(entries.map((e) => e.fn));
-  const path = recallOnlyPath(label) ?? (label.storedFormatPath && isRecallableFormatPath(label.storedFormatPath) ? label.storedFormatPath : BATCH_TEMPLATE_PATH);
-  const template = generateZplBlock({ ...askingFieldQuestions(label), storedFormatPath: path }, row, bareFns, undefined, shippedFonts, undefined, slotWrites);
+  const path = namedFormatPath(label) ?? BATCH_TEMPLATE_PATH;
+  const template = generateZplBlock({ ...askingFieldQuestions(label), storedFormatPath: path }, row, bareFns, undefined, shippedFonts, undefined, plan);
   // A recall for a slot the stored format never declares prints as a stray field (ZD230).
   const stored = declaredSlots(template.block);
-  return { template, path, recalls: entries.filter((e) => stored.has(e.fn)) };
+  return { template, path, recalls: entries.filter((e) => stored.has(e.fn)), row };
 }
 
+/** The slots a block this generator wrote declares. */
 function declaredSlots(block: string): Set<number> {
   return new Set([...block.matchAll(/\^FN(\d+)/g)].map((m) => Number(m[1])));
 }
@@ -1152,8 +1218,10 @@ function declaredSlots(block: string): Set<number> {
 /** The variables behind the slots the page's stored format declares, in slot order. A row of separate labels has one for every label.
  *  Read off the emitted block, so no walk can disagree with it. */
 export function storedFormatSlotVariables(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): PrintedVariable[] {
-  const row = printedRow(objects, { label, variables });
-  const declared = declaredSlots(planRecalls(label, row, NO_ROWS, NO_BINDINGS).template.block);
+  const printed = printedRow(objects, { label, variables });
+  // Only the document path stores under a name ^XF cannot recall, and it writes the row unchanged.
+  const { template, row } = keepsNamedFormat(label) ? planRecalls(label, printed, NO_ROWS, NO_BINDINGS) : { template: generateZplBlock(label, printed), row: printed };
+  const declared = declaredSlots(template.block);
   return row.variables.filter((v) => declared.has(v.fnNumber)).sort((a, b) => a.fnNumber - b.fnNumber);
 }
 
@@ -1164,19 +1232,21 @@ function heldRecalls(
   dataset: Parameters<typeof planRecalls>[2],
   columnMapping: Parameters<typeof planRecalls>[3],
 ): RecallEntry[] {
-  const typedDefaults = new Map(row.variables.map((v) => [v.fnNumber, v.defaultValue]));
+  const typed = new Map(row.variables.map((v) => [v.fnNumber, v]));
   // The objects of the row resolve with the design's variables too, as a typed value changes no name.
   const designRow = { objects: row.objects, variables: variablesOnRow(label, design) };
-  return planRecalls(label, designRow, dataset, columnMapping).recalls.map((e) => ({ ...e, defaultValue: typedDefaults.get(e.fn) ?? e.defaultValue }));
+  return planRecalls(label, designRow, dataset, columnMapping).recalls.map((e) => {
+    const v = typed.get(formSlotOf(e.fn)?.rowSlot ?? e.fn);
+    return v ? { ...e, valueOf: (print) => resolveVariableValue(v, print) } : e;
+  });
 }
 
 type Records = readonly (readonly string[])[];
 
-/** A slot takes the value of its label's record, or its default where no column feeds it. */
-function recallFields(recalls: readonly RecallEntry[], records?: Records): string[] {
+/** The bytes every slot takes for one print. */
+function recallFields(recalls: readonly RecallEntry[], print: ActiveRow | null = null): string[] {
   // fdField applies ^FH hex-escape for ^/~ so fields don't terminate early.
-  return recalls.map(({ fn, labelIndex, colIdx, transform, defaultValue }) =>
-    `^FN${fn}${fdField(transform(records !== undefined && colIdx !== -1 ? records[labelIndex]?.[colIdx] ?? '' : defaultValue))}`);
+  return recalls.map(({ fn, valueOf, transform }) => `^FN${fn}${fdField(transform(valueOf(print)))}`);
 }
 
 /** The ^DF frame the setup script stores for a page, every slot bare and the preamble stripped. */
@@ -1185,7 +1255,9 @@ export function generateStoredFormatBlock(label: PageLabel, objects: LabelObject
   return template.block.slice(template.preamble?.length ?? 0);
 }
 
-/** A row the records do not fill, as a format of its own. */
+const NO_COMPOSED_SLOTS: ComposedSlots = new Map();
+
+/** A row the records do not fill, as a format of its own. `recalled` are the composed slots the recall of a full row fills. */
 function shortRowBlock(
   label: PageLabel,
   objects: LabelObject[],
@@ -1195,12 +1267,48 @@ function shortRowBlock(
   block: 'first' | 'repeat',
   shippedUploads: ReadonlySet<string>,
   shippedFonts: Set<string>,
+  recalled: ComposedSlots,
 ): string {
-  const row = emittedRow(objects, { label, variables }, reach);
-  const valued = row.variables.map((v) => ({ ...v, defaultValue: resolveVariableValue(v, print) }));
+  const emitted = emittedRow(objects, { label, variables }, reach);
+  const valued = { ...emitted, variables: emitted.variables.map((v) => ({ ...v, defaultValue: resolveVariableValue(v, print) })) };
+  const composed = composedForBlock(...composingOf(label, valued), recalled);
   // A recall asks the field questions through its format, so a short row asks them itself.
   const hostCommands = block === 'first' ? label.hostCommands : splitHostCommands(label.hostCommands).field;
-  return generateZplBlock({ ...withoutStoredFormat(label), hostCommands }, { ...row, variables: valued }, undefined, shippedUploads, shippedFonts).block;
+  const inline = { ...withoutStoredFormat(label), hostCommands };
+  return generateZplBlock(inline, composed.row, undefined, shippedUploads, shippedFonts, undefined, { writes: composed.writes, named: false, plain: composed.plain }).block;
+}
+
+const composingOf = (label: PageLabel, row: PrintedRow) => [label, row, slotReaders(label, row), planRow(label, row).emitCtx.embedChar] as const;
+
+/** The mixed fields a batch of the page sends as finished data. None where the job fills a format slot by slot. */
+const batchComposed = (label: PageLabel, emitted: PrintedRow): RecallComposed | undefined =>
+  recallOnlyPath(label) === undefined && batchComposes(label) ? composedForRecall(...composingOf(label, emitted)) : undefined;
+
+/** The row the format of a page stores, with the fields a batch composes. */
+const formatRow = (label: PageLabel, emitted: PrintedRow, composed?: RecallComposed): { row: PrintedRow; plan: SlotPlan } =>
+  formedRow(label, composed?.row ?? emitted, composed?.readers);
+
+/** The job a page prints in, inline or batch. */
+export type PageJob = 'inline' | 'batch';
+
+interface WrittenRow {
+  row: PrintedRow;
+  /** Whether every lone bound field sends its own data. */
+  ownData: boolean;
+}
+
+/** The rows the page writes its slots from in `job`. Every job where none is named. */
+export function writtenRows(label: PageLabel, printed: PrintedRow, job?: PageJob): WrittenRow[] {
+  const row = askedWhereEmitted(label, printed);
+  const named = keepsNamedFormat(label);
+  const rows: WrittenRow[] = [];
+  if (!named && job !== 'batch') rows.push({ row, ownData: true });
+  if (!named && job === 'inline') return rows;
+  const composed = batchComposed(label, row);
+  rows.push({ row: formatRow(label, row, composed).row, ownData: false });
+  // A batch writes a row its records do not fill as a block that stores no format.
+  if (job !== 'inline' && recordsPerPrint(label) > 1) rows.push({ row: composedForBlock(...composingOf(label, row), composed?.slots ?? NO_COMPOSED_SLOTS).row, ownData: true });
+  return rows;
 }
 
 /** One recall block per print of the dataset, led by the ^DF template unless the page says the printer holds it.
@@ -1220,19 +1328,18 @@ export function generateBatchZpl(
 ): string {
   const emitted = emittedRow(objects, { label, variables });
   const stores = recallOnlyPath(label) === undefined;
-  const formed = stores ? withFormSlots(emitted, slotLeaves(label, shiftedByLabelHome(label, emitted.objects, emitted.variables), emitted.variables)) : undefined;
-  const row = formed?.row ?? emitted;
+  const composed = batchComposed(label, emitted);
   const shippedFonts = new Set<string>();
-  const { template, path, recalls: planned } = planRecalls(label, row, dataset, columnMapping, shippedFonts, formed?.writes);
-  const recalls = stores ? planned : heldRecalls(label, row, design, dataset, columnMapping);
+  const { template, path, recalls: planned } = planRecalls(label, emitted, dataset, columnMapping, shippedFonts, composed);
+  const recalls = stores ? planned : heldRecalls(label, emitted, design, dataset, columnMapping);
   const shippedUploads = new Set(template.uploads);
   const blocks = printsOf(dataset.rows, recordsPerPrint(label)).map((records, i) => {
     // The job asks once, in its first block.
     const block = i === 0 ? 'first' : 'repeat';
     const print = { headers: dataset.headers, records, mapping: columnMapping };
     const reach = labelsReached(label, print);
-    if (reach !== undefined) return shortRowBlock(label, objects, variables, print, reach, block, shippedUploads, shippedFonts);
-    return recallBlock(path, recallFields(recalls, records), recallHostCommands(label, block));
+    if (reach !== undefined) return shortRowBlock(label, objects, variables, print, reach, block, shippedUploads, shippedFonts, composed?.slots ?? NO_COMPOSED_SLOTS);
+    return recallBlock(path, recallFields(recalls, print), recallHostCommands(label, block));
   });
   const lead = stores ? template.block : (template.preamble ?? '').trimEnd();
   return [...(lead === '' ? [] : [lead]), ...blocks].join('\n');
@@ -1276,8 +1383,8 @@ export function planFieldEmission(label: PageLabel, objects: LabelObject[], vari
   return planRowEmission(label, emittedRow(objects, { label, variables }));
 }
 
-function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern, slotWrites?: SlotWrites): { headerLines: string[]; bodies: EmittedBody[] } {
-  const { shifted, headerLines, emitCtx } = planRow(label, row, bareFnSlots, hostPattern, slotWrites);
+function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern, slotPlan?: SlotPlan): { headerLines: string[]; bodies: EmittedBody[] } {
+  const { shifted, headerLines, emitCtx } = planRow(label, row, bareFnSlots, hostPattern, slotPlan);
   return {
     headerLines,
     bodies: exportableLeaves(shifted).map((o) => ({ objectId: o.id, text: emitFieldBody(o, emitCtx) })),
@@ -1290,14 +1397,14 @@ function planRow(
   row: PrintedRow,
   bareFnSlots?: ReadonlySet<number>,
   hostPattern?: HostPlaceholderPattern,
-  slotWrites?: SlotWrites,
+  slotPlan?: SlotPlan,
 ): { shifted: LabelObject[]; headerLines: string[]; emitCtx: ZplEmitContext } {
   const homeX = label.labelHomeX ?? 0;
   const homeY = label.labelHomeY ?? 0;
   const top = label.labelTop ?? 0;
   const { variables } = row;
   const shifted = shiftObjectsByHome(row.objects, homeX, homeY, top, label, variables);
-  return { shifted, ...planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots, hostPattern, slotWrites) };
+  return { shifted, ...planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots, hostPattern, slotPlan) };
 }
 
 /** One leaf's emitted field bytes, id-attributed for the span map. */
@@ -1336,7 +1443,7 @@ function generateZplBlock(
   /** Shared across a document's blocks so a font ships once. A replayed block's own ~DY stays invisible to it, which costs size only. */
   shippedFonts = new Set<string>(),
   hostPattern?: HostPlaceholderPattern,
-  slotWrites?: SlotWrites,
+  slotPlan?: SlotPlan,
 ): PageBlock {
   // ^PW/^LL are physical head dots, see deriveUnitScale, while the body's object
   // dots emit in the effective ^JM scale.
@@ -1489,7 +1596,7 @@ function generateZplBlock(
     lines.push(`^CF${slots.join(",")}`);
   }
 
-  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots, hostPattern, slotWrites);
+  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots, hostPattern, slotPlan);
   lines.push(...headerLines);
   const bodyIdByLine = new Map<number, string>();
   for (const b of bodies) {

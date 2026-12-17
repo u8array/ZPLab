@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { BYTES_FORM, embedForm, loneBindForm, ObjectRegistry, usesPlainCode128Escape, type LeafObject, type LeafType } from "../registry";
 import { fdField } from "../registry/zplHelpers";
 import { pageLabelConfig, type LabelObject } from "../types/Group";
-import { formSlot, formSlotOf, FORM_BANDS, isValidVariableName, isWritableSlot, rowSlotOf, slotOnLabel, variableOnLabel, type PrintedVariable } from "../types/Variable";
+import { COMPOSED_SLOTS, composedSlot, composedSlotOf, formSlot, formSlotOf, FORM_BANDS, isValidVariableName, isWritableSlot, rowSlotOf, slotOnLabel, variableOnLabel, type PrintedVariable } from "../types/Variable";
 import { LABELS_ACROSS_MAX } from "../types/LabelConfig";
 import { parseDesignFile, serializeDesign } from "./designFile";
 import { completeVariables } from "./designInput";
+import { planCode128Fd } from "./code128Plan";
+import { escapeGs1FdValue } from "./gs1";
 import { isModeDLeaf } from "./gs1ModeDFns";
 import { withFormSlots } from "./slotForms";
 import { generateBatchZpl } from "./zplGenerator";
@@ -17,7 +19,7 @@ const contentOf = (o: LabelObject | undefined): unknown => (o && "props" in o ? 
 const tag = { id: "t", name: "tag", fnNumber: 1, defaultValue: "D", prompt: "Asset Tag" };
 const qr = leafOf("qr", "qrcode", "«tag»");
 const txt = leafOf("txt", "text", "«tag»");
-const formed = (objects: LabelObject[], variables: readonly PrintedVariable[] = [tag], readers = objects as LeafObject[]) => withFormSlots({ objects, variables }, readers);
+const formed = (objects: LabelObject[], variables: readonly PrintedVariable[] = [tag], readers = objects as LeafObject[]) => withFormSlots({ objects, variables }, readers, false);
 const split = (...args: Parameters<typeof formed>) => formed(...args).row;
 const writtenOn = (objects: LeafObject[], payload: string): Record<number, string> =>
   Object.fromEntries([...formed(objects).writes].map(([slot, write]) => [slot, write(payload)]));
@@ -30,7 +32,7 @@ const slotsOf = (objects: LeafObject[], variables: readonly PrintedVariable[] = 
 describe("the slot each form of a variable takes", () => {
   it("keeps the row itself where every variable has one form", () => {
     const row = { objects: [qr, { ...qr, id: "qr2" }, leafOf("lit", "text", "plain")], variables: [tag] };
-    expect(withFormSlots(row, row.objects).row).toBe(row);
+    expect(withFormSlots(row, row.objects, false).row).toBe(row);
   });
 
   it("keeps the raw form on the slot of the variable and moves the QR code onto a variable of its form", () => {
@@ -115,19 +117,25 @@ describe("the slot each form of a variable takes", () => {
     expect(writtenOn([leafOf("dm", "datamatrix", "«tag»"), leafOf("dmEmbed", "aztec", "x«tag»y")], "p«ctrl:GS»q")).toEqual({ 1: "p\u001dq" });
   });
 
-  it("names no write for a slot that forms beyond the bands share, nor for a slot an embed in a Code 128 reads", () => {
+  it("names no write for a slot that forms beyond the bands share, and the escape of a slot an embed in a Code 128 reads", () => {
     const beyond = [
       qr, txt, leafOf("bc", "code128", "«tag»"), leafOf("up", "upce", "«tag»"),
       leafOf("fb", "text", "«tag»", { blockWidth: 300, blockLines: 2 }),
     ];
     expect(Object.keys(writtenOn(beyond, "V"))).toEqual(["2001", "4001", "6001"]);
-    expect(writtenOn([leafOf("gs1", "code128", "(10)«tag»", { gs1: true }), leafOf("c128", "code128", "x«tag»"), txt], "V")).toEqual({ 1: "V" });
+    expect(writtenOn([leafOf("gs1", "code128", "(10)«tag»", { gs1: true }), leafOf("c128", "code128", "x«tag»"), txt], "A>B^")).toEqual({ 1: "A>B^", 2001: "A>0B><", 4001: "A>0B^" });
   });
 
   it("counts only the leaves that take a slot", () => {
-    const counter = leafOf("sn", "text", "«tag»", { serial: { increment: 1, zplMode: "SN" } });
-    expect(split([qr, counter]).variables).toEqual([tag]);
     expect(split([qr, txt], [tag], [qr]).variables).toEqual([tag]);
+  });
+
+  it("keeps a variable with a prompt on one slot in a format under the name of the page", () => {
+    const named = withFormSlots({ objects: [qr, txt], variables: [tag] }, [qr, txt], true);
+    expect(named.row.variables).toEqual([tag]);
+    expect([...named.writes.keys()]).toEqual([]);
+    const { prompt: _asked, ...silent } = tag;
+    expect(withFormSlots({ objects: [qr, txt], variables: [silent] }, [qr, txt], true).row.variables.map((v) => v.fnNumber)).toEqual([1, 2001]);
   });
 
   it("renames a leaf inside a group", () => {
@@ -177,6 +185,19 @@ describe("the slots of the form bands", () => {
     expect(formSlotOf(formSlot(1, 1))).toEqual({ rowSlot: 1, form: 1 });
     expect(formSlotOf(formSlot(slotOnLabel(99, LABELS_ACROSS_MAX - 1), FORM_BANDS))).toEqual({ rowSlot: 1999, form: FORM_BANDS });
     for (const slot of [1, 1999, 2000, 2100, formSlot(1, FORM_BANDS + 1), 9999]) expect(formSlotOf(slot)).toBeNull();
+  });
+
+  it("leave the band above them to the composed fields, whose slots name their label and their slot on the first label", () => {
+    const composed = Array.from({ length: LABELS_ACROSS_MAX }, (_, labelIndex) => [1, COMPOSED_SLOTS].map((index) => composedSlot(index, labelIndex))).flat();
+    expect([Math.min(...composed), Math.max(...composed)]).toEqual([8001, 9999]);
+    for (const slot of composed) {
+      expect(isWritableSlot(slot)).toBe(true);
+      expect(formSlotOf(slot)).toBeNull();
+      expect(rowSlotOf(slot)).toBeNull();
+    }
+    expect(composedSlotOf(composedSlot(1, 0))).toEqual({ fnNumber: 8001, labelIndex: 0 });
+    expect(composedSlotOf(composedSlot(COMPOSED_SLOTS, LABELS_ACROSS_MAX - 1))).toEqual({ fnNumber: composedSlot(COMPOSED_SLOTS, 0), labelIndex: LABELS_ACROSS_MAX - 1 });
+    for (const slot of [1, 1999, 2001, formSlot(1999, FORM_BANDS), 8000, 8100]) expect(composedSlotOf(slot)).toBeNull();
   });
 
   it("reserve no name and no id, so a design may hold a variable that reads like one in a form", () => {
@@ -247,15 +268,32 @@ describe("the form pair of every registry entry", () => {
     }
   });
 
-  it.each(bindable)("%s has a batch write the slot of an embed in the form its embed pair names", (type) => {
+  it.each(bindable)("%s has a batch write the slot of an embed in the form its embed pair names, where a clock keeps the field on ^FE", (type) => {
     const label = pageLabelConfig({ widthMm: 70, heightMm: 40, dpmm: 8 }, {});
     const dataset = { headers: ["c"], rows: PAYLOADS.map((payload) => [payload]) };
     for (const extra of VARIANTS) {
-      const leaf = leafOf("mix", type, "x«v»y", extra);
+      const leaf = leafOf("mix", type, "x«v»y«clock:Y»", extra);
       if (isModeDLeaf(leaf) || usesPlainCode128Escape(ObjectRegistry[type], leaf.props)) continue;
       const [format, ...recalls] = generateBatchZpl(label, [leaf], [{ id: "v", name: "v", fnNumber: 1, defaultValue: "" }], dataset, { bindings: { v: "c" } }).split("\n^XA\n");
       expect(format, JSON.stringify(extra)).toContain("x#1#y");
       expect(recalls, JSON.stringify(extra)).toEqual(PAYLOADS.map((payload) => `^XFR:LBL.ZPL\n^FN1${fdField(embedForm(leaf, NO_LONE).write(payload))}\n^XZ`));
+    }
+  });
+
+  it.each(bindable)("%s has a batch send a mixed field as the printer merged it, the value in the form its embed pair names", (type) => {
+    const label = pageLabelConfig({ widthMm: 70, heightMm: 40, dpmm: 8 }, {});
+    const variables = [{ id: "v", name: "v", fnNumber: 1, defaultValue: "" }];
+    const dataset = { headers: ["c"], rows: PAYLOADS.map((payload) => [payload]) };
+    for (const extra of VARIANTS) {
+      const leaf = leafOf("mix", type, "x«v»y", extra);
+      const inline = /\^FE\|\^FD(.*)\^FS/.exec(ObjectRegistry[type].toZPL(leaf, { label, variables, embedChar: "|" }))?.[1] ?? "";
+      const embed = isModeDLeaf(leaf) ? escapeGs1FdValue
+        : usesPlainCode128Escape(ObjectRegistry[type], leaf.props) ? (payload: string) => planCode128Fd(payload, "templateValue").fd
+        : embedForm(leaf, NO_LONE).write;
+      const [format, ...recalls] = generateBatchZpl(label, [leaf], variables, dataset, { bindings: { v: "c" } }).split("\n^XA\n");
+      expect(inline, JSON.stringify(extra)).toContain("|1|");
+      expect(format, JSON.stringify(extra)).not.toContain("^FE");
+      expect(recalls, JSON.stringify(extra)).toEqual(PAYLOADS.map((payload) => `^XFR:LBL.ZPL\n^FN8001${fdField(inline.replace("|1|", () => embed(payload)))}\n^XZ`));
     }
   });
 });

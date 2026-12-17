@@ -1220,6 +1220,7 @@ const et = {
     fnRenumberedTitleFmt: 'Jagatud {fn}-pesa erineva vaikeväärtuse või viibaga: väli teisaldati vabasse pessa',
     fnDefaultDroppedTitleFmt: 'Kõik {fn}-pesad hõivatud: see väli võtab esimese lehe vaikeväärtuse ja viiba',
     rowSlotRenumberedTitleFmt: '{fn}-number üle 99: väli teisaldati vabasse pessa',
+    composedSlotTitle: 'Väli sisaldas iga andmerea kohta oma lõplikku teksti: see tuleb tagasi omaette muutujana',
     rowDefaultDroppedTitle: 'Rea hilisemal sildil on oma vaikeväärtus või viip: see võtab esimese sildi omad',
     mixedGeoTitle: 'Mitu etiketisuurust: hilisemad lehed kasutavad esimest suurust',
     mixedGeoDetailFmt: '{cmds} erinevad plokkide vahel ({detail})',

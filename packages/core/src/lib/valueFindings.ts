@@ -1,9 +1,14 @@
 import { barcodeEncodeFindingsCore, type EncodeEnv, type EncodeVerdict } from "./barcodeEncodePreflight";
 import { gs1HostDefaultFindings, markerValueFindings, type PreflightFinding } from "./preflight";
 import type { LeafObject } from "../registry";
+import type { PageLabel } from "../types/LabelConfig";
+import type { PageJob } from "./zplGenerator";
 import { recordsRead, type ColumnMapping } from "../types/Variable";
 
 export interface ValueEnv extends EncodeEnv {
+  label: PageLabel;
+  /** The job the findings are for, every job of the page where unset. */
+  job?: PageJob;
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null;
   columnMapping: ColumnMapping | null;
   /** The export writes no ^FN slot and no ^FE. */
@@ -25,7 +30,7 @@ export function valueFindings(
   // The encode error already names a default value the encoder refuses.
   const refused = new Set(encoded.filter((f) => f.kind === "renderFailed").map((f) => f.objectId));
   return [
-    ...markerValueFindings(markerLeaves, { variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping, slotless: env.slotless }),
+    ...markerValueFindings(markerLeaves, { label: env.label, job: env.job, variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping, slotless: env.slotless }),
     ...(env.slotless ? gs1HostDefaultFindings(markerLeaves, env.variables).filter((f) => !refused.has(f.objectId)) : []),
     ...encoded,
   ];

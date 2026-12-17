@@ -4,9 +4,10 @@ import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
-import type { CtrlParity } from '../lib/markerResolve';
+import type { ClockResolveCtx, CtrlParity } from '../lib/markerResolve';
 import { withChipPass } from './zplHelpers';
 import type { Variable } from '../types/Variable';
+import { rotatedQrGraphic } from '../lib/qrGraphic';
 
 export type { LeafObject, LeafType } from './leafObject';
 
@@ -191,6 +192,11 @@ function rowSeedOf(leaf: LeafObject): string | undefined {
 /** The props of a leaf on one label of a row, a counter counting on from the first label. */
 export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: number): LeafObject["props"] {
   return rowSerialProps(leaf.props, rowSeedOf(leaf), labelIndex, labelCount);
+}
+
+/** Whether the leaf takes a slot for a variable it names. A counter sends its seed with ^SN or ^SF, and a rotated QR code is drawn as a graphic. */
+export function takesSlot(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
+  return getEntry(leaf.type)?.serialSeedOf?.(leaf.props) === undefined && !rotatedQrGraphic(leaf, variables, clock);
 }
 
 export const RAW_FORM = "raw";

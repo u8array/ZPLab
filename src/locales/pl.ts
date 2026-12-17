@@ -1220,6 +1220,7 @@ const pl = {
     fnRenumberedTitleFmt: 'Współdzielony slot {fn} z inną wartością domyślną lub monitem: pole przeniesione do wolnego slotu',
     fnDefaultDroppedTitleFmt: 'Wszystkie sloty {fn} zajęte: to pole przejmuje wartość domyślną i monit z pierwszej strony',
     rowSlotRenumberedTitleFmt: 'Numer {fn} powyżej 99: pole przeniesione do wolnego slotu',
+    composedSlotTitle: 'Pole zawierało swój końcowy tekst dla każdego wiersza danych: wraca jako osobna zmienna',
     rowDefaultDroppedTitle: 'Późniejsza etykieta rzędu ma własną wartość domyślną lub monit: przejmuje te z pierwszej etykiety',
     mixedGeoTitle: 'Wiele rozmiarów etykiet: kolejne strony używają pierwszego rozmiaru',
     mixedGeoDetailFmt: '{cmds} różnią się między blokami ({detail})',

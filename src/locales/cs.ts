@@ -1220,6 +1220,7 @@ const cs = {
     fnRenumberedTitleFmt: 'Sdílený slot {fn} s jinou výchozí hodnotou nebo výzvou: pole přesunuto do volného slotu',
     fnDefaultDroppedTitleFmt: 'Všechny sloty {fn} obsazeny: toto pole přebírá výchozí hodnotu a výzvu první strany',
     rowSlotRenumberedTitleFmt: 'Číslo {fn} nad 99: pole přesunuto do volného slotu',
+    composedSlotTitle: 'Pole obsahovalo pro každý řádek dat svůj konečný text: vrací se jako samostatná proměnná',
     rowDefaultDroppedTitle: 'Pozdější etiketa řady má vlastní výchozí hodnotu nebo výzvu: přebírá ty z první etikety',
     mixedGeoTitle: 'Více velikostí štítku: pozdější strany používají první velikost',
     mixedGeoDetailFmt: '{cmds} se mezi bloky liší ({detail})',

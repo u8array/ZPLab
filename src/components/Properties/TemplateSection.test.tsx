@@ -58,6 +58,28 @@ describe("TemplateSection", () => {
     expect(state().pages[0]?.storedFormatPath).toBe("R:NEW.ZPL");
   });
 
+  it("keeps the delivery and the slot layout of the page while its name is emptied and typed again", () => {
+    setPages([{ objects: [], storedFormatPath: "E:LBL.ZPL", storedFormatDelivery: "printer" }]);
+    const r = render(<TemplateSection locked={false} />);
+    const name = r.getByLabelText(en.template.onPrinter);
+    fireEvent.change(name, { target: { value: "" } });
+    expect(state().pages[0]?.storedFormatPath).toBe("E:LBL.ZPL");
+    fireEvent.change(name, { target: { value: "N" } });
+    fireEvent.blur(name);
+    expect(state().pages[0]).toEqual({ objects: [], storedFormatPath: "E:N.ZPL", storedFormatDelivery: "printer" });
+  });
+
+  it("removes the format once the emptied name is left, so the next name is a new format", () => {
+    setPages([{ objects: [], storedFormatPath: "E:LBL.ZPL", storedFormatDelivery: "printer" }]);
+    const r = render(<TemplateSection locked={false} />);
+    const name = r.getByLabelText(en.template.onPrinter);
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.blur(name);
+    expect(state().pages[0]).toEqual({ objects: [] });
+    fireEvent.change(name, { target: { value: "N" } });
+    expect(state().pages[0]).toEqual({ objects: [], storedFormatPath: "E:N.ZPL", storedFormatSlots: "forms" });
+  });
+
   it("starts the next page on flash instead of the drive the last page cleared", () => {
     setPages([{ objects: [], storedFormatPath: "R:AAA.ZPL" }, { objects: [] }]);
     const r = render(<TemplateSection locked={false} />);
@@ -90,6 +112,20 @@ describe("TemplateSection", () => {
     expect(r.getByText("1 lot")).toBeTruthy();
     setPages([{ objects: [hidden], storedFormatPath: "E:JOB.ZPL" }]);
     expect(r.getByText(en.template.noSlots)).toBeTruthy();
+  });
+
+  it("lists the slot of each form a variable is written in under the name of the variable", () => {
+    const qr = { id: "q", type: "qrcode", x: 10, y: 80, rotation: 0, props: { content: "«lot»", magnification: 4, errorCorrection: "M", model: 2, rotation: "N" } } as unknown as LabelObject;
+    setPages([{ objects: [qr, text("b", "lot")], storedFormatPath: "E:JOB.ZPL", storedFormatSlots: "forms" }]);
+    const r = render(<TemplateSection locked={false} />);
+    expect(r.getByText("1 lot, 2001 lot")).toBeTruthy();
+  });
+
+  it("lists one slot for the variable where the page has no slot layout", () => {
+    const qr = { id: "q", type: "qrcode", x: 10, y: 80, rotation: 0, props: { content: "«lot»", magnification: 4, errorCorrection: "M", model: 2, rotation: "N" } } as unknown as LabelObject;
+    setPages([{ objects: [qr, text("b", "lot")], storedFormatPath: "E:JOB.ZPL" }]);
+    const r = render(<TemplateSection locked={false} />);
+    expect(r.getByText("1 lot")).toBeTruthy();
   });
 
   it("opens the printer settings where the setup script is on screen", () => {

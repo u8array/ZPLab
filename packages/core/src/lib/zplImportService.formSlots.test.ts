@@ -85,7 +85,7 @@ describe("a form slot of a lone bound field folds back onto its variable", () =>
   });
 
   it("folds every form of a variable and keeps the slot an embed reads", () => {
-    const objects = [qr, leaf("mix", "text", "ID: «tag»", {}, 410), leaf("bc", "code128", "«tag»", {}, 200), leaf("fb", "text", "«tag»", { blockWidth: 300, blockLines: 2 }, 500)];
+    const objects = [qr, leaf("mix", "text", "ID: «tag» «clock:Y»", {}, 410), leaf("bc", "code128", "«tag»", {}, 200), leaf("fb", "text", "«tag»", { blockWidth: 300, blockLines: 2 }, 500)];
     const job = batchOf(objects, ["a\\b"]);
     expect(job.match(/\^FN\d+\^FD/g)).toEqual(["^FN1^FD", "^FN2001^FD", "^FN4001^FD", "^FN6001^FD"]);
     const imported = importZplText(job, 8);
@@ -112,12 +112,24 @@ describe("a form slot of a lone bound field folds back onto its variable", () =>
   it.each<[string, string, string]>([
     ["one name stands on both fields", "^FXTag^FS", "^FXTag^FS"],
     ["only the field of the variable has a name", "^FXTag^FS", ""],
-    ["only the field of the form slot has a name", "", "^FXTag^FS"],
   ])("folds where %s", (_title, onVariable, onForm) => {
     const format = `${STORED}\n${onVariable}^FO20,415^A0N,30,0^FN1^FS\n${onForm}^FO20,20^BQN,2,4^FN2001^FS\n^XZ`;
     const imported = importZplText(`${format}\n${RECALL}${filled([1, "a"], [2001, "QA,a"])}^XZ`, 8);
     expect(slots(imported)).toEqual([[1, ""]]);
     expect(imported.batch?.dataset.rows).toEqual([["a"]]);
+  });
+
+  it("folds where the field of the form carries a comment the parser reads as no name", () => {
+    const format = `${STORED}\n^FO20,415^A0N,30,0^FN1^FS\n^FXclock:Y^FS^FO20,20^BQN,2,4^FN2001^FS\n^XZ`;
+    const imported = importZplText(`${format}\n${RECALL}${filled([1, "a"], [2001, "QA,a"])}^XZ`, 8);
+    expect(slots(imported)).toEqual([[1, ""]]);
+  });
+
+  it("folds a named form slot the open design knows as a form", () => {
+    const format = `${STORED}\n^FO20,415^A0N,30,0^FN1^FS\n^FXTrackingCode^FS^FO20,20^BQN,2,4^FN2001^FS\n^XZ`;
+    const known = new Map([["R:F.ZPL", new Set([2001])]]);
+    const imported = importZplText(`${format}\n${RECALL}${filled([1, "a"], [2001, "QA,a"])}^XZ`, 8, undefined, known);
+    expect(slots(imported)).toEqual([[1, ""]]);
   });
 
   it("folds the format of another writer whose rows hold one value in both slots and name neither, a case left ambiguous on purpose", () => {
@@ -139,13 +151,13 @@ describe("a page whose form slot folded", () => {
     expect(generateMultiPageZPL({ ...label, ...imported.labelConfig }, imported.pages, imported.variables)).toBe(`${format}\n`);
   });
 
-  it("writes every field anew at the first edit", () => {
+  it("writes every field anew on the slot of its form at the first edit", () => {
     const imported = importZplText(job, 8);
     const [page] = imported.pages;
     if (!page) throw new Error("fixture");
     const edited = { ...page, objects: page.objects.map((o) => (o.type === "text" ? { ...o, dirty: true } : o)) };
     const zpl = generateMultiPageZPL({ ...label, ...imported.labelConfig }, [edited], imported.variables);
-    expect(zpl.match(/\^FN\d+/g)).toEqual(["^FN1", "^FN1"]);
+    expect(zpl.match(/\^FN\d+/g)).toEqual(["^FN2001", "^FN1"]);
   });
 
   it("reports the finding that a form slot folded onto its variable", () => {
@@ -157,6 +169,56 @@ describe("a page whose form slot folded", () => {
     expect(slots(imported)).toEqual([[1, "12345"]]);
     expect(imported.pages[0]?.overlay?.regenSafe).toBe(false);
     expect(kinds(imported)).toEqual(["lossyEdit a barcode without an in-field ^BY"]);
+  });
+});
+
+describe("the slot layout an imported page remembers", () => {
+  const NAMED = { storedFormatPath: "E:LBL.ZPL" };
+  const filledTag = { ...tag, defaultValue: "A1" };
+  const namedBatch = (page: object): string => generateBatchZpl(pageLabelConfig(label, page), [qr, txt], [tag], { headers: ["asset"], rows: [["R1"], ["R2"]] }, { bindings: { t: "asset" } });
+
+  it("sets the layout of forms where a form slot folds under the name of the page", () => {
+    const job = namedBatch({ ...NAMED, storedFormatSlots: "forms" });
+    const imported = importZplText(job, 8);
+    expect(imported.pages.map((p) => p.storedFormatSlots)).toEqual(["forms"]);
+    expect(batchAgain(imported)).toBe(job);
+  });
+
+  it("sets no layout where both forms share the slot of the variable", () => {
+    const stored = generateMultiPageZPL(label, [{ objects: [txt, qr], ...NAMED }, { objects: [txt, qr], ...NAMED, storedFormatDelivery: "printer" }], [filledTag]);
+    const imported = importZplText(stored, 8);
+    const [page] = imported.pages;
+    if (!page || imported.pages.length !== 1) throw new Error("fixture");
+    expect(page).not.toHaveProperty("storedFormatSlots");
+    const printed = { ...label, ...imported.labelConfig };
+    expect(stored.startsWith(generateMultiPageZPL(printed, imported.pages, imported.variables))).toBe(true);
+    const edited = { ...page, objects: page.objects.map((o) => (o.type === "text" ? { ...o, dirty: true } : o)) };
+    const slotsOf = (zpl: string) => [...new Set(zpl.match(/\^FN\d+/g))];
+    expect(slotsOf(generateMultiPageZPL(printed, [edited], imported.variables))).toEqual(["^FN1"]);
+    expect(slotsOf(generateMultiPageZPL(printed, [{ ...edited, storedFormatDelivery: "printer" }], imported.variables))).toEqual(["^FN1"]);
+  });
+
+  it("sets no layout on a batch that shares the slot under the name of the page", () => {
+    const imported = importZplText(namedBatch(NAMED), 8);
+    expect(imported.pages).toHaveLength(1);
+    expect(imported.pages[0]).not.toHaveProperty("storedFormatSlots");
+  });
+});
+
+describe("a batch under its own path with a prompt on a variable written in two forms", () => {
+  const asked: DesignVariable = { ...tag, prompt: "Scan tag" };
+  const job = batchOf([txt, qr], ["v1", "v2"], [asked]);
+
+  it("writes the QR code in its own form again after the import", () => {
+    expect(job).toContain('^FN1"Scan tag"^FS');
+    expect(job).toContain("^FN1^FDv1^FS\n^FN2001^FDQA,v1^FS");
+    const imported = importZplText(job, 8);
+    expect(imported.pages[0]).not.toHaveProperty("storedFormatSlots");
+    expect(imported.variables.map((v) => [v.fnNumber, v.prompt])).toEqual([[1, "Scan tag"], [2, undefined]]);
+    expect(renumbered(imported)).toEqual(["rowSlotRenumbered ^FN2001 → ^FN2"]);
+    const again = batchAgain(imported);
+    expect(again).toBe(job.replaceAll("^FN2001", "^FN2"));
+    expect(batchAgain(importZplText(again, 8))).toBe(again);
   });
 });
 
@@ -187,6 +249,18 @@ describe("a slot in a form band that stays a variable of its own", () => {
     const imported = twoVariables([format, ...rows].join("\n"));
     expect(imported.variables.map((v) => v.name)).toEqual(["Description", "TrackingCode"]);
     expect(imported.batch?.dataset.rows).toEqual([["A1", "A1"], ["B2", "B2"]]);
+  });
+
+  it.each<[string, string[]]>([
+    ["one recall", ["A1"]],
+    ["two recalls", ["A1", "B2"]],
+  ])("keeps a slot in a form band a variable of its own where only its field has a name, with %s", (_title, values) => {
+    const format = `${STORED}\n^FO20,415^A0N,30,0^FN1^FS\n^FXTrackingCode^FS^FO20,20^BQN,2,4^FN2001^FS\n^XZ`;
+    const rows = values.map((value) => `${RECALL}${filled([1, value], [2001, `QA,${value}`])}^XZ`);
+    const imported = twoVariables([format, ...rows].join("\n"));
+    expect(imported.variables.map((v) => v.name)).toEqual(["field_1", "TrackingCode"]);
+    expect(imported.batch?.dataset.headers).toEqual(["field_1", "TrackingCode"]);
+    expect(imported.batch?.dataset.rows).toEqual(values.map((value) => [value, value]));
   });
 
   it("keeps a slot in a form band a variable of its own where the 99 slots leave its format no column", () => {
@@ -274,8 +348,68 @@ describe("a slot in a form band that stays a variable of its own", () => {
     twoVariables(recalled(`${TEXT_ON_1}\n^FO20,20^BQN,2,4^FN2001"Tag"^FDQA,x^FS`));
   });
 
-  it("keeps a slot in a form band a variable of its own where it lies in the band past the forms", () => {
-    twoVariables(recalled(`${TEXT_ON_1}\n^FO20,20^BQN,2,4^FN8001^FDQA,x^FS`));
+  it("keeps a slot in a form band a variable of its own where it lies in the last band", () => {
+    twoVariables(recalled(`${TEXT_ON_1}\n^FO20,20^BQN,2,4^FN8000^FDQA,x^FS`));
+  });
+});
+
+describe("the slot of a composed field comes back as a variable of its own", () => {
+  const COMPOSED = (from: number, to: number) => `composedSlot ^FN${from} → ^FN${to}`;
+
+  it("reports the field as composed and replays the format", () => {
+    const b: DesignVariable = { id: "b", name: "b", fnNumber: 2, defaultValue: "" };
+    const job = generateBatchZpl(pageLabelConfig(label, {}), [leaf("mix", "text", "Tag: «tag» / «b»")], [tag, b],
+      { headers: ["asset", "b"], rows: [["a1", "b1"], ["a2", ""]] }, { bindings: { t: "asset", b: "b" } });
+    const [format = ""] = job.split("\n^XA\n");
+    const imported = importZplText(job, 8);
+    expect(kinds(imported)).toEqual([COMPOSED(8001, 1)]);
+    expect(slots(imported)).toEqual([[1, ""]]);
+    expect(contents(imported)).toEqual(["«field_8001»"]);
+    expect(imported.batch?.dataset.rows).toEqual([["Tag: a1 / b1"], ["Tag: a2 / "]]);
+    expect(generateMultiPageZPL({ ...label, ...imported.labelConfig }, imported.pages, imported.variables)).toBe(`${format}\n`);
+  });
+
+  it("still folds the form slot of a QR code beside a text and a mixed field", () => {
+    const job = batchOf([txt, qr, leaf("mix", "text", "ID: «tag»", {}, 600)], ["x1", "x2"]);
+    expect(job.match(/\^FN\d+\^FD/g)?.slice(0, 3)).toEqual(["^FN1^FD", "^FN8001^FD", "^FN2001^FD"]);
+    const imported = importZplText(job, 8);
+    expect(slots(imported)).toEqual([[1, ""], [2, ""]]);
+    const [name = ""] = imported.variables.map((v) => v.name);
+    expect(contents(imported)).toEqual([`«${name}»`, `«${name}»`, "«field_8001»"]);
+    expect(kinds(imported)).toContain(COMPOSED(8001, 2));
+    expect(renumbered(imported)).toEqual([]);
+    expect(imported.batch?.dataset.rows).toEqual([["x1", "ID: x1"], ["x2", "ID: x2"]]);
+  });
+
+  it("folds the composed slot of a later label onto the slot of the first label", () => {
+    const across: LabelConfig = { widthMm: 80, heightMm: 150, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+    const b: DesignVariable = { id: "b", name: "b", fnNumber: 2, defaultValue: "" };
+    const job = generateBatchZpl(pageLabelConfig(across, {}), [{ ...leaf("mix", "text", "Tag: «tag» / «b»"), repeat: true }], [tag, b],
+      { headers: ["asset", "b"], rows: [["a1", "b1"], ["a2", "b2"], ["a3", "b3"], ["a4", "b4"]] }, { bindings: { t: "asset", b: "b" } });
+    expect(job.match(/\^FN\d+\^FD/g)?.slice(0, 2)).toEqual(["^FN8001^FD", "^FN8101^FD"]);
+    const imported = importZplText(job, 8, across);
+    expect(kinds(imported)).toEqual([COMPOSED(8001, 1)]);
+    expect(slots(imported)).toEqual([[1, ""]]);
+    expect(contents(imported)).toEqual(["«field_8001»", "«field_8001»"]);
+    expect(imported.batch?.dataset.rows).toEqual([["Tag: a1 / b1"], ["Tag: a2 / b2"], ["Tag: a3 / b3"], ["Tag: a4 / b4"]]);
+  });
+
+  const BARE_ON_8001 = "^FO20,30^A0N,30,30^FN8001^FS";
+
+  it("reports a bare lone field of a stored format as composed where a recall fills its slot", () => {
+    expect(kinds(importZplText(recalled(BARE_ON_8001, filled([8001, "v"])), 8))).toEqual([COMPOSED(8001, 1)]);
+  });
+
+  it.each([
+    ["lies outside a stored format", "^XA\n^FO20,30^A0N,30,30^FN8001^FDx^FS\n^XZ"],
+    ["asks a prompt", recalled('^FO20,30^A0N,30,30^FN8001"Ask"^FS', filled([8001, "v"]))],
+    ["holds data in the format", recalled("^FO20,30^A0N,30,30^FN8001^FDx^FS", filled([8001, "v"]))],
+    ["is read by an embed", recalled("^FO32000,32000^FN8001^FS\n^FO20,30^A0N,30,30^FE#^FDa#8001#b^FS", filled([8001, "v"]))],
+    ["is filled by no recall", recalled(`^FO20,415^A0N,30,0^FN1^FS\n${BARE_ON_8001}`, filled([1, "v"]))],
+  ])("reports a slot in the band of the composed fields as a renumbered slot where it %s", (_why, zpl) => {
+    const imported = importZplText(zpl, 8);
+    expect(kinds(imported).filter((kind) => kind.startsWith("composedSlot"))).toEqual([]);
+    expect(renumbered(imported).map((kind) => kind.slice(0, kind.indexOf(" →")))).toEqual(["rowSlotRenumbered ^FN8001"]);
   });
 });
 

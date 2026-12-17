@@ -50,6 +50,7 @@ export function classifyField<V extends Variable>(
   // Known variable refs only; clock markers and orphan names resolve to nothing
   // here (clock is emitted via ^FC, an orphan stays literal).
   const names = extractTemplateRefs(content);
+  if (names.length === 0) return { kind: "literal" };
   const byName = new Map(variables.map((v) => [v.name, v]));
   const refs: V[] = [];
   const seen = new Set<string>();
@@ -60,7 +61,7 @@ export function classifyField<V extends Variable>(
       refs.push(v);
     }
   }
-  return names.length > 0 ? { kind: "template", refs } : { kind: "literal" };
+  return { kind: "template", refs };
 }
 
 /** Drives the always-visible mode badge. */

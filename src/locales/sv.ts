@@ -1220,6 +1220,7 @@ const sv = {
     fnRenumberedTitleFmt: 'Delad {fn}-plats med ett annat standardvärde eller en annan ledtext: fältet flyttades till en ledig plats',
     fnDefaultDroppedTitleFmt: 'Alla {fn}-platser upptagna: det här fältet tar över standardvärdet och ledtexten från den första sidan',
     rowSlotRenumberedTitleFmt: '{fn}-nummer över 99: fältet flyttades till en ledig plats',
+    composedSlotTitle: 'Fältet innehöll sin slutliga text för varje datarad: det kommer tillbaka som en egen variabel',
     rowDefaultDroppedTitle: 'En senare etikett i raden har eget standardvärde eller egen ledtext: den tar över den första etikettens',
     mixedGeoTitle: 'Flera etikettstorlekar: senare sidor använder den första storleken',
     mixedGeoDetailFmt: '{cmds} skiljer sig mellan block ({detail})',

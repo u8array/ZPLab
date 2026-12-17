@@ -1220,6 +1220,7 @@ const lv = {
     fnRenumberedTitleFmt: 'Kopīgs {fn} slots ar atšķirīgu noklusējuma vērtību vai uzvedni: lauks pārvietots uz brīvu slotu',
     fnDefaultDroppedTitleFmt: 'Visi {fn} sloti aizņemti: šis lauks pārņem pirmās lapas noklusējuma vērtību un uzvedni',
     rowSlotRenumberedTitleFmt: '{fn} numurs virs 99: lauks pārvietots uz brīvu slotu',
+    composedSlotTitle: 'Lauks katrai datu rindai saturēja savu galīgo tekstu: tas atgriežas kā atsevišķs mainīgais',
     rowDefaultDroppedTitle: 'Vēlākai rindas etiķetei ir sava noklusējuma vērtība vai uzvedne: tā pārņem pirmās etiķetes',
     mixedGeoTitle: 'Vairāki etiķešu izmēri: vēlākās lapas izmanto pirmo izmēru',
     mixedGeoDetailFmt: '{cmds} atšķiras starp blokiem ({detail})',

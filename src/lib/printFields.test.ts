@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { Variable } from "@zplab/core/types/Variable";
+import { ObjectRegistry, type LeafType } from "@zplab/core/registry";
 import { printFields } from "./printFields";
 import type { OutputRoute } from "./outputChoice";
 
@@ -128,5 +129,40 @@ describe("printFields on a page that recalls its format from the printer", () =>
 
   it("checks the same field for an output that draws the label", () => {
     expect(printFields(held, printed, png, true, refusesTyped)[0]?.findings).toHaveLength(1);
+  });
+
+  it("asks once for a variable the format holds in two forms", () => {
+    const upright = { ...qr, id: "u", rotation: 0, props: { ...(qr as unknown as { props: object }).props, rotation: "N" } } as unknown as LabelObject;
+    const twoForms = { ...held, pages: [{ ...held.pages[0], storedFormatSlots: "forms" as const, objects: [text, upright] }] };
+    expect(printFields(twoForms, printed, { kind: "print", way: "network" }, false, () => null).map((field) => field.variable)).toEqual(printed);
+  });
+});
+
+describe("printFields reports the encoding conflict of the job the send writes", () => {
+  const tall = { widthMm: 100, heightMm: 150, dpmm: 8 };
+  const tag: Variable = { id: "v1", name: "TAG", fnNumber: 1, defaultValue: "A1", prompt: "Tag" };
+  const lot: Variable = { id: "v2", name: "LOT", fnNumber: 2, defaultValue: "L1" };
+  const leaf = (id: string, type: LeafType, content: string, y: number, extra: object = {}) =>
+    ({ id, type, x: 20, y, rotation: 0, positionType: "FO", props: { ...ObjectRegistry[type].defaultProps, content, ...extra } }) as LabelObject;
+  const bound = leaf("lot", "text", "«LOT»", 1000);
+  const source = { kind: "csv" as const, filename: "t.csv", importedAt: "", encoding: "utf-8", delimiter: ",", rowCount: 2 };
+  const mapped = { dataset: { headers: ["LOT"], rows: [["a"], ["b"]], activeRowIndex: 0, source }, columnMapping: { bindings: { v2: "LOT" }, headerSnapshot: ["LOT"] } };
+  const network = { kind: "print", way: "network" } as const;
+  const conflicts = (objects: LabelObject[], printed: Variable[], data: Pick<Parameters<typeof printFields>[0], "dataset" | "columnMapping">): number[] =>
+    printFields({ label: tall, pages: [{ objects: [...objects, bound] }], currentPageIndex: 0, variables: [tag, lot], ...data }, printed, network, true, () => null).map(
+      (field) => field.findings.filter((f) => f.detail?.includes("encode it differently")).length,
+    );
+
+  it("names a mixed field beside a QR code for a send without a dataset and not for the batch", () => {
+    const objects = [leaf("mixed", "text", "x«TAG»y", 400), leaf("qr", "qrcode", "«TAG»", 100)];
+    expect(conflicts(objects, [tag, lot], { dataset: null, columnMapping: null })).toEqual([1]);
+    expect(conflicts(objects, [tag, lot], mapped)).toEqual([0]);
+  });
+
+  it("names the fields that share a slot beyond the bands for the batch and not for a send without a dataset", () => {
+    const forms = [leaf("txt", "text", "«TAG»", 20), leaf("qr", "qrcode", "«TAG»", 100), leaf("fb", "text", "«TAG»", 300, { blockWidth: 200 }), leaf("aztec", "aztec", "«TAG»", 500), leaf("bar", "gs1databar", "«TAG»", 800, { symbology: 6 })];
+    const typed = [{ ...tag, defaultValue: "a\nb" }, lot];
+    expect(conflicts(forms, typed, { dataset: null, columnMapping: null })).toEqual([0]);
+    expect(conflicts(forms, typed, mapped)).toEqual([1]);
   });
 });

@@ -226,7 +226,7 @@ describe("what a row of separate labels encodes and declares", () => {
       getAllLeaves([barcode]),
       getAllLeaves(printed.objects),
       getAllLeaves(printed.objects),
-      { variables: printed.variables, active, dataset: null, columnMapping: null },
+      { label: ctx.label, variables: printed.variables, active, dataset: null, columnMapping: null },
       (_leaf, resolved) => ({ error: getObjectStringContent(resolved) === "ABC" ? "bad" : null, approximated: false }),
     );
     const { own, copies } = findingsByRaiser(found);
@@ -268,7 +268,7 @@ describe("the values a row of separate labels checks", () => {
 
   function found(object: LabelObject, rows: string[][]): string[] {
     const printed = printedRow([object], ctx);
-    const env = { variables: printed.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
+    const env = { label: ctx.label, variables: printed.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
     const leaves = getAllLeaves(printed.objects);
     return valueFindings(getAllLeaves([object]), leaves, leaves, env, () => ({ error: null, approximated: false })).map((f) => f.kind);
   }
@@ -299,7 +299,7 @@ describe("the values a row of separate labels checks", () => {
     const on = (label: LabelConfig) => {
       const printed = printedRow([object], { label: designAsPageLabel(label), variables: [sku] });
       const leaves = getAllLeaves(printed.objects);
-      const env = { variables: printed.variables, active: null, dataset, columnMapping: mapping };
+      const env = { label: designAsPageLabel(label), variables: printed.variables, active: null, dataset, columnMapping: mapping };
       return valueFindings(getAllLeaves([object]), leaves, leaves, env, () => ({ error: null, approximated: false })).map((f) => f.kind);
     };
     expect(on(row)).toEqual([]);
@@ -312,7 +312,7 @@ describe("the values a row of separate labels checks", () => {
     const rows = [["ok"], ["bad<"], ["ok"]];
     const every = printedRow([object], ctx);
     const reached = printedRow([object], ctx, 1);
-    const env = { variables: every.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
+    const env = { label: ctx.label, variables: every.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
     const raised = valueFindings(getAllLeaves([object]), getAllLeaves(every.objects), getAllLeaves(reached.objects), env, () => ({ error: null, approximated: false }));
     expect(raised.map((f) => f.kind)).toEqual(["markerValueUnsafe"]);
   });

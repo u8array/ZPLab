@@ -1214,6 +1214,7 @@ const ca = {
     fnRenumberedTitleFmt: 'Posició {fn} compartida amb un valor per defecte o un text de petició diferent: camp mogut a una posició lliure',
     fnDefaultDroppedTitleFmt: 'Totes les posicions {fn} estan ocupades: aquest camp pren el valor per defecte i el text de petició de la primera pàgina',
     rowSlotRenumberedTitleFmt: 'Número {fn} superior a 99: camp mogut a una posició lliure',
+    composedSlotTitle: 'El camp contenia el text final per cada fila de dades: torna com a variable pròpia',
     rowDefaultDroppedTitle: 'Una etiqueta posterior de la fila té un valor per defecte o un text de petició propi: pren els de la primera etiqueta',
     mixedGeoTitle: 'Diverses mides d’etiqueta: les pàgines posteriors fan servir la primera mida',
     mixedGeoDetailFmt: '{cmds} difereixen entre blocs ({detail})',

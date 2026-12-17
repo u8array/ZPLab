@@ -5,7 +5,7 @@ import {
 } from "@zplab/core/lib/designFile";
 import { generateBatchZpl, generateMultiPageZPL, generatePlaceholderZpl, pagesLosingImportedBytes, type PlaceholderExportRefusal, type PlaceholderExportRefusalKind } from "@zplab/core/lib/zplGenerator";
 import { DEFAULT_HOST_PLACEHOLDER_PATTERN, HOST_PLACEHOLDER_PATTERN_MAX, parseHostPlaceholderPattern, type HostPlaceholderPatternIssue } from "@zplab/core/lib/hostPlaceholder";
-import { contestedFormatKeys, recallOnlyPath } from "@zplab/core/lib/storedFormat";
+import { contestedFormatKeys, recallOnlyPath, withStoredFormatPath } from "@zplab/core/lib/storedFormat";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { boundColumnIndex } from "@zplab/core/lib/variableBinding";
 import { isRecallableFormatPath, parseStoragePath, recallKeys, storageKey } from "@zplab/core/lib/storagePath";
@@ -44,7 +44,7 @@ export function createDraft(input: CreateDraftInput): CreateDraftResult {
   if ("error" in built) return { ok: false, errors: [built.error] };
   const variables = buildVariables(input.variables ?? []);
   if ("error" in variables) return { ok: false, errors: [variables.error] };
-  const page = input.storedFormatPath === undefined ? { objects: built.objects } : { objects: built.objects, storedFormatPath: input.storedFormatPath };
+  const page = withStoredFormatPath({ objects: built.objects }, input.storedFormatPath);
   const serialized = serializeDesign(label, [page], variables.value);
   const designFile = JSON.parse(serialized) as DesignFileJson;
   const parsed = parseEnvelope(designFile);
@@ -167,7 +167,7 @@ export function exportZpl(
   const printed = opts.batch && page ? [page] : pages;
   // Same report the draft tools give, dataset caveat included: an empty warning
   // list read as a clean bill of health is worst right before printing.
-  const report = warningReport(label, variables, printed, columnMapping !== null, pattern !== undefined);
+  const report = warningReport(label, variables, printed, columnMapping !== null, pattern !== undefined, opts.batch ? "batch" : "inline");
   if (pattern) {
     const filled = generatePlaceholderZpl(label, pages, variables, pattern.value, opts.metadata);
     if (!filled.ok) return { ok: false, errors: filled.error.map(refusalText), refusals: filled.error };

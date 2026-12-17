@@ -547,6 +547,21 @@ describe('parseDesignFile', () => {
     expect(result.value.pages[0]?.storedFormatDelivery).toBe('setup');
   });
 
+  it("keeps a page's slot layout through save and load", () => {
+    const label = { widthMm: 100, heightMm: 50, dpmm: 8 };
+    const result = parseDesignFile(serializeDesign(label, [{ objects: [], storedFormatPath: 'E:JOB.ZPL', storedFormatSlots: 'forms' }, { objects: [], storedFormatPath: 'E:OLD.ZPL' }], []));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.pages[0]?.storedFormatSlots).toBe('forms');
+    expect(result.value.pages[1]).not.toHaveProperty('storedFormatSlots');
+  });
+
+  it('refuses a slot layout outside the set', () => {
+    const file = JSON.parse(serializeDesign({ widthMm: 100, heightMm: 50, dpmm: 8 }, [{ objects: [], storedFormatPath: 'E:JOB.ZPL' }], []));
+    file.pages[0].storedFormatSlots = 'shared';
+    expect(parseDesignFile(JSON.stringify(file)).ok).toBe(false);
+  });
+
   it('loads a v3 file whose head carries ^JM and ^DF only in the overlay bytes', () => {
     const v3 = importZplText('^XA^JMB^DFE:OLD.ZPL^FS^FO10,10^A0N,30,30^FDa^FS^XZ', 8);
     const legacyPages = v3.pages.map((p) => {
@@ -560,6 +575,7 @@ describe('parseDesignFile', () => {
     if (!result.ok) return;
     expect(result.value.label.jmDensity).toBe('B');
     expect(result.value.pages[0]?.storedFormatPath).toBe('E:OLD.ZPL');
+    expect(result.value.pages[0]).not.toHaveProperty('storedFormatSlots');
     expect(result.value.pages[0]?.overlay?.head?.dfSpans).toHaveLength(1);
   });
 

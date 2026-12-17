@@ -102,6 +102,31 @@ export function variableInForm(variable: PrintedVariable, form: number, free: Pi
   };
 }
 
+// A composed field takes its slot in the band above every form slot.
+const COMPOSED_BAND = (FORM_BANDS + 1) * FORM_BAND_STEP;
+
+/** How many composed fields of one label take a slot of their own. */
+export const COMPOSED_SLOTS = FN_NUMBER_MAX;
+
+/** The slot of the composed field `index` of the label at `labelIndex`, with `index` from 1 to `COMPOSED_SLOTS`. */
+export const composedSlot = (index: number, labelIndex: number): number => COMPOSED_BAND + slotOnLabel(index, labelIndex);
+
+/** The slot the composed field has on the first label and the label a composed slot lies on, null for any other slot. */
+export function composedSlotOf(fnNumber: number): { fnNumber: number; labelIndex: number } | null {
+  const inBand = fnNumber - COMPOSED_BAND;
+  const labelIndex = Math.floor(inBand / ROW_FN_STEP);
+  const index = inBand % ROW_FN_STEP;
+  return labelIndex >= 0 && labelIndex < LABELS_ACROSS_MAX && isUsableSlot(index) ? { fnNumber: composedSlot(index, 0), labelIndex } : null;
+}
+
+/** The number of the plain field `index`, from 1. It lies above every slot. */
+export const plainFieldNumber = (index: number): number => FN_SOURCE_MAX + index;
+
+/** The variable a composed field reads, under an id and a name the row has free. */
+export function composedVariable(slot: number, defaultValue: string, free: Pick<Variable, "id" | "name">): PrintedVariable {
+  return { ...free, fnNumber: slot, defaultValue };
+}
+
 export interface VariableInput {
   /** Kept when given: a file's column mapping addresses the variable by it. */
   id?: string;

@@ -25,12 +25,14 @@ import { isLoneMarker, markerOf, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
 import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
-import { slotEncodingConflicts } from "./slotConflicts";
+import { pageSlotConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
 import { fieldPayload, needsFieldHex } from "../registry/zplHelpers";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
+import type { PageLabel } from "../types/LabelConfig";
+import type { PageJob } from "./zplGenerator";
 import type { Unit } from "./units";
 import { designIdOf, exportableCopies, isRepeatCopy } from "./repeatCopyId";
 import type { PrintedRow } from "./repeatCopies";
@@ -59,6 +61,9 @@ export function suppressPristineEmpty(
 }
 
 interface MarkerValueDeps {
+  label: PageLabel;
+  /** The job the findings are for, every job of the page where unset. */
+  job?: PageJob;
   variables: readonly Variable[];
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null;
   columnMapping: ColumnMapping | null;
@@ -69,7 +74,7 @@ interface MarkerValueDeps {
 // The key holds the variables the leaf reads and the records a print reads, so a typed value does not invalidate it.
 const markerValueCache = new WeakMap<
   LeafObject,
-  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
+  Omit<MarkerValueDeps, "variables" | "label" | "job"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
 >();
 
 /** A # in a value of a ^BR field. No escape exists, so the value ships as written and the finding names it. */
@@ -434,14 +439,13 @@ export function markerValueFindings(
       (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "controlBytesDropped"),
       c0Message,
     );
-    // No value predicate: divergence is already decided per value in slotEncodingConflicts.
-    const conflicts = slotEncodingConflicts(leaves, deps.variables, (v) => subsOf(v).raw, buckets);
-    slotValueWarnings(
-      conflicts.fns,
-      (leaf) => conflicts.consumerIds.has(leaf.id),
-      () => true,
-      (names) => `${names} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`,
-    );
+    const conflicts = pageSlotConflicts(deps.label, leaves, deps.variables, (v) => subsOf(v).raw, deps.job, buckets);
+    for (const leaf of leaves) {
+      const conflicted = conflicts.get(leaf.id);
+      if (!conflicted) continue;
+      const names = [...new Set(extractTemplateRefs(getObjectStringContent(leaf) ?? ""))].filter((name) => conflicted.has(name));
+      out.push(finding(leaf, "markerValueUnsafe", `${names.join(", ")} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`));
+    }
   }
   // Exclusive slots: a lone bind is a whole ^FD (invocation form covers
   // control bytes AND protects `>`+invocation sequences by encoding them);

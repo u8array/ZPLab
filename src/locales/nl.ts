@@ -1220,6 +1220,7 @@ const nl = {
     fnRenumberedTitleFmt: 'Gedeelde {fn}-slot met een andere standaardwaarde of vraagtekst: veld verplaatst naar een vrije slot',
     fnDefaultDroppedTitleFmt: 'Alle {fn}-slots bezet: dit veld neemt de standaardwaarde en de vraagtekst van de eerste pagina over',
     rowSlotRenumberedTitleFmt: '{fn}-nummer boven 99: veld verplaatst naar een vrije slot',
+    composedSlotTitle: 'Veld bevatte per datarij zijn definitieve tekst: het komt terug als een eigen variabele',
     rowDefaultDroppedTitle: 'Een later etiket van de rij heeft een eigen standaardwaarde of vraagtekst: het neemt die van het eerste etiket over',
     mixedGeoTitle: "Meerdere labelformaten: latere pagina's gebruiken het eerste formaat",
     mixedGeoDetailFmt: '{cmds} verschillen tussen blokken ({detail})',

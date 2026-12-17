@@ -1220,6 +1220,7 @@ const hu = {
     fnRenumberedTitleFmt: 'Megosztott {fn} hely eltérő alapértelmezett értékkel vagy kérdésszöveggel: a mező szabad helyre került',
     fnDefaultDroppedTitleFmt: 'Minden {fn} hely foglalt: ez a mező átveszi az első oldal alapértelmezett értékét és kérdésszövegét',
     rowSlotRenumberedTitleFmt: '{fn} szám 99 felett: a mező szabad helyre került',
+    composedSlotTitle: 'A mező minden adatsorhoz a végleges szövegét tartalmazta: önálló változóként tér vissza',
     rowDefaultDroppedTitle: 'A sor egy későbbi címkéjének saját alapértelmezett értéke vagy kérdésszövege van: az első címkéét veszi át',
     mixedGeoTitle: 'Több címkeméret: a későbbi oldalak az első méretet használják',
     mixedGeoDetailFmt: '{cmds} eltér a blokkok között ({detail})',

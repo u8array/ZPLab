@@ -295,7 +295,7 @@ export function withChipPass(wire?: (payload: string) => string): (payload: stri
   return wire ? (s) => wire(resolveControlMarkers(s)) : resolveControlMarkers;
 }
 
-/** Whether the field hands its whole data to one ^FN slot. A placeholder export has no slots. */
+/** Whether the field takes its whole data from one variable, on its ^FN slot or as finished data in a plain ^FD. A placeholder export has no slots. */
 export function fillsOneSlot(content: string, ctx?: ZplEmitContext): boolean {
   return isLoneMarker(content) && ctx?.placeholderExport === undefined;
 }
@@ -303,7 +303,7 @@ export function fillsOneSlot(content: string, ctx?: ZplEmitContext): boolean {
 const unchanged = (s: string): string => s;
 
 /** The arming and the payload of a field that fills no slot of its own. */
-function armedPayload(content: string, data: FieldData, ctx?: ZplEmitContext): { arm: string; payload: string } {
+function armedPayload(content: string, data: FieldData, ctx?: Pick<ZplEmitContext, "variables" | "embedChar" | "clockChars">): { arm: string; payload: string } {
   // Template path: arm ^FE/^FC on this field (absent ctx delim = templates not
   // emittable, so content stays literal). Firmware scopes both armings to the
   // ^FD they precede, even for default chars (spec p.189/191; ZD230-verified:
@@ -325,6 +325,11 @@ function armedPayload(content: string, data: FieldData, ctx?: ZplEmitContext): {
   // Byte before transform, as at withChipPass.
   if (data.resolveCtrl && hasControlMarkers(payload)) payload = resolveControlMarkers(payload);
   return { arm, payload: (data.transform ?? unchanged)(payload) };
+}
+
+/** The data of a mixed field with its ^FE embeds in place, each marked by `embedChar`. */
+export function embeddedFieldData(data: FieldData, variables: readonly Variable[], embedChar: string): string {
+  return armedPayload((data.encode ?? unchanged)(data.content), data, { variables, embedChar }).payload;
 }
 
 /** The payload of a field before a marker is replaced. */
@@ -386,7 +391,7 @@ export function hostPlaceholderField(
   return refusals.length > 0 ? err(refusals) : ok({ zpl: fdField(plain.payload, plain.arm), patternEdges: 0 });
 }
 
-/** The ^FD of a field. A lone variable marker fills its ^FN slot and other variable markers become ^FE embeds. */
+/** The ^FD of a field. A lone variable marker fills its ^FN slot, or writes its data where the variable is plain. Other variable markers become ^FE embeds. */
 export function fdFieldFor(data: FieldData, ctx?: ZplEmitContext): string {
   if (ctx?.placeholderExport) {
     // The generator asks the same question of the object's own content first.
@@ -402,6 +407,9 @@ export function fdFieldFor(data: FieldData, ctx?: ZplEmitContext): string {
     if (cls.kind === "single") {
       const v = cls.variable;
       if (ctx.bareFnSlots?.has(v.fnNumber)) return `${fnDeclaration(v)}^FS`;
+      if (ctx.plainFields?.has(v.fnNumber)) return fdField(v.defaultValue);
+      const planned = ctx.slotWrites?.get(v.fnNumber);
+      if (planned) return `${fnDeclaration(v)}${fdField(planned(v.defaultValue))}`;
       const whole = data.resolveCtrl ? withChipPass(data.transform ?? unchanged) : data.transform ?? unchanged;
       return `${fnDeclaration(v)}${fdField(whole(encode(v.defaultValue)))}`;
     }

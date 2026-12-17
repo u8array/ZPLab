@@ -1220,6 +1220,7 @@ const fi = {
     fnRenumberedTitleFmt: 'Jaettu {fn}-paikka eri oletusarvolla tai kehotteella: kenttä siirrettiin vapaaseen paikkaan',
     fnDefaultDroppedTitleFmt: 'Kaikki {fn}-paikat varattu: tämä kenttä saa ensimmäisen sivun oletusarvon ja kehotteen',
     rowSlotRenumberedTitleFmt: '{fn}-numero yli 99: kenttä siirrettiin vapaaseen paikkaan',
+    composedSlotTitle: 'Kenttä sisälsi lopullisen tekstinsä jokaiselle tietoriville: se palaa omana muuttujanaan',
     rowDefaultDroppedTitle: 'Rivin myöhemmällä etiketillä on oma oletusarvo tai kehote: se saa ensimmäisen etiketin oletusarvon ja kehotteen',
     mixedGeoTitle: 'Useita etikettikokoja: myöhemmät sivut käyttävät ensimmäistä kokoa',
     mixedGeoDetailFmt: '{cmds} eroavat lohkojen välillä ({detail})',

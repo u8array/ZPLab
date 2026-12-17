@@ -12,12 +12,15 @@ const qr = leaf("qr", "qrcode", "«tag»");
 const txt = leaf("txt", "text", "«tag»", {}, 410);
 const QR_FIELD = "^FO20,20^BY,,10^BQN,2,4";
 const TEXT_FIELD = "^FO20,415^A0N,30,0";
+// A clock keeps a mixed field on ^FE.
+const CLOCK = "«clock:Y»";
+const ARMED = "^FC%,{,#^FE#";
 
 const batch = (objects: LabelObject[], values: string[], page: Parameters<typeof pageLabelConfig>[1] = {}, variables = [tag], row: object = label): string =>
   generateBatchZpl(pageLabelConfig(row as typeof label, page), objects, variables, { headers: ["asset"], rows: values.map((v) => [v]) }, { bindings: { t: "asset" } });
 const blocksOf = (zpl: string): string[][] => zpl.split("\n^XA\n").map((block) => block.split("\n"));
 
-describe("a batch that stores its format gives every form of a variable a slot of its own", () => {
+describe("a batch under its own path gives every form of a variable a slot of its own", () => {
   it("gives a QR code and a text field one slot each in its own form", () => {
     const [format, first, second] = blocksOf(batch([qr, txt], ["DE-ASSET-001", "DE-ASSET-002"]));
     expect(format).toContain(`${QR_FIELD}^FN2001^FS`);
@@ -82,25 +85,25 @@ describe("a batch that stores its format gives every form of a variable a slot o
     expect(first).toEqual(["^XFR:LBL.ZPL", "^XZ"]);
   });
 
-  it("leaves an embed on the raw slot and declares that slot, while the QR code moves", () => {
-    const [format, first] = blocksOf(batch([qr, leaf("mix", "text", "ID: «tag»", {}, 410)], ["V1"]));
+  it("leaves the embed of a clock field on the raw slot and declares that slot", () => {
+    const [format, first] = blocksOf(batch([qr, leaf("mix", "text", `ID: «tag» ${CLOCK}`, {}, 410)], ["V1"]));
     expect(format).toContain("^FO32000,32000^FN1^FS");
     expect(format).toContain(`${QR_FIELD}^FN2001^FS`);
-    expect(format).toContain(`${TEXT_FIELD}^FE#^FDID: #1#^FS`);
+    expect(format).toContain(`${TEXT_FIELD}${ARMED}^FDID: #1# %Y^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDV1^FS", "^FN2001^FDQA,V1^FS", "^XZ"]);
   });
 
-  it("writes a Code 128 embed escaped on a slot of its own beside a text field", () => {
-    const [format, first] = blocksOf(batch([leaf("bc", "code128", "x«tag»", {}), txt], ["A>B"]));
+  it("writes the Code 128 embed of a clock field escaped on a slot of its own", () => {
+    const [format, first] = blocksOf(batch([leaf("bc", "code128", `x«tag»${CLOCK}`, {}), txt], ["A>B"]));
     expect(format).toContain("^FO32000,32000^FN2001^FS");
-    expect(format).toContain("^FO20,20^BY2^BCN,100,Y,N,N^FE#^FDx#2001#^FS");
+    expect(format).toContain(`^FO20,20^BY2^BCN,100,Y,N,N${ARMED}^FDx#2001#%Y^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDA>B^FS", "^FN2001^FDA>0B^FS", "^XZ"]);
   });
 
-  it("writes a control chip as its byte for a DataMatrix and its embed, and as text for the text field", () => {
-    const [format, first] = blocksOf(batch([leaf("dm", "datamatrix", "«tag»"), leaf("dmEmbed", "datamatrix", "x«tag»y", {}, 300), txt], ["p«ctrl:GS»q"]));
+  it("writes a control chip as its byte for a DataMatrix and the embed of a clock field, and as text for the text field", () => {
+    const [format, first] = blocksOf(batch([leaf("dm", "datamatrix", "«tag»"), leaf("dmEmbed", "datamatrix", `x«tag»y${CLOCK}`, {}, 300), txt], ["p«ctrl:GS»q"]));
     expect(format).toContain("^FO20,20^BXN,5,200^FN2001^FS");
-    expect(format).toContain("^FO20,300^BXN,5,200^FE#^FDx#2001#y^FS");
+    expect(format).toContain(`^FO20,300^BXN,5,200${ARMED}^FDx#2001#y%Y^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDp«ctrl:GS»q^FS", "^FN2001^FH_^FDp_1Dq^FS", "^XZ"]);
   });
 
@@ -138,40 +141,41 @@ describe("a batch that stores its format gives every form of a variable a slot o
   });
 });
 
-describe("an embed in a block text reads its slot in the form of the block", () => {
+describe("the embed of a clock field in a block text reads its slot in the form of the block", () => {
   const fb = { blockWidth: 300, blockLines: 2 };
   const tb = { textMode: "tb", blockWidth: 300, blockHeight: 60 };
   const FB_FIELD = "^A0N,30,0^FB300,2,0,L,0";
   const TB_FIELD = "^A0N,30,0^TBN,300,60";
+  const mixed = (block: object, y?: number, name = "tag"): LeafObject => leaf("mix", "text", `ID: «${name}» ${CLOCK}`, block, y);
 
   it.each<[string, LabelObject[]]>([
-    ["the lone bind first", [leaf("lone", "text", "«tag»", fb), leaf("mix", "text", "ID: «tag»", fb, 410)]],
-    ["the embed first", [leaf("mix", "text", "ID: «tag»", fb, 410), leaf("lone", "text", "«tag»", fb)]],
+    ["the lone bind first", [leaf("lone", "text", "«tag»", fb), mixed(fb, 410)]],
+    ["the embed first", [mixed(fb, 410), leaf("lone", "text", "«tag»", fb)]],
   ])("shares one escaped slot between a ^FB text and a ^FB embed, %s", (_order, objects) => {
     const [format, first] = blocksOf(batch(objects, ["a\\b"]));
     expect(format).toContain(`^FO20,25${FB_FIELD}^FN1^FS`);
-    expect(format).toContain(`^FO20,415${FB_FIELD}^FE#^FDID: #1#^FS`);
+    expect(format).toContain(`^FO20,415${FB_FIELD}${ARMED}^FDID: #1# %Y^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDa\\\\b^FS", "^XZ"]);
   });
 
   it("shares one escaped slot between a ^TB text and a ^TB embed", () => {
-    const [format, first] = blocksOf(batch([leaf("lone", "text", "«tag»", tb), leaf("mix", "text", "ID: «tag»", tb, 410)], ["a<b"]));
+    const [format, first] = blocksOf(batch([leaf("lone", "text", "«tag»", tb), mixed(tb, 410)], ["a<b"]));
     expect(format).toContain(`^FO20,25${TB_FIELD}^FN1^FS`);
-    expect(format).toContain(`^FO20,415${TB_FIELD}^FE#^FDID: #1#^FS`);
+    expect(format).toContain(`^FO20,415${TB_FIELD}${ARMED}^FDID: #1# %Y^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDa<<>b^FS", "^XZ"]);
   });
 
   it("moves a ^FB embed beside a plain text onto a slot of its own", () => {
-    const [format, first] = blocksOf(batch([leaf("mix", "text", "ID: «tag»", fb), txt], ["a\\b"]));
+    const [format, first] = blocksOf(batch([mixed(fb), txt], ["a\\b"]));
     expect(format).toContain("^FO32000,32000^FN2001^FS");
-    expect(format).toContain(`^FO20,25${FB_FIELD}^FE#^FDID: #2001#^FS`);
+    expect(format).toContain(`^FO20,25${FB_FIELD}${ARMED}^FDID: #2001# %Y^FS`);
     expect(format).toContain(`${TEXT_FIELD}^FN1^FS`);
     expect(first).toEqual(["^XFR:LBL.ZPL", "^FN1^FDa\\b^FS", "^FN2001^FDa\\\\b^FS", "^XZ"]);
   });
 
   it("escapes the default of an unmapped variable that only a ^FB embed reads", () => {
     const sku: DesignVariable = { id: "s", name: "sku", fnNumber: 2, defaultValue: "S\\B" };
-    const [format, first] = blocksOf(batch([leaf("mix", "text", "ID: «sku»", fb)], ["V"], {}, [tag, sku]));
+    const [format, first] = blocksOf(batch([mixed(fb, undefined, "sku")], ["V"], {}, [tag, sku]));
     expect(format).toContain("^FO32000,32000^FN2^FDS\\\\B^FS");
     expect(first).toEqual(["^XFR:LBL.ZPL", "^XZ"]);
   });
@@ -187,27 +191,27 @@ describe("a batch whose variables each have one form keeps one slot per variable
       `${HEAD}${TEXT_FIELD}^FN1^FS\n^FO20,505^A0N,30,0^FN1^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FDDE-ASSET-001^FS\n^XZ`],
     ["two QR codes of one error correction", [qr, { ...qr, id: "qr2", y: 500 }], "DE-ASSET-001",
       `${HEAD}${QR_FIELD}^FN1^FS\n^FO20,500^BY,,10^BQN,2,4^FN1^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FDQA,DE-ASSET-001^FS\n^XZ`],
-    ["a mixed field alone", [leaf("mix", "text", "ID: «tag»", {}, 410)], "DE-ASSET-001",
-      `${HEAD}^FO32000,32000^FN1^FS\n${TEXT_FIELD}^FE#^FDID: #1#^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FDDE-ASSET-001^FS\n^XZ`],
-    ["a DataMatrix lone bind beside a DataMatrix embed", [leaf("dm", "datamatrix", "«tag»"), leaf("dmEmbed", "datamatrix", "x«tag»y", {}, 410)], "p«ctrl:GS»q",
-      `${HEAD}^FO20,20^BXN,5,200^FN1^FS\n^FO20,410^BXN,5,200^FE#^FDx#1#y^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FH_^FDp_1Dq^FS\n^XZ`],
+    ["a mixed field with a clock alone", [leaf("mix", "text", `ID: «tag» ${CLOCK}`, {}, 410)], "DE-ASSET-001",
+      `${HEAD}^FO32000,32000^FN1^FS\n${TEXT_FIELD}${ARMED}^FDID: #1# %Y^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FDDE-ASSET-001^FS\n^XZ`],
+    ["a DataMatrix lone bind beside the DataMatrix embed of a clock field", [leaf("dm", "datamatrix", "«tag»"), leaf("dmEmbed", "datamatrix", `x«tag»y${CLOCK}`, {}, 410)], "p«ctrl:GS»q",
+      `${HEAD}^FO20,20^BXN,5,200^FN1^FS\n^FO20,410^BXN,5,200${ARMED}^FDx#1#y%Y^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FH_^FDp_1Dq^FS\n^XZ`],
   ])("%s", (_title, objects, value, onMain) => {
     expect(batch(objects, [value])).toBe(onMain);
   });
 });
 
-describe("a variable that only an embed in a block text reads", () => {
+describe("a variable that only the embed of a clock field in a block text reads", () => {
   it("a ^FB embed alone writes the block escapes into its slot", () => {
-    const mix = leaf("mix", "text", "ID: «tag»", { blockWidth: 300, blockLines: 2 }, 410);
-    const sending = (fd: string) => `${HEAD}^FO32000,32000^FN1^FS\n^FO20,415^A0N,30,0^FB300,2,0,L,0^FE#^FDID: #1#^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FD${fd}^FS\n^XZ`;
+    const mix = leaf("mix", "text", `ID: «tag» ${CLOCK}`, { blockWidth: 300, blockLines: 2 }, 410);
+    const sending = (fd: string) => `${HEAD}^FO32000,32000^FN1^FS\n^FO20,415^A0N,30,0^FB300,2,0,L,0${ARMED}^FDID: #1# %Y^FS\n^XZ\n^XA\n^XFR:LBL.ZPL\n^FN1^FD${fd}^FS\n^XZ`;
     expect(batch([mix], ["DE-ASSET-001"])).toBe(sending("DE-ASSET-001"));
     expect(batch([mix], ["a\\b"])).toBe(sending("a\\\\b"));
   });
 });
 
 describe("a QR code and a text field on one variable outside a batch that stores its format", () => {
-  it("recalls one slot for both fields where the printer holds the format", () => {
-    expect(batch([qr, txt], ["DE-ASSET-001"], { storedFormatPath: "E:LBL.ZPL", storedFormatDelivery: "printer" })).toBe("^XA\n^XFE:LBL.ZPL\n^FN1^FDQA,DE-ASSET-001^FS\n^XZ");
+  it("recalls a slot for each field where the printer holds the format", () => {
+    expect(batch([qr, txt], ["DE-ASSET-001"], { storedFormatPath: "E:LBL.ZPL", storedFormatDelivery: "printer", storedFormatSlots: "forms" })).toBe("^XA\n^XFE:LBL.ZPL\n^FN1^FDDE-ASSET-001^FS\n^FN2001^FDQA,DE-ASSET-001^FS\n^XZ");
   });
 
   it("keeps both fields on the slot of the variable in the document export", () => {

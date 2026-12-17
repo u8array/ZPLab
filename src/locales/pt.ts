@@ -1220,6 +1220,7 @@ const pt = {
     fnRenumberedTitleFmt: 'Slot {fn} compartilhado com um padrão ou um texto de pedido diferente: campo movido para um slot livre',
     fnDefaultDroppedTitleFmt: 'Todos os slots {fn} ocupados: este campo assume o padrão e o texto de pedido da primeira página',
     rowSlotRenumberedTitleFmt: 'Número {fn} acima de 99: campo movido para um slot livre',
+    composedSlotTitle: 'O campo continha o seu texto definitivo por cada linha de dados: regressa como uma variável própria',
     rowDefaultDroppedTitle: 'Uma etiqueta posterior da fila tem um padrão ou um texto de pedido próprio: assume os da primeira etiqueta',
     mixedGeoTitle: 'Vários tamanhos de etiqueta: páginas posteriores usam o primeiro tamanho',
     mixedGeoDetailFmt: '{cmds} diferem entre os blocos ({detail})',
