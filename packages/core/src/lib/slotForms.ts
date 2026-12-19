@@ -1,4 +1,4 @@
-import { embedForm, getEntry, loneBindForm, RAW_FORM, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { embedForm, getEntry, loneBindForm, RAW_FD_FORM, RAW_FORM, usesPlainCode128Escape, type LeafObject } from "../registry";
 import { getAllLeaves, isGroup, type LabelObject } from "../types/Group";
 import type { FdForm } from "../types/ObjectType";
 import { baseVariableOf, FORM_BANDS, variableInForm, type PrintedVariable } from "../types/Variable";
@@ -6,11 +6,13 @@ import type { SlotWrites } from "../types/ZplEmit";
 import { planCode128Fd } from "./code128Plan";
 import { escapeGs1FdValue } from "./gs1";
 import { extractTemplateRefs } from "./fnTemplate";
-import { isModeDLeaf } from "./gs1ModeDFns";
+import { fnConsumerBuckets, isModeDLeaf, type FnConsumerBuckets } from "./gs1ModeDFns";
 import type { PrintedRow } from "./repeatCopies";
 import { renameLeafMarkers } from "./templateObjects";
-import { classifyField } from "./variableField";
+import { classifyField, singleBinds } from "./variableField";
 import { getObjectStringContent } from "./variableBinding";
+
+export const NO_SLOT_WRITES: SlotWrites = new Map();
 
 interface SlotRead {
   leaf: LeafObject;
@@ -26,19 +28,94 @@ function slotReads(leaf: LeafObject, variables: readonly PrintedVariable[]): Slo
   return cls.kind === "template" ? cls.refs.map((variable) => ({ leaf, variable })) : [];
 }
 
+const GS1_EMBED: FdForm = { key: "gs1Embed", write: escapeGs1FdValue };
+const C128_EMBED: FdForm = { key: "c128Embed", write: (payload) => planCode128Fd(payload, "templateValue").fd };
+const C128_SHARED: FdForm = { key: "c128Shared", write: (payload) => planCode128Fd(payload, "sharedRaw").fd };
+
 function embedReadForm(leaf: LeafObject, loneKeys: ReadonlySet<string>): FdForm {
-  if (isModeDLeaf(leaf)) return { key: "gs1Embed", write: escapeGs1FdValue };
-  if (usesPlainCode128Escape(getEntry(leaf.type), leaf.props)) return { key: "c128Embed", write: (payload) => planCode128Fd(payload, "templateValue").fd };
+  if (isModeDLeaf(leaf)) return GS1_EMBED;
+  if (usesPlainCode128Escape(getEntry(leaf.type), leaf.props)) return C128_EMBED;
   return embedForm(leaf, loneKeys);
+}
+
+/** The form a lone bind of `leaf` writes into slot `fn` where the forms of a variable share its slot.
+ *  A plain Code 128 leaves its escape out there, since the escape would corrupt another kind of field on the slot. */
+export function sharedLoneForm(leaf: LeafObject, fn: number, buckets: FnConsumerBuckets): FdForm {
+  return usesPlainCode128Escape(getEntry(leaf.type), leaf.props) && buckets.plainShared.has(fn) ? C128_SHARED : loneBindForm(leaf);
+}
+
+/** The form a slot takes where the forms of a variable share it, from its first lone bind or the escape of the one barcode kind that reads it. */
+function sharedForm(lone: LeafObject | undefined, fn: number, buckets: FnConsumerBuckets): FdForm {
+  const form = lone && sharedLoneForm(lone, fn, buckets);
+  if (form && form.key !== RAW_FORM) return form;
+  if (buckets.modeDExclusive.has(fn)) return GS1_EMBED;
+  return buckets.plainExclusive.has(fn) ? C128_EMBED : RAW_FD_FORM;
 }
 
 function readsByVariable(variables: readonly PrintedVariable[], readers: readonly LeafObject[]): Map<PrintedVariable, SlotRead[]> {
   const reads = new Map<PrintedVariable, SlotRead[]>();
-  for (const read of readers.flatMap((leaf) => slotReads(leaf, variables))) reads.set(read.variable, [...(reads.get(read.variable) ?? []), read]);
+  for (const read of readers.flatMap((leaf) => slotReads(leaf, variables))) {
+    const ofVariable = reads.get(read.variable);
+    if (ofVariable) ofVariable.push(read);
+    else reads.set(read.variable, [read]);
+  }
   return reads;
 }
 
 const loneKeysOf = (reads: readonly SlotRead[]): Set<string> => new Set(reads.flatMap((read) => read.lone?.key ?? []));
+
+function firstLoneBinds(variables: readonly PrintedVariable[], readers: readonly LeafObject[]): Map<PrintedVariable, LeafObject> {
+  const boundOf = singleBinds(variables);
+  const lone = new Map<PrintedVariable, LeafObject>();
+  for (const leaf of readers) {
+    const variable = boundOf(getObjectStringContent(leaf) ?? "");
+    if (variable && !lone.has(variable)) lone.set(variable, leaf);
+  }
+  return lone;
+}
+
+/** The form a block writes each slot in, for a declaration and a recall. */
+export function slotFormOf(planned: SlotWrites, variables: readonly PrintedVariable[], readers: readonly LeafObject[], buckets: FnConsumerBuckets): (variable: PrintedVariable) => FdForm {
+  let lone: Map<PrintedVariable, LeafObject> | undefined;
+  const loneOf = (variable: PrintedVariable) => (lone ??= firstLoneBinds(variables, readers)).get(variable);
+  return (variable) => planned.get(variable.fnNumber) ?? sharedForm(loneOf(variable), variable.fnNumber, buckets);
+}
+
+/** The forms a block writes the slot data of a row in, in one slot layout. */
+export interface SlotLayout {
+  /** The row as the layout writes it, with a variable for each slot. */
+  row: PrintedRow;
+  readers: readonly LeafObject[];
+  /** The form of a slot for a declaration and a recall. */
+  slot: (variable: PrintedVariable) => FdForm;
+  /** The form a lone bind of `leaf` writes into slot `fn`. */
+  lone: (leaf: LeafObject, fn: number) => FdForm;
+}
+
+/** The objects of a row as its writer emits them, with the leaves among them that read a slot. */
+export interface RowAsWritten {
+  objects: readonly LabelObject[];
+  readers: readonly LeafObject[];
+}
+
+/** A row of a named format in both slot layouts. */
+export function slotLayouts(row: PrintedRow, writtenOf: (row: PrintedRow) => RowAsWritten): { shared: SlotLayout; inForms: SlotLayout } {
+  const layout = (of: PrintedRow, { objects, readers }: RowAsWritten, writes: SlotWrites): SlotLayout => {
+    const buckets = fnConsumerBuckets(objects, of.variables);
+    return { row: of, readers, slot: slotFormOf(writes, of.variables, readers, buckets), lone: (leaf, fn) => writes.get(fn) ?? sharedLoneForm(leaf, fn, buckets) };
+  };
+  const written = writtenOf(row);
+  const formed = withFormSlots(row, written.readers, true);
+  return { shared: layout(row, written, NO_SLOT_WRITES), inForms: layout(formed.row, writtenOf(formed.row), formed.writes) };
+}
+
+/** The value `target` writes to the bytes `value` has in `written`, undefined where `target` writes those bytes from no value. */
+export function valueInForm(written: FdForm, target: FdForm, value: string): string | undefined {
+  const data = written.write(value);
+  if (target.write(value) === data) return value;
+  const payload = target.read?.(data);
+  return payload !== undefined && target.write(payload) === data ? payload : undefined;
+}
 
 /** The form a mixed field reads each of its variables in, the one its slot holds for ^FE. */
 export function embedForms(variables: readonly PrintedVariable[], readers: readonly LeafObject[]): (leaf: LeafObject, variable: PrintedVariable) => FdForm {
@@ -72,7 +149,7 @@ export function freeNames({ objects, variables }: PrintedRow): (id: string, name
 
 export interface FormSlots {
   row: PrintedRow;
-  /** The write of every slot whose readers share one form. */
+  /** The form of every slot whose readers share one form. */
   writes: SlotWrites;
 }
 
@@ -84,7 +161,7 @@ export function withFormSlots(row: PrintedRow, readers: readonly LeafObject[], n
   const reads = readsByVariable(row.variables, readers);
   const inForm: PrintedVariable[] = [];
   const renames = new Map<string, Map<string, string>>();
-  const writes = new Map<number, FdForm["write"]>();
+  const writes = new Map<number, FdForm>();
   const freeIn = freeNames(row);
   const free = (variable: PrintedVariable, form: number) => freeIn(`${variable.id}~form${form}`, `${variable.name}~form${form}`);
   for (const variable of row.variables) {
@@ -97,10 +174,10 @@ export function withFormSlots(row: PrintedRow, readers: readonly LeafObject[], n
     inForm.push(...derived.values());
     for (const [key, reading] of derived) {
       const form = formOf.get(key);
-      if (form) writes.set(reading.fnNumber, form.write);
+      if (form) writes.set(reading.fnNumber, form);
     }
     const [kept, ...sharing] = [...formOf.values()].filter((form) => !derived.has(form.key));
-    if (kept && sharing.length === 0) writes.set(variable.fnNumber, kept.write);
+    if (kept && sharing.length === 0) writes.set(variable.fnNumber, kept);
     for (const { leaf, form } of formed) {
       const reading = derived.get(form.key);
       if (!reading) continue;

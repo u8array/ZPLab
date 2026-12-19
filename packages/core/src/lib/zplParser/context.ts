@@ -372,6 +372,7 @@ export interface ParserState {
   declaredFns: Set<number>;
   /** The slots of `declaredFns` the bytes of this format name themselves. */
   bareFns: Set<number>;
+  filledFns: Set<number>;
   /** The slots the bytes of the last flushed field name. */
   fieldSlots: FieldSlots | undefined;
   /** The prompt each ^FN slot of this format keeps, applied at page close since a later embed may create the variable. */
@@ -639,6 +640,7 @@ export function resetFormatScopedState(s: ParserState): void {
   s.serialStrippedFns.clear();
   s.declaredFns.clear();
   s.bareFns.clear();
+  s.filledFns.clear();
   s.fnPrompts.clear();
   s.fnNames.clear();
   s.declaredHexControl.clear();
@@ -730,6 +732,7 @@ export function createParserState(): ParserState {
     reverseBgCommits: 0,
     declaredFns: new Set<number>(),
     bareFns: new Set<number>(),
+    filledFns: new Set<number>(),
     fieldSlots: undefined,
     fnPrompts: new Map(),
     fnNames: new Map(),

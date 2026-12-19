@@ -2008,6 +2008,8 @@ const fr = {
     pageTemplateFmt: 'Modèle de cette page : {path} · {way}',
     openPage: 'Page',
     openSetupScript: "Afficher le script d'installation",
+    separateForms: 'Donner à chaque forme son propre emplacement',
+    separateFormsHint: "L'imprimante conserve l'ancien format jusqu'à ce qu'il soit de nouveau stocké.",
   },
   placeholderExport: {
     title: 'Exporter avec espaces réservés',

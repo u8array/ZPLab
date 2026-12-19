@@ -6,8 +6,8 @@ import type { FdForm, ObjectTypeCore } from "../types/ObjectType";
 import type { FieldData } from "../types/ZplEmit";
 import { textFieldPos, fdFieldFor, resolveFontCmd } from "./zplHelpers";
 import { effectiveScale } from "./transformHelpers";
-import { encodeFbContent } from "../lib/fbContent";
-import { encodeTbContent } from "../lib/tbContent";
+import { decodeFbContent, encodeFbContent } from "../lib/fbContent";
+import { decodeTbContent, encodeTbContent } from "../lib/tbContent";
 import { serialFieldData, serialSeed, type SerialMode } from "./serialField";
 import { deriveBlockTextPatch } from "../lib/textBlock";
 import {
@@ -112,7 +112,8 @@ const serialSeedOf = (p: TextProps): string | undefined => (p.serial ? serialSee
 // ^FB and ^TB escape their payloads differently, as measured with Labelary.
 function blockForm(p: TextProps): FdForm | undefined {
   const mode = resolveTextMode(p);
-  return mode === "fb" ? { key: "fb", write: encodeFbContent } : mode === "tb" ? { key: "tb", write: encodeTbContent } : undefined;
+  if (mode === "fb") return { key: "fb", write: encodeFbContent, read: decodeFbContent };
+  return mode === "tb" ? { key: "tb", write: encodeTbContent, read: decodeTbContent } : undefined;
 }
 
 const fieldData = ({ props: p }: { props: TextProps }): FieldData => ({ content: p.content, encode: blockForm(p)?.write });

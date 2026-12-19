@@ -1,10 +1,11 @@
 import type { Variable } from './Variable';
 import type { LabelConfig } from './LabelConfig';
 import type { LabelObjectBase } from './LabelObject';
+import type { FdForm } from './ObjectType';
 import type { HostPlaceholderPattern } from '../lib/hostPlaceholder';
 
-/** How each slot writes its value, by the number of the slot. */
-export type SlotWrites = ReadonlyMap<number, (payload: string) => string>;
+/** The form each slot writes its value in, by slot number. */
+export type SlotWrites = ReadonlyMap<number, FdForm>;
 
 export interface TransformContext {
   /** Konva scaleX from the transform end. */

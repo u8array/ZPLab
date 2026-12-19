@@ -2008,6 +2008,8 @@ const fa = {
     pageTemplateFmt: 'الگوی این صفحه: {path} · {way}',
     openPage: 'صفحه',
     openSetupScript: 'نمایش اسکریپت راه‌اندازی',
+    separateForms: 'اختصاص اسلات جداگانه به هر شکل',
+    separateFormsHint: 'چاپگر قالب قدیمی را نگه می‌دارد تا زمانی که دوباره ذخیره شود.',
   },
   placeholderExport: {
     title: 'خروجی با جانگاه‌ها',

@@ -17,6 +17,8 @@ export interface FdForm {
   /** Equal keys write equal bytes. */
   key: string;
   write: (payload: string) => string;
+  /** The payload `write` made the data from, where the form has an inverse. */
+  read?: (data: string) => string;
 }
 
 /** Domain half of a registry entry: emits ZPL, no React deps. */

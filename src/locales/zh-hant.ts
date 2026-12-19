@@ -2008,6 +2008,8 @@ const zhHant = {
     pageTemplateFmt: '此頁面的範本: {path} · {way}',
     openPage: '頁面',
     openSetupScript: '顯示安裝指令稿',
+    separateForms: '為每種形式分配獨立的槽位',
+    separateFormsHint: '在重新儲存之前，印表機會保留舊格式。',
   },
   placeholderExport: {
     title: '使用佔位符匯出',

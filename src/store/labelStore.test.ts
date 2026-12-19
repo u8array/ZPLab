@@ -1018,6 +1018,24 @@ describe('setPageStoredFormatPath', () => {
     expect(state().pages[0]).not.toHaveProperty('storedFormatDelivery');
   });
 
+  it('gives the forms of the current page their own slots as one undo step', () => {
+    const older = { objects: [], storedFormatPath: 'E:JOB.ZPL', storedFormatDelivery: 'setup' as const };
+    useLabelStore.setState({ pages: [{ objects: [] }, older], currentPageIndex: 0 });
+    const before = state().pages;
+    state().separatePageFormSlots();
+    expect(state().pages).toBe(before);
+    useLabelStore.setState({ currentPageIndex: 1 });
+    useLabelStore.temporal.getState().clear();
+    state().separatePageFormSlots();
+    expect(state().pages).toEqual([{ objects: [] }, { ...older, storedFormatSlots: 'forms' }]);
+    expect(currentPageLabel(state()).storedFormatSlots).toBe('forms');
+    const formed = state().pages;
+    state().separatePageFormSlots();
+    expect(state().pages).toBe(formed);
+    useLabelStore.temporal.getState().undo();
+    expect(state().pages[1]).toEqual(older);
+  });
+
   it('leaves the pages alone when neither the name nor the way moves', () => {
     useLabelStore.setState({ pages: [{ objects: [] }], currentPageIndex: 0 });
     const before = state().pages;

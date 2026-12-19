@@ -1,4 +1,4 @@
-import { getEntry, type LeafObject } from "../registry";
+import { getEntry, RAW_FD_FORM, type LeafObject } from "../registry";
 import { embeddedFieldData } from "../registry/zplHelpers";
 import { isGroup, type LabelObject } from "../types/Group";
 import type { PageLabel } from "../types/LabelConfig";
@@ -198,7 +198,7 @@ export function composedForRecall(label: PageLabel, row: PrintedRow, readers: re
 
 /** The row of a block no recall fills: every mixed field writes its own finished data. `recalled` are the slots the recall of the format fills. */
 export function composedForBlock(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[], embedChar: string | undefined, recalled: ComposedSlots): BlockComposed {
-  const writes = new Map<number, (payload: string) => string>();
+  const writes = new Map<number, FdForm>();
   const plain = new Set<number>();
   if (embedChar === undefined) return { row, writes, plain };
   const { mixed, asked } = mixedFields(label, row, readers, embedChar);
@@ -207,7 +207,7 @@ export function composedForBlock(label: PageLabel, row: PrintedRow, readers: rea
     const slot = recalled.get(field.id);
     // A slot ^HV names stays declared once, since the answer reads that slot.
     if (slot !== undefined && asked.has(slot) && !writes.has(slot)) {
-      writes.set(slot, (payload) => payload);
+      writes.set(slot, RAW_FD_FORM);
       return { field, ids: [field.id], number: slot };
     }
     const number = plainFieldNumber(plain.size + 1);

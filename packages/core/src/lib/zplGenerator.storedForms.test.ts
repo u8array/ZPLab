@@ -172,6 +172,13 @@ describe("a named page that remembers no slot layout", () => {
     expect(generateMultiPageZPL(label, [{ objects: [mixed], ...SHARED }], [tag])).toContain("^FO32000,32000^FN1^FS\n");
   });
 
+  it("writes the value of a mixed block text raw where the page remembers no slot layout and escaped in the layout of forms", () => {
+    const block = leaf("mix", "text", "ID «tag»", { blockWidth: 300, blockLines: 2 }, 410);
+    const recall = (page: PageOptions): string => batch([block], ["a\\&b"], { ...page, storedFormatDelivery: "printer" });
+    expect(recall(SHARED)).toBe(recallOf("^FN1^FDa\\&b^FS"));
+    expect(recall(STORES)).toBe(recallOf("^FN1^FDa\\\\&b^FS"));
+  });
+
   it("splits the forms in a batch under its own path", () => {
     const long = "E:VERYLONGNAME12.ZPL";
     for (const page of [{}, { storedFormatPath: long }, { storedFormatPath: long, storedFormatSlots: "forms" as const }]) {
@@ -257,8 +264,8 @@ describe("the slot list of a page under a name ^XF could never recall", () => {
 });
 
 const filled = { ...tag, defaultValue: "A1" };
-const opened = (zpl: string) => {
-  const imported = importZplText(zpl, 8, label);
+const opened = (zpl: string, known?: Parameters<typeof importZplText>[3]) => {
+  const imported = importZplText(zpl, 8, label, known);
   const [page] = imported.pages;
   if (!page?.overlay) throw new Error("fixture");
   return { page, variables: imported.variables, label: { ...label, ...imported.labelConfig } };
@@ -407,5 +414,94 @@ describe("an imported page that takes a name, with a slot its bytes spell anothe
     const [format = "", recall = ""] = stored({ ...loaded.value, page });
     expect(slotsIn(recall)).toEqual([1, 2001]);
     expect(slotsIn(format)).toEqual([1, 2001]);
+  });
+});
+
+describe("an imported page whose slot layout changed since the import", () => {
+  const MIXED_BLOCK = "^FO20,200^A0N,30,30^TBN,300,100^FE#^FDID #1#^FS";
+  const declaring = (data: string): string => `^XA\n^DFE:LBL.ZPL^FS\n^FO32000,32000^FN1^FD${data}^FS\n${MIXED_BLOCK}\n^XZ\n`;
+  const readShared = opened(declaring("a<b"));
+  const readInForms = opened(declaring("a<<>b"), new Map([["E:LBL.ZPL", new Set<number>()]]));
+  const inForms = (page: Page): Page => ({ ...page, storedFormatSlots: "forms" });
+  const shared = (page: Page): Page => ({ ...page, storedFormatSlots: undefined });
+  const exported = (design: ReturnType<typeof opened>, page: Page): string => generateMultiPageZPL(design.label, [page], design.variables);
+
+  it("replays the page while it keeps the layout of the import", () => {
+    expect(readShared.page.storedFormatSlots).toBeUndefined();
+    expect(readInForms.page.storedFormatSlots).toBe("forms");
+    expect(exported(readShared, readShared.page)).toBe(declaring("a<b"));
+    expect(exported(readInForms, readInForms.page)).toBe(declaring("a<<>b"));
+  });
+
+  it("declares the slot of a mixed block text as its recall fills it", () => {
+    for (const [design, page, data] of [[readShared, inForms(readShared.page), "a<<>b"], [readInForms, shared(readInForms.page), "a<b"]] as const) {
+      const [format = "", recall = ""] = storedAndRecalled(design, page);
+      expect(format).toContain(`^FO32000,32000^FN1^FD${data}^FS\n${MIXED_BLOCK}`);
+      expect(recall).toBe(recallOf(`^FN1^FD${data}^FS`).slice("^XA\n".length));
+    }
+  });
+
+  it("replays the page again once it is back in the layout of the import", () => {
+    expect(exported(readShared, shared(inForms(readShared.page)))).toBe(declaring("a<b"));
+    expect(exported(readInForms, inForms(shared(readInForms.page)))).toBe(declaring("a<<>b"));
+  });
+
+  it("replays a slot the format declares without data, whatever default another page gives", () => {
+    for (const declaration of ["^FN1^FS", "^FN1^FD^FS"]) {
+      const open = `^XA
+^DFE:LBL.ZPL^FS
+^FO32000,32000${declaration}
+${MIXED_BLOCK}
+^XZ
+`;
+      const imported = importZplText(`${open}^XA
+${TEXT_FIELD}^FN1^FDa<b^FS
+^XZ
+`, 8, label);
+      const [format, other] = imported.pages;
+      if (!format || !other) throw new Error("fixture");
+      expect(imported.variables.map((v) => [v.fnNumber, v.defaultValue])).toEqual([[1, "a<b"]]);
+      expect(generateMultiPageZPL({ ...label, ...imported.labelConfig }, [inForms(format), other], imported.variables).startsWith(open)).toBe(true);
+    }
+  });
+
+  it("replays a Code 128 that names the slot of the variable without data", () => {
+    for (const BARCODE of ["^FO20,20^BY2^BCN,100,Y,N,N^FN1^FS", "^FO20,20^BY2^BCN,100,Y,N,N^FN1^FD^FS"]) {
+      const open = `^XA
+^DFE:LBL.ZPL^FS
+^FO20,415^A0N,30,0^FB300,2,0,L,0^FN1^FS
+${BARCODE}
+^XZ
+`;
+      const imported = importZplText(`${open}^XA
+${TEXT_FIELD}^FN1^FDa>b^FS
+^XZ
+`, 8, label);
+      const [format, other] = imported.pages;
+      if (!format || !other) throw new Error("fixture");
+      expect(generateMultiPageZPL({ ...label, ...imported.labelConfig }, [inForms(format), other], imported.variables)).toContain(`${BARCODE}
+^XZ`);
+    }
+  });
+
+  it("writes anew only the Code 128 and keeps the commands of the import", () => {
+    const block = leaf("fb", "text", "«tag»", { blockWidth: 300, blockLines: 2 }, 410);
+    const source = generateMultiPageZPL(label, [{ objects: [block, leaf("bc", "code128", "«tag»")], storedFormatPath: "E:LBL.ZPL" }], [{ ...tag, defaultValue: "a>b" }]);
+    const design = opened(source.replace("^XZ", "^FXkept^FS\n^XZ"));
+    expect(design.page.overlay?.regenSafe).toBe(true);
+    const [format = "", recall = ""] = storedAndRecalled(design, inForms(design.page));
+    expect(format).toContain("^BCN,100,Y,N,N^FN1^FDa>0b^FS\n^FXkept^FS\n^XZ");
+    expect(recall).toBe(recallOf("^FN1^FDa>0b^FS", "^FN2001^FDa>b^FS").slice("^XA\n".length));
+  });
+
+  it("carries the layout of the import in a design file, so an unchanged page replays and a changed one writes anew", () => {
+    const reopened = (design: ReturnType<typeof opened>, page: Page): string => {
+      const loaded = parseDesignFile(serializeDesign(design.label, [page], design.variables));
+      if (!loaded.ok) throw new Error("fixture");
+      return generateMultiPageZPL(loaded.value.label, loaded.value.pages, loaded.value.variables);
+    };
+    expect(reopened(readInForms, readInForms.page)).toBe(declaring("a<<>b"));
+    expect(reopened(readInForms, shared(readInForms.page))).toContain("^FN1^FDa<b^FS");
+    expect(reopened(readShared, inForms(readShared.page))).toContain("^FN1^FDa<<>b^FS");
   });
 });

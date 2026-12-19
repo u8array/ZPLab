@@ -16,11 +16,11 @@ import { extractTemplateRefs, renameTemplateMarkers } from "./fnTemplate";
 import { PER_FORMAT_ZPL_FIELDS, type CustomFontMapping, type JmDensity, type LabelConfig } from "../types/LabelConfig";
 import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfile, type SetupGraphic } from "../types/PrinterProfile";
 import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
-import { composedSlotOf, formSlot, formSlotOf, isLoneMarker, isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
+import { baseVariableOf, composedSlotOf, formSlot, formSlotOf, isLoneMarker, isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
 import { recordsPerPrint } from "./labelsAcross";
 import { homeLabelIndex } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
-import { withFormSlots } from "./slotForms";
+import { slotLayouts, valueInForm, withFormSlots } from "./slotForms";
 import { contestedFormatKeys, keepsNamedFormat } from "./storedFormat";
 import { storageKey } from "./storagePath";
 import { renameLeafMarkers, substituteTemplateMarkersMap } from "./templateObjects";
@@ -106,6 +106,31 @@ const onRowOf = (fnNumber: number, perPrint: number): ReturnType<typeof rowSlotO
 };
 
 const FORM_SLOT_FOLDED = "a form slot folded onto its variable";
+
+type SlotValueReader = (slot: number, value: string) => string | undefined;
+
+const AS_PARSED: SlotValueReader = (_slot, value) => value;
+
+/** The one value among `readings`. Undefined where they differ. */
+function agreed(readings: Iterable<string>): string | undefined {
+  const [value, ...others] = new Set(readings);
+  return others.length === 0 ? value : undefined;
+}
+
+/** Reads a slot value of the block as a named format in the layout of forms writes its bytes. The parser reads a slot as the shared layout writes it. */
+function valuesInForms(block: ParsedPage): SlotValueReader {
+  const { shared, inForms } = slotLayouts({ objects: block.objects, variables: block.variables }, (row) => ({ objects: row.objects, readers: getAllLeaves(row.objects) }));
+  // A slot that fields read in more than one form holds bytes that each form reads as another value. The import reads no value from it.
+  const derived = inForms.row.variables.slice(block.variables.length);
+  const split = new Set(derived.map(baseVariableOf));
+  // A slot the block wrote under the number of a derived slot would take that slot's form.
+  const taken = new Set(derived.map((v) => v.fnNumber));
+  const forms = new Map(block.variables.filter((v) => !split.has(v) && !taken.has(v.fnNumber)).map((v) => [v.fnNumber, { written: shared.slot(v), target: inForms.slot(v) }]));
+  return (slot, value) => {
+    const form = forms.get(slot);
+    return form && valueInForm(form.written, form.target, value);
+  };
+}
 
 const namesRead = (leaf: LabelObject): string[] => extractTemplateRefs(getObjectStringContent(leaf) ?? "");
 
@@ -257,6 +282,21 @@ function foldRecallPages(pages: readonly ParsedPage[]): RecallFold | null {
   return { templateIndex, rows };
 }
 
+/** What the import decided for a source page that is not folded into a row. */
+interface PagePlan {
+  index: number;
+  /** A recall as its own bytes, without the fields it replays. */
+  page: ParsedPage;
+  literal: ReadonlyMap<string, string>;
+  nameRemap: ReadonlyMap<string, string>;
+  slots: readonly ImportedSlot[];
+  /** A slot that borrows a variable reads the default of that variable. */
+  borrowed: ReadonlySet<Variable>;
+  formed?: ParsedPage;
+  /** Unset for a bare page that exports nothing. */
+  emitted?: Omit<Page, "objects">;
+}
+
 /** The form slots of each format the open design stores in the slot layout of forms, by storage key. */
 export type StoredFormSlots = ReadonlyMap<string, ReadonlySet<number>>;
 
@@ -284,6 +324,10 @@ export function importZplText(zpl: string, dpmm: number, open?: LabelConfig, sto
 function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefined, storedForms: StoredFormSlots | undefined): ZplImportResult {
   const perPrint = open ? recordsPerPrint(open) : 1;
   const printedOf = (page: ParsedPage): LabelConfig | undefined => open && replaceImportLabel(open, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm });
+  const recordsOf = (page: ParsedPage): number => {
+    const printed = printedOf(page);
+    return printed ? recordsPerPrint(printed) : 1;
+  };
   const pages: Page[] = [];
   const pageSources: PageSource[] = [];
   const findings: ImportFinding[] = [];
@@ -318,13 +362,14 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     ofPage.push({ block, row: rowByPage.get(at) });
   });
   const contested = contestedFormatKeys(r.pages);
+  const plans: PagePlan[] = [];
 
-  r.pages.forEach((page, i) => {
+  r.pages.forEach((source, i) => {
     foldedBefore[i] = folded.size;
     if (fold && foldsAsRow(rowByPage.get(i), templateColumns)) {
       folded.add(i);
       // The template's page is what stays visible, so a row's own findings land there, one per cause.
-      for (const f of page.findings) {
+      for (const f of source.findings) {
         if (f.kind === "lossyEdit") continue;
         const key = findingKey(f);
         if (rowFindingKeys.has(key)) continue;
@@ -334,12 +379,18 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
       return;
     }
     // Its overlay covers only its own bytes, so the replayed objects go and the slot declarations return.
-    if (page.recall) {
-      const { objects: [o0, o1], variables: [v0, v1], declarations } = page.recall;
-      page.objects = [...page.objects.slice(0, o0), ...page.objects.slice(o1)];
-      page.variables = [...page.variables.slice(0, v0), ...declarations, ...page.variables.slice(v1)];
+    let page = source;
+    if (source.recall) {
+      const { objects: [o0, o1], variables: [v0, v1], declarations } = source.recall;
+      page = {
+        ...source,
+        objects: [...source.objects.slice(0, o0), ...source.objects.slice(o1)],
+        variables: [...source.variables.slice(0, v0), ...declarations, ...source.variables.slice(v1)],
+      };
     }
     const keptHere: ImportedSlot[] = [];
+    // A slot of the template that borrows a variable is no column of the batch.
+    const borrowing: ImportedSlot[] = [];
     const movedSlots = new Map<number, number>();
     // Objects link to their variable by marker NAME. When this page's variable
     // merges into an earlier page's (same ^FN number) under a different name,
@@ -394,7 +445,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
             keptByDesignFn.set(designFn, first);
             if (first.fnNumber !== designFn) movedSlots.set(sourceFn, slotOnLabel(first.fnNumber, labelIndex));
             borrowed.add(first);
-            if (i !== fold?.templateIndex) keptHere.push({ sourceFn, kept: first, labelIndex });
+            (i === fold?.templateIndex ? borrowing : keptHere).push({ sourceFn, kept: first, labelIndex });
             if (writtenName !== first.name) nameRemap.set(writtenName, first.name);
             findings.push({ kind: "fnDefaultDropped", command: `^FN${sourceFn}`, pageIndex: outIndex(i) });
           } else {
@@ -448,39 +499,91 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     const everySlot = new Set(judged.variables.map((v) => v.fnNumber));
     const foldedBands = new Map(formsFold ? [...forms].map(([written, variable]) => [written.fnNumber, variable.fnNumber] as const) : []);
     const keepsLayout = known !== undefined && slotsTheWriterGives(judged, foldedBands, keepsNamedFormat(page), everySlot).size === everySlot.size;
+    let overlay = page.overlay;
+    let pageFindings = page.findings;
     for (const { written, kept, labelIndex, designFn } of formsFold ? columned : []) {
       nameRemap.set(written.name, kept.name);
       keptHere.push({ sourceFn: written.fnNumber, kept, labelIndex });
       const form = formSlotOf(written.fnNumber);
       if (form && kept.fnNumber !== designFn) movedSlots.set(written.fnNumber, formSlot(slotOnLabel(kept.fnNumber, labelIndex), form.form));
       // A replayed field would read a slot no variable has, so an edit rewrites the page.
-      if (page.overlay?.regenSafe) {
-        page.overlay = { ...page.overlay, regenSafe: false };
-        page.findings.push({ kind: "lossyEdit", command: FORM_SLOT_FOLDED, pageIndex: i });
+      if (overlay?.regenSafe) {
+        overlay = { ...overlay, regenSafe: false };
+        pageFindings = [...pageFindings, { kind: "lossyEdit", command: FORM_SLOT_FOLDED, pageIndex: i }];
       }
     }
-    if (literal.size > 0) page.objects = substituteTemplateMarkersMap(page.objects, literal);
     if (i === fold?.templateIndex) {
+      templatePerPrint = recordsOf(page);
       templateSlots = keptHere;
       templateColumns = new Set(keptHere.map((slot) => slot.sourceFn));
       for (const slot of keptHere) templateVariableIds.add(slot.kept.id);
-      for (const f of page.findings) if (f.kind !== "hexControl") rowFindingKeys.add(findingKey(f));
+      for (const f of pageFindings) if (f.kind !== "hexControl") rowFindingKeys.add(findingKey(f));
       if (page.recallFormatPath !== undefined) rowFindingKeys.add(findingKey({ kind: "partial", command: `^XF${page.recallFormatPath}`, pageIndex: i }));
     }
     // A recall that stays a page is flagged by the format it recalled. A stored block's own ^XF is stored text.
     if (page.recallFormatPath !== undefined) {
       findings.push({ kind: "partial", command: `^XF${page.recallFormatPath}`, pageIndex: outIndex(i), span: page.recallFormatSpan, ...(page.storedFormatPath === undefined ? { loss: "recallFormat" } : {}) });
     }
+    // A bare page usually carries just fonts and profile, but a wrapper-less paste of real fields lands here too
+    // and must not be dropped. Re-export adds the ^XA/^XZ wrapper, so the overlay goes unless the page asks.
+    const jmDensity = page.labelConfig.jmDensity;
+    const storedFormatPath = page.storedFormatPath;
+    // A bare host command replays, so this one bare case keeps its overlay, wrapped only where a command needs the format.
+    const questions = pageHostCommands(page);
+    const bareQuery = page.bare === true && r.unbalanced === null && overlay !== undefined && questions !== undefined;
+    const inForms = storedFormatPath !== undefined && ((formsFold && columned.length > 0) || keepsLayout);
+    const plan: PagePlan = { index: i, page, literal, nameRemap, slots: [...keptHere, ...borrowing], borrowed };
+    // A document writes a format in that layout only under a name that ^XF recalls.
+    if (inForms && keepsNamedFormat(page)) plan.formed = judged;
+    if (!page.bare || pageHasContent(page)) {
+      const wrapped = bareQuery && overlay !== undefined && needsOpenFormat(overlayText(overlay)) ? wrapBareOverlay(overlay) : overlay;
+      const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, (slot) => movedSlots.get(slot)) };
+      const layout = inForms ? { storedFormatSlots: 'forms' as const } : {};
+      const own = { jmDensity, storedFormatPath, ...layout, ...asked };
+      const replayed = wrapped && { ...wrapped, ...(movedSlots.size > 0 ? { movedSlots: [...movedSlots] } : {}), ...(plan.formed ? { slotsInForms: true as const } : {}) };
+      plan.emitted = page.bare && !bareQuery ? own : { ...own, overlay: replayed };
+    }
+    plans.push(plan);
+    for (const f of pageFindings) {
+      // A bare page without its overlay replays nothing, so the findings bound to those bytes go with it.
+      if (page.bare && !bareQuery && overlayBound(f)) continue;
+      findings.push({ ...f, pageIndex: outIndex(f.pageIndex) });
+    }
+  });
+
+  // A row of separate labels places a field by the default of its variable, so another default could move the field to another label.
+  const separate = perPrint > 1 || r.pages.some((page) => recordsOf(page) > 1);
+  const readers = new Map(separate ? [] : plans.flatMap(({ index, formed }) => (formed ? [[index, valuesInForms(formed)] as const] : [])));
+  const templateValue = readers.get(fold?.templateIndex ?? -1);
+  // A variable has one default for the whole document, so every page that reads it must agree.
+  const defaultsRead = new Map<Variable, Set<string>>();
+  for (const { index, page, slots, borrowed } of readers.size > 0 ? plans : []) {
+    const slotValue = readers.get(index) ?? AS_PARSED;
+    const written = new Map(page.variables.map((v) => [v.fnNumber, v.defaultValue]));
+    for (const { sourceFn, kept } of slots) {
+      const raw = (borrowed.has(kept) ? undefined : written.get(sourceFn)) ?? kept.defaultValue;
+      if (raw === "") continue;
+      const value = slotValue(sourceFn, raw) ?? raw;
+      defaultsRead.set(kept, (defaultsRead.get(kept) ?? new Set()).add(value));
+    }
+  }
+  for (const [variable, values] of defaultsRead) variable.defaultValue = agreed(values) ?? variable.defaultValue;
+
+  // Nothing changes the parse before this loop.
+  const objectsOf = r.pages.map((page) => page.objects);
+  for (const { index, page, literal, nameRemap, emitted } of plans) {
+    const objects = literal.size > 0 ? substituteTemplateMarkersMap(page.objects, literal) : page.objects;
+    objectsOf[index] = objects;
     // Rename this page's content markers onto the kept variable names.
     // Defensive walk into groups; the parser does not produce groups, but the
     // helper is shape-agnostic.
     if (nameRemap.size > 0) {
-      rewireBindings(page.objects, nameRemap);
+      rewireBindings(objects, nameRemap);
     }
-    if (i === fold?.templateIndex) {
-      if (printed) templatePerPrint = recordsPerPrint(printed);
+    if (index === fold?.templateIndex) {
+      const printed = printedOf(page);
       const ctx = printed && { label: pageLabelConfig(printed, {}), variables };
-      for (const leaf of getAllLeaves(page.objects)) {
+      for (const leaf of getAllLeaves(objects)) {
         const labelIndex = ctx ? homeLabelIndex(leaf, ctx) : 0;
         for (const name of extractTemplateRefs(getObjectStringContent(leaf) ?? "")) {
           templateReads.set(name, (templateReads.get(name) ?? new Set()).add(labelIndex));
@@ -489,7 +592,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     }
     // ^FO/^FT + rotation N (ZD230-verified mirror); rotated z needs the
     // axis-aware shift first. Text unshifted (import measurement fragile).
-    for (const o of page.objects) {
+    for (const o of objects) {
       if (!BARCODE_1D_TYPES.has(o.type) || !verifiedZJustifyCombo(o)) continue;
       const fp = footprintDots(o, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm }, variables);
       if (fp) {
@@ -497,28 +600,10 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
         zNormalized = true;
       }
     }
-    // A bare page usually carries just fonts and profile, but a wrapper-less paste of real fields lands here too
-    // and must not be dropped. Re-export adds the ^XA/^XZ wrapper, so the overlay goes unless the page asks.
-    const jmDensity = page.labelConfig.jmDensity;
-    const storedFormatPath = page.storedFormatPath;
-    // A bare host command replays, so this one bare case keeps its overlay, wrapped only where a command needs the format.
-    const questions = pageHostCommands(page);
-    const bareQuery = page.bare === true && r.unbalanced === null && page.overlay !== undefined && questions !== undefined;
-    if (!page.bare || pageHasContent(page)) {
-      const overlay = bareQuery && page.overlay !== undefined && needsOpenFormat(overlayText(page.overlay)) ? wrapBareOverlay(page.overlay) : page.overlay;
-      const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, (slot) => movedSlots.get(slot)) };
-      const layout = storedFormatPath !== undefined && ((formsFold && columned.length > 0) || keepsLayout) ? { storedFormatSlots: 'forms' as const } : {};
-      const own: Page = { objects: page.objects, jmDensity, storedFormatPath, ...layout, ...asked };
-      const replayed = overlay && movedSlots.size > 0 ? { ...overlay, movedSlots: [...movedSlots] } : overlay;
-      pages.push(page.bare && !bareQuery ? own : { ...own, overlay: replayed });
-      pageSources.push({ span: page.span, objectSpans: page.objectSpans, objectFrames: page.objectFrames });
-    }
-    for (const f of page.findings) {
-      // A bare page without its overlay replays nothing, so the findings bound to those bytes go with it.
-      if (page.bare && !bareQuery && overlayBound(f)) continue;
-      findings.push({ ...f, pageIndex: outIndex(f.pageIndex) });
-    }
-  });
+    if (!emitted) continue;
+    pages.push({ objects, ...emitted });
+    pageSources.push({ span: page.span, objectSpans: page.objectSpans, objectFrames: page.objectFrames });
+  }
 
   // Single-label design: block 0 wins where it speaks. Other settings fall through from the first
   // block that sets them, as driver dumps carry ^PW/^LL/^MM only in the job block. The ^PQ family
@@ -561,7 +646,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   // row's settings become the design's. Nothing else is taken: a row ran under its own block's stream state.
   if (fold && folded.size > 0) {
     // Paired from the end, as the parser's replay comparison is.
-    const templateObjects = r.pages[fold.templateIndex]?.objects ?? [];
+    const templateObjects = objectsOf[fold.templateIndex] ?? [];
     const rowObjects = fold.rows.filter((row) => folded.has(row.pageIndex)).map((row) => r.pages[row.pageIndex]?.objects ?? []);
     const rowLength = rowObjects[0]?.length ?? 0;
     const paired = templateObjects.slice(templateObjects.length - rowLength);
@@ -576,18 +661,31 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     });
     if (disagree) findings.push({ kind: "partial", command: `^XF${r.pages[fold.rows[0]?.pageIndex ?? 0]?.recallFormatPath ?? ""}`, pageIndex: outIndex(fold.templateIndex), loss: "recallSettings" });
   }
-  const templateVars = [...new Set(templateSlots.map((slot) => slot.kept))];
+  const slotsOf = new Map<Variable, ImportedSlot[]>();
+  for (const slot of templateSlots) slotsOf.set(slot.kept, [...(slotsOf.get(slot.kept) ?? []), slot]);
+  const templateVars = [...slotsOf.keys()];
   const foldedRows = fold?.rows.filter((row) => folded.has(row.pageIndex)) ?? [];
   // A recall of the design's row of separate labels carries one record for every label.
   const recordsOfRecall = (values: ReadonlyMap<number, string>): string[][] =>
     Array.from({ length: templatePerPrint }, (_, labelIndex) =>
       templateVars.map((kept) => {
-        const slotOn = (index: number) => templateSlots.find((s) => s.kept === kept && s.labelIndex === index);
+        const own = slotsOf.get(kept) ?? [];
+        const slotOn = (index: number) => own.find((s) => s.labelIndex === index);
         // A variable no field of the template reads stays on the first label, and a label without a slot of its own prints the design slot.
         const read = templateReads.get(kept.name)?.has(labelIndex) ?? labelIndex === 0;
         const slot = read ? slotOn(labelIndex) ?? slotOn(0) : undefined;
+        if (!slot) return "";
+        const filled = values.get(slot.sourceFn);
         // A slot the block left out prints the template's own ^FD, as on the printer.
-        return slot ? values.get(slot.sourceFn) ?? kept.defaultValue : "";
+        if (filled === undefined) return kept.defaultValue;
+        if (!templateValue) return filled;
+        // The slots of a variable on one label hold one value.
+        // A value read from them counts only where every slot of the variable on that label that holds a value in the row reads it.
+        const readings = own.flatMap((s) => {
+          const held = s.labelIndex === slot.labelIndex ? values.get(s.sourceFn) : undefined;
+          return held === undefined ? [] : [templateValue(s.sourceFn, held) ?? held];
+        });
+        return agreed(readings) ?? filled;
       }),
     );
   const batchRows = foldedRows.flatMap((row) => recordsOfRecall(row.values));
@@ -616,7 +714,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   });
   if (carriedFonts.length > 0) printerProfile.setupFonts = carriedFonts;
   const shipped = new Set(
-    r.pages.flatMap((page) => exportableLeaves(page.objects)).flatMap((leaf) => {
+    objectsOf.flatMap((objects) => exportableLeaves(objects)).flatMap((leaf) => {
       const props = leaf.props as ImageProps;
       const key = leaf.type === "image" && storedGraphicShips(props) ? uploadKey(props) : undefined;
       return key ? [`${key}\n${props._gfaCache ?? ""}`] : [];
@@ -653,7 +751,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   // ^JM is per-format on the wire; the single-label model folds it to the
   // first object-bearing block's density (unset there means full density).
   let jmDiverges = false;
-  const anchorIndex = r.pages.findIndex((p) => p.objects.length > 0);
+  const anchorIndex = objectsOf.findIndex((objects) => objects.length > 0);
   if (anchorIndex >= 0) {
     const anchorJm = r.pages[anchorIndex]?.labelConfig.jmDensity;
     if (anchorJm === undefined) delete labelConfig.jmDensity;
@@ -669,7 +767,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   }
   const keptHalf = labelConfig.jmDensity === 'B';
   for (const [i, page] of r.pages.entries()) {
-    if (i <= anchorIndex || page.objects.length === 0) continue;
+    if (i <= anchorIndex || objectsOf[i]?.length === 0) continue;
     if ((page.labelConfig.jmDensity === 'B') !== keptHalf) {
       // Same page as the row's other findings, once per cause.
       const at = folded.has(i) && fold ? outIndex(fold.templateIndex) : outIndex(i);

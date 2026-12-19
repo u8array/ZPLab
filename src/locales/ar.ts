@@ -2008,6 +2008,8 @@ const ar = {
     pageTemplateFmt: 'قالب هذه الصفحة: {path} · {way}',
     openPage: 'الصفحة',
     openSetupScript: 'عرض نص الإعداد',
+    separateForms: 'منح كل شكل فتحة خاصة به',
+    separateFormsHint: 'تحتفظ الطابعة بالتنسيق القديم إلى أن يُخزَّن من جديد.',
   },
   placeholderExport: {
     title: 'تصدير مع عناصر نائبة',

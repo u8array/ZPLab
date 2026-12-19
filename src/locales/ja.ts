@@ -2008,6 +2008,8 @@ const ja = {
     pageTemplateFmt: 'このページのテンプレート: {path} · {way}',
     openPage: 'ページ',
     openSetupScript: 'セットアップスクリプトを表示',
+    separateForms: '形式ごとに専用のスロットを割り当てる',
+    separateFormsHint: '保存し直すまで、プリンターには古いフォーマットが残ります。',
   },
   placeholderExport: {
     title: 'プレースホルダーでエクスポート',

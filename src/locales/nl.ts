@@ -2008,6 +2008,8 @@ const nl = {
     pageTemplateFmt: 'Sjabloon van deze pagina: {path} · {way}',
     openPage: 'Pagina',
     openSetupScript: 'Installatiescript tonen',
+    separateForms: 'Elke vorm een eigen slot geven',
+    separateFormsHint: 'De printer houdt het oude formaat tot het opnieuw wordt opgeslagen.',
   },
   placeholderExport: {
     title: 'Exporteren met plaatshouders',

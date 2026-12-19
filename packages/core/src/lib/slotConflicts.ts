@@ -1,11 +1,11 @@
 import { exportableLeaves, type LabelObject } from "../types/Group";
 import { classifyField } from "./variableField";
-import { planCode128Fd } from "./code128Plan";
-import { ctrlParityFor, getEntry, loneBindForm, RAW_FORM, takesSlot, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { ctrlParityFor, getEntry, RAW_FORM, takesSlot, type LeafObject } from "../registry";
 import { resolveControlMarkers } from "../types/controlKey";
 import { extractTemplateRefs } from "./fnTemplate";
 import { getObjectStringContent } from "./variableBinding";
 import { fnConsumerBuckets, type FnConsumerBuckets } from "./gs1ModeDFns";
+import { sharedLoneForm } from "./slotForms";
 import { writtenRows, type PageJob } from "./zplGenerator";
 import type { PageLabel } from "../types/LabelConfig";
 import { formSlotOf, type PrintedVariable, type Variable } from "../types/Variable";
@@ -56,14 +56,9 @@ export function slotEncodingConflicts(
     if (!takesSlot(leaf, variables)) continue;
     const cls = classifyField(c, variables);
     if (cls.kind === "single") {
-      // fdFieldFor encodes the single-bind value; a plain-^BC lone bind on a
-      // shared slot is degraded to sharedRaw by the emit (barcode1d, rawFdFns).
-      const form = loneBindForm(leaf);
-      const encode =
-        usesPlainCode128Escape(entry, leaf.props) && buckets.plainShared.has(cls.variable.fnNumber)
-          ? (s: string) => planCode128Fd(s, "sharedRaw").fd
-          : form.key === RAW_FORM ? undefined : form.write;
-      note(cls.variable, encode ? (raw) => [encode(raw)] : RAW, leaf.id, false);
+      // fdFieldFor encodes the single-bind value, see sharedLoneForm.
+      const form = sharedLoneForm(leaf, cls.variable.fnNumber, buckets);
+      note(cls.variable, form.key === RAW_FORM ? RAW : (raw) => [form.write(raw)], leaf.id, false);
       continue;
     }
     // A type whose template keeps the byte also accepts it, since a lone bind of its kind writes bytes into the slot.

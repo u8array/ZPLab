@@ -3,7 +3,7 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { emittedTemplatePayload, getEntry, loneBindForm, RAW_FORM, takesSlot, usesPlainCode128Escape } from '../registry';
+import { emittedTemplatePayload, getEntry, takesSlot } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
@@ -16,14 +16,12 @@ import {
 } from './fnTemplate';
 import { hasClockMarkers, pickClockChars } from './fcTemplate';
 import { boundColumnIndex, getObjectStringContent, resolveVariableValue, type ActiveRow } from './variableBinding';
-import { classifyField, fieldVariableRefs } from './variableField';
+import { classifyField, fieldVariableRefs, singleBinds } from './variableField';
 import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdgeCount, type HostPlaceholderPattern } from './hostPlaceholder';
 import { err, ok, type Result } from './result';
-import { escapeGs1FdValue } from './gs1';
 import { fnConsumerBuckets } from './gs1ModeDFns';
-import { withFormSlots } from './slotForms';
+import { NO_SLOT_WRITES, slotFormOf, slotLayouts, withFormSlots, type SlotLayout } from './slotForms';
 import { composedForBlock, composedForRecall, type ComposedSlots, type RecallComposed } from './composedFields';
-import { planCode128Fd } from './code128Plan';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
 import { formatLabelMetaComment, labelMetaOf, stripSidecarComments, zplForExport } from './zplLabelMeta';
@@ -183,8 +181,7 @@ export function planTemplateHeader(
   // O(N+V) vs O(N*V) per-marker re-scan.
   const varsByName = new Map(variables.map((v) => [v.name, v]));
   const buckets = fnConsumerBuckets(shifted, variables);
-  const modeDFns = buckets.modeDExclusive;
-  const plain128Fns = buckets.plainExclusive;
+  const readers = slotLeaves(label, shifted, variables);
   const finished = (fn: number): boolean => slotWrites?.has(fn) === true || slotPlan?.plain?.has(fn) === true;
   const plainSharedFns = slotPlan ? new Set([...buckets.plainShared].filter((fn) => !finished(fn))) : buckets.plainShared;
 
@@ -196,7 +193,7 @@ export function planTemplateHeader(
   const singleBindFns = new Set<number>();
   // Group exclusion cascades: a hidden single-bind must not suppress the
   // header default its visible template co-consumer depends on.
-  for (const leaf of slotLeaves(label, shifted, variables)) {
+  for (const leaf of readers) {
     const c = getObjectStringContent(leaf);
     if (c === undefined) continue;
     // Content == exactly one known marker is single-bind: emitted inline as
@@ -233,6 +230,7 @@ export function planTemplateHeader(
   if (hostPattern) emitCtx.placeholderExport = { pattern: hostPattern };
 
   if (pickedEmbedChar !== null && !hostPattern) {
+    const formOf = slotFormOf(slotWrites ?? NO_SLOT_WRITES, variables, readers, buckets);
     for (const [fn, v] of [...templateVarsByFn].sort(([a], [b]) => a - b)) {
       if (singleBindFns.has(fn)) continue;
       // A recall-supplied slot still needs a field to land in; a ^FD here would seal it against the recall (ZD230).
@@ -240,14 +238,7 @@ export function planTemplateHeader(
         headerLines.push(`${origin}${fnDeclaration(v)}^FS`);
         continue;
       }
-      // Mode-D-exclusive slot: > needs its >0 invocation (parser reverses).
-      // Plain-^BC-exclusive slot likewise: >/^/~ need their invocation
-      // literals, see code128Subset.
-      const def = slotWrites?.get(fn)?.(v.defaultValue) ?? (modeDFns.has(fn)
-        ? escapeGs1FdValue(v.defaultValue)
-        : plain128Fns.has(fn)
-          ? planCode128Fd(v.defaultValue, 'templateValue').fd
-          : v.defaultValue);
+      const def = formOf(v).write(v.defaultValue);
       // A stored empty ^FD prints as a stray field once a recall fills the slot, as measured on the ZD230.
       headerLines.push(`${origin}${fnDeclaration(v)}${slotPlan?.named && def === '' ? '^FS' : fdField(def)}`);
     }
@@ -444,7 +435,8 @@ function emitDocument(
       emitted = regenPage();
     } else {
       try {
-        emitted = emitPageBlock(pageLabel, { ...p, objects: written.objects }, written.variables, policy, shippedFonts, slotPlan);
+        const reformed = p.overlay && formed && formsTakeOwnSlots(pageLabel) !== (p.overlay.slotsInForms === true) ? reformedSlots(pageLabel, p.overlay, row) : undefined;
+        emitted = emitPageBlock(pageLabel, { ...p, objects: written.objects }, written.variables, policy, shippedFonts, slotPlan, reformed);
       } catch (err) {
         // A throw here is an unexpected bug, not an expected inconsistency (those
         // are handled internally); warn instead of failing silently, then regenerate.
@@ -806,14 +798,19 @@ function linkedOrderChanged(segmentObjectOrder: readonly string[], exportable: r
   return liveLinkedOrder.some((id, i) => id !== segmentLiveOrder[i]);
 }
 
+/** The slots an overlay declares outside its fields, as the design numbers them. `filled` holds the slots whose declaration carries data. */
+function overlaySlots(overlay: BlockOverlay): { onDesign: (slots: readonly number[]) => number[]; declared: Set<number>; filled: Set<number> } {
+  const moved = new Map(overlay.movedSlots);
+  const onDesign = (slots: readonly number[]): number[] => slots.map((slot) => moved.get(slot) ?? slot);
+  return { onDesign, declared: new Set(onDesign(overlay.bareSlots ?? [])), filled: new Set(onDesign(overlay.filledSlots ?? [])) };
+}
+
 /** The leaves the row gives other slots than the import gave the slots their source bytes name. */
 function offRowSlots(label: PageLabel, overlay: BlockOverlay, objects: LabelObject[], variables: readonly PrintedVariable[]): Set<string> {
   const reads = new Map(slotLeaves(label, objects, variables).map((leaf) => [leaf.id, classifyField(getObjectStringContent(leaf) ?? '', variables)]));
   const off = new Set<string>();
   const left = new Set<number>();
-  const moved = new Map(overlay.movedSlots);
-  const onDesign = (slots: readonly number[]): number[] => slots.map((slot) => moved.get(slot) ?? slot);
-  const declared = new Set(onDesign(overlay.bareSlots ?? []));
+  const { onDesign, declared } = overlaySlots(overlay);
   for (const cls of reads.values()) if (cls.kind === 'single') declared.add(cls.variable.fnNumber);
   for (const seg of overlay.segments) {
     // Bytes that name no slot have none the row could move.
@@ -833,6 +830,36 @@ function offRowSlots(label: PageLabel, overlay: BlockOverlay, objects: LabelObje
   return off;
 }
 
+interface ReformedSlots {
+  reformedDeclaration: boolean;
+  leaves: ReadonlySet<string>;
+}
+
+function reformedSlots(label: PageLabel, overlay: BlockOverlay, row: PrintedRow): ReformedSlots | undefined {
+  const { filled } = overlaySlots(overlay);
+  const filledFields = new Set(overlay.segments.flatMap((seg) => (seg.kind === 'object' && seg.slots?.filled ? [seg.objectId] : [])));
+  if (filled.size === 0 && filledFields.size === 0) return undefined;
+  const { shared, inForms } = slotLayouts(row, (of) => {
+    const objects = shiftedByLabelHome(label, of.objects, of.variables);
+    return { objects, readers: slotLeaves(label, objects, of.variables) };
+  });
+  // A lone bind writes its own form into a shared slot, so the check takes the form of the field, not the form of the slot.
+  const loneData = ({ row: of, readers, lone }: SlotLayout) => {
+    const boundOf = singleBinds(of.variables);
+    return new Map(
+      readers.flatMap((leaf) => {
+        const variable = boundOf(getObjectStringContent(leaf) ?? '');
+        return variable ? [[leaf.id, lone(leaf, variable.fnNumber).write(variable.defaultValue)] as const] : [];
+      }),
+    );
+  };
+  const formed = loneData(inForms);
+  return {
+    reformedDeclaration: row.variables.some((v) => filled.has(v.fnNumber) && shared.slot(v).write(v.defaultValue) !== inForms.slot(v).write(v.defaultValue)),
+    leaves: new Set([...loneData(shared)].flatMap(([id, data]) => (!filledFields.has(id) || formed.get(id) === data ? [] : [id]))),
+  };
+}
+
 /** Overlay replay plus the head those bytes carry, so the ^JM pass patches a
  *  parser-recorded position, not an inferred one. Label is pre-resolved (^JM override folded in). */
 function emitPageBlock(
@@ -843,10 +870,11 @@ function emitPageBlock(
   policy?: UploadPolicy,
   shippedFonts?: Set<string>,
   slotPlan?: SlotPlan,
+  reformed?: ReformedSlots,
 ): PageBlock {
   const regen = () => generateZplBlock(label, { objects: page.objects, variables }, undefined, policy?.omit, shippedFonts, undefined, slotPlan);
   const overlay = page.overlay;
-  if (!overlay || !isOverlayConsistent(overlay)) return regen();
+  if (!overlay || !isOverlayConsistent(overlay) || reformed?.reformedDeclaration) return regen();
 
   const exportable = exportableLeaves(page.objects);
   const exportableById = new Map(exportable.map((l) => [l.id, l]));
@@ -919,8 +947,9 @@ function emitPageBlock(
   if (fullRegen) return regen();
 
   const offSlot = slotPlan ? offRowSlots(label, overlay, page.objects, variables) : new Set<string>();
+  const staleSlot = (id: string): boolean => offSlot.has(id) || reformed?.leaves.has(id) === true;
   const dirtyLeaves = exportable.filter(
-    (l) => segmentIds.has(l.id) && (l.dirty || binarySegIds.has(l.id) || offSlot.has(l.id)),
+    (l) => segmentIds.has(l.id) && (l.dirty || binarySegIds.has(l.id) || staleSlot(l.id)),
   );
   const newLeaves = exportable.filter((l) => !segmentIds.has(l.id));
 
@@ -997,7 +1026,7 @@ function emitPageBlock(
     const live = exportableById.get(seg.objectId);
     if (!live) continue; // deleted or hidden
     const copies = copiesBehind.get(seg.objectId) ?? [];
-    const replays = !live.dirty && !binarySegIds.has(seg.objectId) && !offSlot.has(seg.objectId);
+    const replays = !live.dirty && !binarySegIds.has(seg.objectId) && !staleSlot(seg.objectId);
     if (!replays || copies.length > 0) emitHeaderOnce(); // template/clock header precedes the first regenerated field
     const shifted = dirtyShiftedById.get(seg.objectId);
     let body: string | undefined;
@@ -1100,8 +1129,6 @@ const slotLeaves = (label: LabelConfig, shifted: LabelObject[], variables: reado
 
 const slotReaders = (label: PageLabel, row: PrintedRow): LeafObject[] => slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
 
-const NO_SLOT_WRITES: SlotWrites = new Map();
-
 /** The row a block that stores a format writes, in the slot layout of that format. */
 function formedRow(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[] = slotReaders(label, row)): { row: PrintedRow; plan: SlotPlan } {
   const named = keepsNamedFormat(label);
@@ -1144,7 +1171,6 @@ function planRecalls(
   composed?: RecallComposed,
 ): { template: PageBlock; path: string; recalls: RecallEntry[]; row: PrintedRow } {
   const { row, plan } = formatRow(label, emitted, composed);
-  const slotWrites = plan.writes;
   const composedData = composed?.data;
   // The row holds the copies of a repeating object, so they donate like any leaf.
   const { objects, variables } = row;
@@ -1157,10 +1183,7 @@ function planRecalls(
   const leaves = slotLeaves(label, shifted, variables);
   // Same shifted tree the template's own header pass classifies; the donor
   // filter above is the narrower "emits an ^FN" question.
-  const batchBuckets = fnConsumerBuckets(shifted, variables);
-  const modeDFns = batchBuckets.modeDExclusive;
-  const plain128Fns = batchBuckets.plainExclusive;
-  const plainSharedFns = batchBuckets.plainShared;
+  const formOf = slotFormOf(plan.writes, variables, leaves, fnConsumerBuckets(shifted, variables));
   const entries: RecallEntry[] = [];
   for (const v of variables) {
     const composed = composedData?.get(v.fnNumber);
@@ -1170,35 +1193,8 @@ function planRecalls(
     }
     const colIdx = boundColumnIndex(v, dataset, columnMapping);
     if (colIdx === -1 && !recallOnly) continue;
-    // Apply the bound field's ^FD transform (QR prefix, UPC-E compaction, GS1
-    // escaping) to each row value, matching the single-format export so the
-    // recall doesn't overwrite ^FN with an untransformed payload. The bound
-    // field is the one whose content is exactly this variable's marker.
-    const bound = leaves.find((o) => {
-      const c = getObjectStringContent(o);
-      if (c === undefined) return false;
-      const cls = classifyField(c, variables);
-      return cls.kind === "single" && cls.variable.id === v.id;
-    });
-    // A template-embedded mode-D or plain-^BC slot has no bound transform but
-    // still needs its escape. A shared plain slot bound to the code128 emits
-    // raw instead: the escape would corrupt the co-consumers.
-    const boundEntry = bound && !isGroup(bound) ? getEntry(bound.type) : undefined;
-    const boundPlainShared =
-      bound && !isGroup(bound)
-      && usesPlainCode128Escape(boundEntry, bound.props)
-      && plainSharedFns.has(v.fnNumber);
-    const boundForm = bound && !isGroup(bound) ? loneBindForm(bound) : undefined;
-    const transform = slotWrites.get(v.fnNumber) ?? (boundPlainShared
-      ? (s: string) => planCode128Fd(s, 'sharedRaw').fd
-      : boundForm && boundForm.key !== RAW_FORM
-        ? boundForm.write
-        : modeDFns.has(v.fnNumber)
-          ? escapeGs1FdValue
-          : plain128Fns.has(v.fnNumber)
-            ? (s: string) => planCode128Fd(s, 'templateValue').fd
-            : identity);
-    entries.push({ fn: v.fnNumber, valueOf: (print) => resolveVariableValue(v, print), transform });
+    // The recall writes a value as the field of the stored format reads it.
+    entries.push({ fn: v.fnNumber, valueOf: (print) => resolveVariableValue(v, print), transform: formOf(v).write });
   }
 
   // Supplied slots stay bare in the stored format; the recall fills them.

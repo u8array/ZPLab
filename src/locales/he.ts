@@ -2008,6 +2008,8 @@ const he = {
     pageTemplateFmt: 'תבנית של עמוד זה: {path} · {way}',
     openPage: 'עמוד',
     openSetupScript: 'הצג את סקריפט ההתקנה',
+    separateForms: 'הקצה חריץ נפרד לכל צורה',
+    separateFormsHint: 'המדפסת שומרת את הפורמט הישן עד שהוא נשמר מחדש.',
   },
   placeholderExport: {
     title: 'ייצוא עם מצייני מקום',

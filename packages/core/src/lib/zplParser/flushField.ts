@@ -222,6 +222,7 @@ export function createCloseField(
     // field parked off-label is the declaration the generator hides there.
     if (!s.field.fieldType && s.comment.fnNumber !== null && s.field.openedAt !== null
         && s.field.x < PARKED_FIELD_MIN_DOTS && s.field.y < PARKED_FIELD_MIN_DOTS) openDefaultText(s.field, s.defaults);
+    const filled = s.field.pendingFD !== null && s.field.pendingFD !== "";
     if (slotAdoptsEmptyFd(s)) {
       s.field.pendingFD = "";
     }
@@ -245,7 +246,10 @@ export function createCloseField(
           if (recallValue === undefined && s.field.pendingHexControl) s.declaredHexControl.set(s.comment.fnNumber, s.field.pendingHexControl);
         }
         s.declaredFns.add(s.comment.fnNumber);
-        if (s.recall === null) s.bareFns.add(s.comment.fnNumber);
+        if (s.recall === null) {
+          s.bareFns.add(s.comment.fnNumber);
+          if (own) s.filledFns.add(s.comment.fnNumber);
+        }
         s.comment.fnNumber = null;
         s.comment.fnComment = undefined;
       }
@@ -758,7 +762,7 @@ export function createCloseField(
     if (s.field.snPending && lastGs1) notePartial(s.result, `^${s.field.snMode}`);
 
     const fn = s.comment.fnNumber;
-    if (fn !== null || embedded.size > 0) s.fieldSlots = { ...(fn !== null ? { fn } : {}), ...(embedded.size > 0 ? { embeds: [...embedded] } : {}) };
+    if (fn !== null || embedded.size > 0) s.fieldSlots = { ...(fn !== null ? { fn, ...(filled ? { filled: true as const } : {}) } : {}), ...(embedded.size > 0 ? { embeds: [...embedded] } : {}) };
 
     // Bind pending ^FN slot; existing Variable for same fnNumber is reused.
     if (s.comment.fnNumber !== null) {

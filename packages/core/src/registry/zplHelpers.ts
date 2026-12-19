@@ -409,7 +409,7 @@ export function fdFieldFor(data: FieldData, ctx?: ZplEmitContext): string {
       if (ctx.bareFnSlots?.has(v.fnNumber)) return `${fnDeclaration(v)}^FS`;
       if (ctx.plainFields?.has(v.fnNumber)) return fdField(v.defaultValue);
       const planned = ctx.slotWrites?.get(v.fnNumber);
-      if (planned) return `${fnDeclaration(v)}${fdField(planned(v.defaultValue))}`;
+      if (planned) return `${fnDeclaration(v)}${fdField(planned.write(v.defaultValue))}`;
       const whole = data.resolveCtrl ? withChipPass(data.transform ?? unchanged) : data.transform ?? unchanged;
       return `${fnDeclaration(v)}${fdField(whole(encode(v.defaultValue)))}`;
     }

@@ -205,15 +205,14 @@ const withChips = (key: string): string => `ctrl+${key}`;
 
 export const BYTES_FORM = withChips(RAW_FORM);
 
-const RAW: FdForm = { key: RAW_FORM, write: (payload) => payload };
+export const RAW_FD_FORM: FdForm = { key: RAW_FORM, write: (payload) => payload };
 const BYTES: FdForm = { key: BYTES_FORM, write: withChipPass() };
 
 /** The form a lone bind of this leaf writes into its slot, the one fdFieldFor writes. */
 export function loneBindForm(obj: LeafObject): FdForm {
   const own = getEntry(obj.type)?.fdForm?.(obj);
-  const key = own?.key ?? RAW_FORM;
-  if (objectResolvesCtrl(obj)) return { key: withChips(key), write: withChipPass(own?.write) };
-  return { key, write: own?.write ?? RAW.write };
+  if (objectResolvesCtrl(obj)) return { key: withChips(own?.key ?? RAW_FORM), write: withChipPass(own?.write) };
+  return own ?? RAW_FD_FORM;
 }
 
 /** The form a ^FE embed of this leaf reads its slot in, the one its field applies to merged data.
@@ -221,7 +220,7 @@ export function loneBindForm(obj: LeafObject): FdForm {
 export function embedForm(obj: LeafObject, loneKeys: ReadonlySet<string>): FdForm {
   const own = getEntry(obj.type)?.embedForm?.(obj);
   if (own) return own;
-  return ctrlParityFor(obj) === "byte" && loneKeys.has(BYTES_FORM) ? BYTES : RAW;
+  return ctrlParityFor(obj) === "byte" && loneKeys.has(BYTES_FORM) ? BYTES : RAW_FD_FORM;
 }
 
 /** {@link objectResolvesCtrl} refined by how the byte survives to the symbol,

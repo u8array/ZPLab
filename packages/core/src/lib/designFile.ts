@@ -306,7 +306,7 @@ export function recordLegacySlots(pages: Pick<DesignFilePage, "overlay">[], dpmm
       const named = slots.get(segment);
       return named ? { ...segment, slots: named } : segment;
     });
-    page.overlay = { ...overlay, segments, bareSlots: parsed.bareSlots ?? [] };
+    page.overlay = { ...overlay, segments, bareSlots: parsed.bareSlots ?? [], ...(parsed.filledSlots ? { filledSlots: parsed.filledSlots } : {}) };
   }
 }
 
