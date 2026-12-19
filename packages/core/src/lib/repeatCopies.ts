@@ -9,7 +9,7 @@ import { boxIntersection, labelRectsDots, objectBoundsDots, type BoundingBoxDots
 import { measuredBoundsDots } from "./printerAnchor";
 import { resolveForMeasure } from "./barcodeDims";
 import { clockCtxFromLabel, getObjectStringContent } from "./variableBinding";
-import { isRepeatCopy, repeatCopyId } from "./repeatCopyId";
+import { isRepeatCopy, repeatCopyId, repeatCopyLabel } from "./repeatCopyId";
 import { propsOnRow } from "../registry";
 
 /** The page and the variables of its design, with any value typed for the print. */
@@ -165,6 +165,17 @@ export function printedPage<P extends Page>(page: P, label: LabelConfig, variabl
 export function printedRow(objects: LabelObject[], ctx: RepeatCtx, reach?: number): PrintedRow {
   const row = inPrintOrder(objects, ctx, reach);
   return row.objects.some(isRepeating) ? { ...row, objects: row.objects.map(withoutRepeat) } : row;
+}
+
+/** The printed row with the leaves of its first `reach` labels alone. */
+export function reachedRow(row: PrintedRow, label: PageLabel, reach: number): PrintedRow {
+  const ctx = { label, variables: row.variables };
+  // A field lies on the label it has in the design, before the label renames what it reads.
+  const designNames = new Map(row.variables.flatMap((v): [string, string][] => (v.source ? [[v.name, baseVariableOf(v).name]] : [])));
+  const reaches = (leaf: LeafObject): boolean => (repeatCopyLabel(leaf) ?? homeLabelIndex(renameLeafMarkers(leaf, designNames), ctx)) < reach;
+  const reached = (objects: LabelObject[]): LabelObject[] =>
+    objects.flatMap((o): LabelObject[] => (isGroup(o) ? [{ ...o, children: reached(o.children) }] : reaches(o) ? [o] : []));
+  return { ...row, objects: reached(row.objects) };
 }
 
 /** What a repeat toggle does to the selected top-level objects, null where it has nothing to do.

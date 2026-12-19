@@ -485,6 +485,7 @@ const fr = {
     suspiciousChars: 'Caractères suspects',
     markerValueUnsafe: "Valeur brise l'encodage",
     markerArmFailed: "Les marqueurs s'impriment en texte littéral",
+    embedSlotEmpty: "Une valeur vide supprime le champ à l'impression",
     gs1ValueInvalid: 'La valeur de la variable enfreint les données GS1',
     gs1ContentUnparsed: 'Le contenu GS1 ne peut pas être analysé',
     previewApproximate: "L'aperçu est une approximation du symbole imprimé",

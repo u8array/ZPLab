@@ -481,6 +481,7 @@ const ca = {
     suspiciousChars: 'Caràcters estranys',
     markerValueUnsafe: 'El valor de la variable impedeix la codificació',
     markerArmFailed: "Els marcadors s'imprimeixen com a text literal",
+    embedSlotEmpty: "Un valor buit fa que el camp no s'imprimeixi",
     gs1ValueInvalid: 'El valor de la variable invalida les dades GS1',
     gs1ContentUnparsed: 'No es pot interpretar el contingut GS1',
     previewApproximate: 'La previsualització aproxima el símbol imprès',

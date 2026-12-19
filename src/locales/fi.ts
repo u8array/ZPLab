@@ -485,6 +485,7 @@ const fi = {
     suspiciousChars: 'Oudot merkit',
     markerValueUnsafe: 'Muuttujan arvo rikkoo koodauksen',
     markerArmFailed: 'Merkit tulostuvat kirjaimellisena tekstinä',
+    embedSlotEmpty: 'Tyhjä arvo jättää kentän tulostamatta',
     gs1ValueInvalid: 'Muuttujan arvo rikkoo GS1-tiedot',
     gs1ContentUnparsed: 'GS1-sisältöä ei voi jäsentää',
     previewApproximate: 'Esikatselu on likiarvo tulostetusta symbolista',

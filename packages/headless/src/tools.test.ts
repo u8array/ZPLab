@@ -2052,6 +2052,24 @@ describe("the encoding conflict export_zpl reports is the one of the job it writ
   });
 });
 
+describe("the empty value export_zpl warns about is one the batch sends", () => {
+  const draft = ok(createDraft({ widthMm: 100, heightMm: 60, dpmm: 8, storedFormatPath: "E:LBL.ZPL", objects: [{ type: "text", id: "mixed", x: 40, y: 40, props: { content: "ID «tag»" } }] }));
+  const file = { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue: "A1" }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+  const dropped = (report: { warnings?: { objectId: string; kind: string }[] }): string[] => (report.warnings ?? []).filter((w) => w.kind === "embedSlotEmpty").map((w) => w.objectId);
+
+  it("names a mixed field whose slot a record leaves empty", () => {
+    const exported = ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], [""]] } }));
+    expect(exported.zpl).toContain("^FN1^FD^FS");
+    expect(dropped(exported)).toEqual(["mixed"]);
+    expect(exported.notes ?? []).not.toContainEqual(expect.stringContaining("only the variable defaults were checked"));
+  });
+
+  it("stays silent where every record fills the slot and for the inline export", () => {
+    expect(dropped(ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], ["R2"]] } })))).toEqual([]);
+    expect(dropped(ok(exportZpl(file)))).toEqual([]);
+  });
+});
+
 describe("the patch operations array", () => {
   it("is capped by the input schema", () => {
     const schema = z.object(patchDesignShape);

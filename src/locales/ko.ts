@@ -485,6 +485,7 @@ const ko = {
     suspiciousChars: '의심스러운 문자',
     markerValueUnsafe: '변수 값이 인코딩을 깨뜨림',
     markerArmFailed: '마커가 일반 텍스트로 인쇄됩니다',
+    embedSlotEmpty: '값이 비어 있으면 필드가 인쇄되지 않음',
     gs1ValueInvalid: '변수 값이 GS1 데이터를 위반',
     gs1ContentUnparsed: 'GS1 콘텐츠를 파싱할 수 없습니다',
     previewApproximate: '미리보기는 인쇄되는 심벌의 근사치입니다',

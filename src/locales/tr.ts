@@ -485,6 +485,7 @@ const tr = {
     suspiciousChars: 'Şüpheli karakterler',
     markerValueUnsafe: 'Değişken değeri kodlamayı bozuyor',
     markerArmFailed: 'İşaretleyiciler düz metin olarak yazdırılır',
+    embedSlotEmpty: 'Boş değer alanın yazdırılmamasına neden olur',
     gs1ValueInvalid: 'Değişken değeri GS1 verilerini bozuyor',
     gs1ContentUnparsed: 'GS1 içeriği ayrıştırılamıyor',
     previewApproximate: 'Önizleme, basılan sembole yaklaşık bir gösterimdir',

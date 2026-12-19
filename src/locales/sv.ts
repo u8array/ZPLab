@@ -485,6 +485,7 @@ const sv = {
     suspiciousChars: 'Konstiga tecken',
     markerValueUnsafe: 'Variabelvärde bryter kodning',
     markerArmFailed: 'Markörer skrivs ut som vanlig text',
+    embedSlotEmpty: 'Tomt värde gör att fältet faller bort',
     gs1ValueInvalid: 'Variabelvärde bryter GS1-data',
     gs1ContentUnparsed: 'GS1-innehåll kan inte tolkas',
     previewApproximate: 'Förhandsgranskningen är en approximation av den tryckta symbolen',

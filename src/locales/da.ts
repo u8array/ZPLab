@@ -485,6 +485,7 @@ const da = {
     suspiciousChars: 'Mærkelige tegn',
     markerValueUnsafe: 'Variabelværdi bryder kodning',
     markerArmFailed: 'Markører udskrives som bogstavelig tekst',
+    embedSlotEmpty: 'Tom værdi får feltet til at falde væk',
     gs1ValueInvalid: 'Variabelværdi bryder GS1-data',
     gs1ContentUnparsed: 'GS1-indhold kan ikke fortolkes',
     previewApproximate: 'Forhåndsvisningen er en tilnærmelse til det trykte symbol',

@@ -485,6 +485,7 @@ const de = {
     suspiciousChars: 'Verdächtige Zeichen',
     markerValueUnsafe: 'Variablenwert bricht Kodierung',
     markerArmFailed: 'Marker werden als reiner Text gedruckt',
+    embedSlotEmpty: 'Leerer Wert lässt das Feld wegfallen',
     gs1ValueInvalid: 'Variablenwert bricht GS1-Daten',
     gs1ContentUnparsed: 'GS1-Inhalt lässt sich nicht parsen',
     previewApproximate: 'Vorschau nähert sich dem gedruckten Symbol an',

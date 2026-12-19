@@ -485,6 +485,7 @@ const sl = {
     suspiciousChars: 'Sumljivi znaki',
     markerValueUnsafe: 'Vrednost spremenljivke krši kodiranje',
     markerArmFailed: 'Oznake se natisnejo kot navadno besedilo',
+    embedSlotEmpty: 'Prazna vrednost izpusti polje iz izpisa',
     gs1ValueInvalid: 'Vrednost spremenljivke krši GS1 podatke',
     gs1ContentUnparsed: 'Vsebine GS1 ni mogoče razčleniti',
     previewApproximate: 'Predogled je približek natisnjenega simbola',

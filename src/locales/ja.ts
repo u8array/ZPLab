@@ -485,6 +485,7 @@ const ja = {
     suspiciousChars: '不審な文字',
     markerValueUnsafe: '変数値がエンコードを破損',
     markerArmFailed: 'マーカーはそのままテキストとして印字されます',
+    embedSlotEmpty: '値が空だとフィールドが印字されません',
     gs1ValueInvalid: '変数値がGS1データを破損',
     gs1ContentUnparsed: 'GS1コンテンツを解析できません',
     previewApproximate: 'プレビューは印刷されるシンボルの近似表示です',

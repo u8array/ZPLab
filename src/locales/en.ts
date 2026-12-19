@@ -485,6 +485,7 @@ const en = {
     suspiciousChars: 'Odd characters',
     markerValueUnsafe: 'Variable value breaks encoding',
     markerArmFailed: 'Markers print as literal text',
+    embedSlotEmpty: 'Empty value drops the field',
     gs1ValueInvalid: 'Variable value breaks GS1 data',
     gs1ContentUnparsed: 'GS1 content does not parse',
     previewApproximate: 'Preview approximates the printed symbol',

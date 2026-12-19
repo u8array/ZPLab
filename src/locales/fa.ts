@@ -485,6 +485,7 @@ const fa = {
     suspiciousChars: 'نویسه‌های مشکوک',
     markerValueUnsafe: 'مقدار متغیر کدگذاری را می‌شکند',
     markerArmFailed: 'نشانگرها به‌صورت متن ساده چاپ می‌شوند',
+    embedSlotEmpty: 'مقدار خالی باعث حذف فیلد از چاپ می‌شود',
     gs1ValueInvalid: 'مقدار متغیر داده‌های GS1 را می‌شکند',
     gs1ContentUnparsed: 'محتوای GS1 قابل تجزیه نیست',
     previewApproximate: 'پیش‌نمایش نمادی تقریبی از نماد چاپ‌شده است',

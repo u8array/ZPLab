@@ -32,7 +32,7 @@ import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel 
 import type { SlotWrites, ZplEmitContext } from '../types/ZplEmit';
 import { baseVariableOf, formSlotOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
 import { exportableLeaves, isGroup, pageLabelConfig, withoutStoredFormat, type LabelObject, type LeafObject, type Page } from '../types/Group';
-import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
+import { printedPage, printedRow, reachedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
 import { labelsReached, printsOf, recordsPerPrint, variablesOnRow } from './labelsAcross';
 import { designIdOf, repeatCopySource } from './repeatCopyId';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type BlockOverlay, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
@@ -1278,7 +1278,10 @@ function shortRowBlock(
   return generateZplBlock(inline, composed.row, undefined, shippedUploads, shippedFonts, undefined, { writes: composed.writes, named: false, plain: composed.plain }).block;
 }
 
-const composingOf = (label: PageLabel, row: PrintedRow) => [label, row, slotReaders(label, row), planRow(label, row).emitCtx.embedChar] as const;
+/** The character the fields of the row arm ^FE with, undefined where the data leaves none free. */
+export const embedCharOf = (label: PageLabel, row: PrintedRow): string | undefined => planRow(label, row).emitCtx.embedChar;
+
+const composingOf = (label: PageLabel, row: PrintedRow) => [label, row, slotReaders(label, row), embedCharOf(label, row)] as const;
 
 /** The mixed fields a batch of the page sends as finished data. None where the job fills a format slot by slot. */
 const batchComposed = (label: PageLabel, emitted: PrintedRow): RecallComposed | undefined =>
@@ -1291,23 +1294,26 @@ const formatRow = (label: PageLabel, emitted: PrintedRow, composed?: RecallCompo
 /** The job a page prints in, inline or batch. */
 export type PageJob = 'inline' | 'batch';
 
-interface WrittenRow {
+export interface WrittenRow {
   row: PrintedRow;
-  /** Whether every lone bound field sends its own data. */
-  ownData: boolean;
+  /** The block that writes the row: an inline block, the format a recall fills, or the short last print of a batch. */
+  block: 'inline' | 'format' | 'short';
 }
 
-/** The rows the page writes its slots from in `job`. Every job where none is named. */
-export function writtenRows(label: PageLabel, printed: PrintedRow, job?: PageJob): WrittenRow[] {
+/** The rows the page writes its slots from in `job`. Every job where none is named. `reach` is how many labels the short last print fills, all of them where unset. */
+export function writtenRows(label: PageLabel, printed: PrintedRow, job?: PageJob, reach?: number): WrittenRow[] {
   const row = askedWhereEmitted(label, printed);
   const named = keepsNamedFormat(label);
   const rows: WrittenRow[] = [];
-  if (!named && job !== 'batch') rows.push({ row, ownData: true });
+  if (!named && job !== 'batch') rows.push({ row, block: 'inline' });
   if (!named && job === 'inline') return rows;
   const composed = batchComposed(label, row);
-  rows.push({ row: formatRow(label, row, composed).row, ownData: false });
+  rows.push({ row: formatRow(label, row, composed).row, block: 'format' });
   // A batch writes a row its records do not fill as a block that stores no format.
-  if (job !== 'inline' && recordsPerPrint(label) > 1) rows.push({ row: composedForBlock(...composingOf(label, row), composed?.slots ?? NO_COMPOSED_SLOTS).row, ownData: true });
+  if (job !== 'inline' && recordsPerPrint(label) > 1) {
+    const short = reach === undefined ? row : reachedRow(row, label, reach);
+    rows.push({ row: composedForBlock(...composingOf(label, short), composed?.slots ?? NO_COMPOSED_SLOTS).row, block: 'short' });
+  }
   return rows;
 }
 

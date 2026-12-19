@@ -23,9 +23,10 @@ import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
 import { isLoneMarker, markerOf, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
-import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
+import { boundColumnIndex, getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { pageSlotConflicts } from "./slotConflicts";
+import { emptyEmbedRefs } from "./embedEmpty";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
 import { fieldPayload, needsFieldHex } from "../registry/zplHelpers";
@@ -220,7 +221,7 @@ export function markerValueFindings(
   deps: MarkerValueDeps,
 ): PreflightFinding[] {
   const out: PreflightFinding[] = [];
-  const finding = (leaf: LeafObject, kind: "markerValueUnsafe" | "gs1ValueInvalid" | "markerArmFailed", detail?: string): PreflightFinding => ({
+  const finding = (leaf: LeafObject, kind: "markerValueUnsafe" | "gs1ValueInvalid" | "markerArmFailed" | "embedSlotEmpty", detail?: string): PreflightFinding => ({
     objectId: leaf.id,
     kind,
     severity: PREFLIGHT_SEVERITY[kind],
@@ -497,6 +498,15 @@ export function markerValueFindings(
   }
   const embedsDead = slots && templatePayloads.length > 0 && pickEmbedChar(templatePayloads) === null;
   const clocksDead = clockPayloads.length > 0 && pickClockChars(clockPayloads) === null;
+  if (slots) {
+    const cellsOf = (v: Variable) => (boundColumnIndex(v, deps.dataset, deps.columnMapping) === -1 ? undefined : subsOf(v).raw.slice(1));
+    const records = deps.dataset?.rows.length ?? 0;
+    const empty = emptyEmbedRefs(deps.label, leaves, deps.variables, { cellsOf, fullPrints: Math.floor(records / perPrint), shortLabels: records % perPrint }, deps.job);
+    for (const leaf of leaves) {
+      const names = empty.get(leaf.id);
+      if (names) out.push(finding(leaf, "embedSlotEmpty", [...names].join(", ")));
+    }
+  }
   if (embedsDead || clocksDead) {
     for (const leaf of leaves) {
       const c = getObjectStringContent(leaf);

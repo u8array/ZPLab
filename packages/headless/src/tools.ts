@@ -165,9 +165,9 @@ export function exportZpl(
     return { ok: false, errors: ["batch binds no variable: the design file's csvMapping must map variables to the batch headers"] };
   }
   const printed = opts.batch && page ? [page] : pages;
-  // Same report the draft tools give, dataset caveat included: an empty warning
-  // list read as a clean bill of health is worst right before printing.
-  const report = warningReport(label, variables, printed, columnMapping !== null, pattern !== undefined, opts.batch ? "batch" : "inline");
+  // A warning list that stays empty reads as a clean bill of health right before printing.
+  const batch = opts.batch && columnMapping ? { dataset: opts.batch, columnMapping } : undefined;
+  const report = warningReport(label, variables, printed, columnMapping !== null, pattern !== undefined, opts.batch ? "batch" : "inline", batch);
   if (pattern) {
     const filled = generatePlaceholderZpl(label, pages, variables, pattern.value, opts.metadata);
     if (!filled.ok) return { ok: false, errors: filled.error.map(refusalText), refusals: filled.error };

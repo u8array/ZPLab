@@ -485,6 +485,7 @@ const ro = {
     suspiciousChars: 'Caractere suspecte',
     markerValueUnsafe: 'Valoarea variabilei strică codificarea',
     markerArmFailed: 'Marcatorii se tipăresc ca text literal',
+    embedSlotEmpty: 'O valoare goală face ca câmpul să nu fie tipărit',
     gs1ValueInvalid: 'Valoarea variabilei încalcă datele GS1',
     gs1ContentUnparsed: 'Conținutul GS1 nu poate fi analizat',
     previewApproximate: 'Previzualizarea aproximează simbolul tipărit',

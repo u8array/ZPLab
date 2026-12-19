@@ -485,6 +485,7 @@ const hu = {
     suspiciousChars: 'Gyanús karakterek',
     markerValueUnsafe: 'Változóérték megtöri a kódolást',
     markerArmFailed: 'A jelölők egyszerű szövegként nyomtatódnak',
+    embedSlotEmpty: 'Üres érték esetén a mező kimarad',
     gs1ValueInvalid: 'A változó értéke sérti a GS1 adatokat',
     gs1ContentUnparsed: 'A GS1 tartalom nem elemezhető',
     previewApproximate: 'Az előnézet közelíti a nyomtatott szimbólumot',
