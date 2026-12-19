@@ -413,6 +413,177 @@ describe("the slot of a composed field comes back as a variable of its own", () 
   });
 });
 
+describe("a slot value on a page the import gives the layout of forms", () => {
+  const FORMS = { storedFormatPath: "E:LBL.ZPL", storedFormatSlots: "forms" as const };
+  const note: DesignVariable = { id: "n", name: "note", fnNumber: 2, defaultValue: "a<b" };
+  const block = leaf("tb", "text", "ID «note»", { textMode: "tb", blockWidth: 300, blockHeight: 100 }, 300);
+  const known = new Map([["E:LBL.ZPL", new Set<number>()]]);
+  const stored = generateMultiPageZPL(label, [{ objects: [block], ...FORMS }], [note]);
+  const job = generateBatchZpl(pageLabelConfig(label, FORMS), [qr, txt, block], [tag, note], { headers: ["asset", "note"], rows: [["R1", "x<y"]] }, { bindings: { t: "asset", n: "note" } });
+  const written = (imported: ZplImportResult): string =>
+    generateMultiPageZPL({ ...label, ...imported.labelConfig }, imported.pages.map((page) => ({ ...page, overlay: undefined })), imported.variables);
+
+  it("reads the default a mixed block text declares as its form writes it", () => {
+    expect(stored).toContain("^FN2^FDa<<>b^FS");
+    const imported = importZplText(stored, 8, undefined, known);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(written(imported)).toBe(stored);
+  });
+
+  it("reads the value a recall fills in as its form writes it", () => {
+    expect(job).toContain("^FN2^FDx<<>y^FS");
+    const imported = importZplText(job, 8);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(imported.batch?.dataset.rows).toEqual([["R1", "x<y"]]);
+    expect(batchAgain(imported)).toBe(job);
+  });
+
+  it("leaves the default as the slot holds it where the page shares its slots", () => {
+    const imported = importZplText(stored, 8);
+    expect(imported.pages[0]).not.toHaveProperty("storedFormatSlots");
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(written(imported)).toBe(stored);
+  });
+
+  it("leaves a default as the slot holds it where no text writes those bytes in the form", () => {
+    const imported = importZplText(stored.replace("^FDa<<>b^FS", "^FDx<<>y<z^FS"), 8, undefined, known);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(slots(imported)).toEqual([[2, "x<<>y<z"]]);
+  });
+
+  it("reads one variable from two pages that wrote its default as a block text", () => {
+    const pages = [{ objects: [block], ...FORMS }, { objects: [block], ...FORMS, storedFormatPath: "E:OTHER.ZPL" }];
+    const both = generateMultiPageZPL(label, pages, [note]);
+    const imported = importZplText(both, 8, undefined, new Map([...known, ["E:OTHER.ZPL", new Set<number>()]]));
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(written(imported)).toBe(both);
+  });
+
+  it("reads the default as text where another page declares the slot bare", () => {
+    const bare = "^XA\n^FO20,20^A0N,30,30^FN2^FS\n^XZ\n";
+    const imported = importZplText(`${bare}${stored}`, 8, undefined, known);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+  });
+
+  it("reads the default of a slot whose variable another page declares", () => {
+    const earlier = "^XA\n^FO20,20^A0N,30,30^FN2^FDzzz^FS\n^XZ\n";
+    const imported = importZplText(`${earlier}${stored}`, 8, undefined, known);
+    expect(slots(imported)).toEqual([[2, "zzz"], [1, "a<b"]]);
+  });
+
+  it("reads the default a mixed ^FB block text declares", () => {
+    const lines = leaf("fb", "text", "ID «note»", { blockWidth: 300, blockLines: 2 }, 300);
+    const document = generateMultiPageZPL(label, [{ objects: [lines], ...FORMS }], [{ ...note, defaultValue: "a\\b" }]);
+    expect(document).toContain("^FN2^FDa\\\\b^FS");
+    const imported = importZplText(document, 8, undefined, known);
+    expect(slots(imported)).toEqual([[2, "a\\b"]]);
+    expect(written(imported)).toBe(document);
+  });
+
+  it("keeps the anchor of a justified barcode on another page", () => {
+    const barcode = "^FO200,250,1^BY2^BCN,50,Y,N,N^FN2";
+    const format = ["^XA", "^DFE:LBL.ZPL^FS", "^PW320", "^LL480", "^FO32000,32000^FN2^FDa<<>b^FS", "^FO20,60^A0N,30,0^TBN,150,100^FE#^FDID #2#^FS", "^XZ"];
+    const imported = importZplText([...format, "^XA", "^PW320", "^LL480", `${barcode}^FS`, "^XZ", ""].join("\n"), 8, undefined, known);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(written(imported)).toContain(barcode);
+  });
+
+  const row: LabelConfig = { widthMm: 40, heightMm: 60, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+
+  it("leaves the default as the slot holds it in a row of separate labels", () => {
+    const across = generateMultiPageZPL(row, [{ objects: [{ ...block, repeat: true }], ...FORMS }], [note]);
+    expect(across).toContain("^FN102^FDa<<>b^FS");
+    const imported = importZplText(across, 8, row, known);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+  });
+
+  it("leaves the default as the slot holds it on a page narrower than the row of separate labels", () => {
+    const format = ["^XA", "^DFE:LBL.ZPL^FS", "^PW16", "^LL480", "^FO32000,32000^FN2^FDa<<>b^FS", "^FO20,60^A0N,30,0^TBN,150,100^FE#^FDID #2#^FS", "^XZ"];
+    const wide = ["^XA", "^PW640", "^LL480", "^FO20,30^A0N,30,30^FN2^FS", "^FO240,250^A0I,30,0^FN102^FS", "^XZ", ""];
+    const imported = importZplText([...format, ...wide].join("\n"), 8, { ...row, widthMm: 80 }, known);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms", undefined]);
+    expect(imported.variables.find((v) => v.fnNumber === 2)?.defaultValue).toBe("a<<>b");
+  });
+
+  it("leaves the values of a recall in a row of separate labels", () => {
+    const template = ["^XA", "^DFE:LBL.ZPL^FS", "^PW320", "^LL480", "^FO32000,32000^FN2^FD12<<>34^FS", "^FO190,105^A0N,30,0^TBN,150,100^FE#^FDID #2#^FS", "^FO240,250^A0I,30,0^FN102^FS", "^XZ"];
+    const recalls = ["^XA", "^XFE:LBL.ZPL^FS", "^FN2^FDa<<>b^FS", "^FN102^FDTwo^FS", "^XZ", ""];
+    const imported = importZplText([...template, ...recalls].join("\n"), 8, row, known);
+    expect(slots(imported)).toEqual([[2, "12<<>34"]]);
+    expect(imported.batch?.dataset.rows).toEqual([["a<<>b"], ["Two"]]);
+  });
+
+  it("leaves the default as the slot holds it where a plain text of another page borrows the variable", () => {
+    const others = Array.from({ length: 99 }, (_, k) => k + 1).filter((slot) => slot !== 2);
+    const filler = `^XA\n${others.map((slot) => `^FO20,20^A0N,20,20^FN${slot}^FDf${slot}^FS`).join("\n")}\n^XZ\n`;
+    const borrowing = '^XA\n^FO20,20^A0N,30,30^FN2"Other"^FDother^FS\n^XZ\n';
+    // A prompt of its own keeps the bare slot from taking the value of the next page.
+    const first = '^XA\n^FO20,20^A0N,30,30^FN2"First"^FS\n^XZ\n';
+    for (const stream of [`${stored}${filler}${borrowing}`, `${first}${filler}${borrowing}${stored}`]) {
+      const imported = importZplText(stream, 8, undefined, known);
+      expect(kinds(imported)).toContain("fnDefaultDropped ^FN2");
+      expect(imported.variables.find((v) => v.fnNumber === 2)?.defaultValue).toBe("a<<>b");
+    }
+  });
+
+  it("leaves the default as the slot holds it where a slot of a recall template borrows the variable", () => {
+    const others = Array.from({ length: 99 }, (_, k) => k + 1).filter((slot) => slot !== 2 && slot !== 60);
+    const filler = `^XA\n${others.map((slot) => `^FO20,20^A0N,20,20^FN${slot}^FDf${slot}^FS`).join("\n")}\n^XZ\n`;
+    const recall = "^XA\n^XFE:T.ZPL^FS\n^FN60^FDx^FS\n^XZ\n";
+    const plain = "^XA\n^DFE:T.ZPL^FS\n^FO20,20^A0N,30,30^FN2^FDother^FS\n^FO20,60^A0N,30,30^FN60^FDc^FS\n^XZ\n";
+    const imported = importZplText(`${stored}${filler}${plain}${recall}`, 8, undefined, known);
+    expect(kinds(imported)).toContain("fnDefaultDropped ^FN2");
+    expect(imported.variables.find((v) => v.fnNumber === 2)?.defaultValue).toBe("a<<>b");
+  });
+
+  it("leaves the default as the slot holds it where a ^FB block text reads the slot too", () => {
+    const lines = leaf("fb", "text", "ID «note»", { blockWidth: 300, blockLines: 2 }, 450);
+    const breaking = { ...note, defaultValue: "a\\&b" };
+    const shared = generateMultiPageZPL(label, [{ objects: [qr, txt, lines, block], storedFormatPath: FORMS.storedFormatPath }], [{ ...tag, defaultValue: "T" }, breaking]);
+    expect(shared).toContain("^FN2^FDa\\&b^FS");
+    // The QR code on a form slot of its own makes the import give the page the layout of forms.
+    const imported = importZplText(shared.replace("^FN1^FDQA,T^FS", "^FN2001^FDQA,T^FS"), 8, undefined, new Map([["E:LBL.ZPL", new Set([2001])]]));
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(imported.variables.find((v) => v.fnNumber === 2)?.defaultValue).toBe("a\\&b");
+  });
+
+  it("leaves the values of a slot where a derived slot takes its number", () => {
+    const format = ["^XA", "^DFE:LBL.ZPL^FS", TEXT_ON_1, QR_ON_2001, "^FO20,300^A0N,30,30^FN2002^FDa<<>b^FS", "^FO20,60^A0N,30,0^FB150,2,0,L^FE#^FDID #2#^FS", "^FO20,160^A0N,30,0^TBN,150,100^FE#^FDID #2#^FS", "^XZ"];
+    const recall = ["^XA", "^XFE:LBL.ZPL^FS", "^FN1^FDr^FS", "^FN2001^FDQA,r^FS", "^FN2002^FDx<<>y^FS", "^FN2^FDw^FS", "^XZ", ""];
+    const imported = importZplText([...format, ...recall].join("\n"), 8, undefined, new Map([["E:LBL.ZPL", new Set([2001])]]));
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(slots(imported)).toEqual([[1, "x"], [3, "a<<>b"], [2, ""]]);
+    expect(imported.batch?.dataset.rows).toEqual([["r", "x<<>y", "w"]]);
+  });
+
+  it("leaves the values of a recall as the slots hold them where two forms read it as different texts", () => {
+    const format = ["^XA", "^DFE:LBL.ZPL^FS", "^FO32000,32000^FN2^FDv^FS", "^FO20,60^A0N,30,0^FB150,2,0,L^FE#^FDID #2#^FS", "^FO20,160^A0N,30,0^TBN,150,100^FN2002^FDv^FS", "^XZ"];
+    const recall = ["^XA", "^XFE:LBL.ZPL^FS", "^FN2^FDa\\&b^FS", "^FN2002^FDa\\&b^FS", "^XZ", ""];
+    const imported = importZplText([...format, ...recall].join("\n"), 8, undefined, new Map([["E:LBL.ZPL", new Set([2002])]]));
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual(["forms"]);
+    expect(imported.batch?.dataset.rows).toEqual([["a\\&b"]]);
+    expect(batchAgain(imported)).toContain("^FN2002^FDa\\&b^FS");
+  });
+
+  it("leaves the default as the slot holds it where ^XF cannot recall the name", () => {
+    const unnamed = { objects: [block], storedFormatPath: "R:LONGNAMEA.ZPL" };
+    const raw = { ...note, defaultValue: "a<<>b" };
+    const document = generateMultiPageZPL(label, [unnamed], [raw]);
+    expect(document).toContain("^FN2^FDa<<>b^FS");
+    const imported = importZplText(document, 8, undefined, new Map([["R:LONGNAMEA.ZPL", new Set<number>()]]));
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+  });
+
+  it("leaves the default of a variable as another page holds it", () => {
+    const inline = "^XA\n^FO20,20^A0N,30,30^FN2^FDa<<>b^FS\n^XZ\n";
+    const imported = importZplText(`${inline}${stored}`, 8, undefined, known);
+    expect(imported.pages.map((page) => page.storedFormatSlots)).toEqual([undefined, "forms"]);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+  });
+});
+
 describe("an import of a long run of pages", () => {
   it("groups the recalls once", () => {
     const zpl = "^XA^XZ".repeat(60_000);

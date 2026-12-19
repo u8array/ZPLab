@@ -2090,6 +2090,8 @@ const en = {
     pageTemplateFmt: 'Template of this page: {path} · {way}',
     openPage: 'Page',
     openSetupScript: 'Show setup script',
+    separateForms: 'Give each form its own slot',
+    separateFormsHint: 'The printer keeps the old format until it is stored again.',
   },
   placeholderExport: {
     title: 'Export with placeholders',

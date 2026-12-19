@@ -2008,6 +2008,8 @@ const cs = {
     pageTemplateFmt: 'Šablona této stránky: {path} · {way}',
     openPage: 'Stránka',
     openSetupScript: 'Zobrazit instalační skript',
+    separateForms: 'Dát každé formě vlastní slot',
+    separateFormsHint: 'Tiskárna si ponechá starý formát, dokud se neuloží znovu.',
   },
   placeholderExport: {
     title: 'Export se zástupnými symboly',

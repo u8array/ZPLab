@@ -526,7 +526,7 @@ export function parseZPL(
             .slice(pg.span)
             .map((sp) => ({ ...sp, start: sp.start - pg.start, end: sp.end - pg.start })),
           // A dropped field's bytes would print again once the field behind them is gone.
-          { regenSafe: pageRegenSafe, frame, head: pg.head, openTail: pg.openTail, droppedField: unterminated.length > pg.unterminated, bareSlots: [...s.bareFns] },
+          { regenSafe: pageRegenSafe, frame, head: pg.head, openTail: pg.openTail, droppedField: unterminated.length > pg.unterminated, bareSlots: [...s.bareFns], filledSlots: [...s.filledFns] },
         );
       } catch (err) {
         console.warn("buildBlockOverlay failed, dropping overlay for this page", err);

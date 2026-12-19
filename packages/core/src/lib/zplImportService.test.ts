@@ -96,3 +96,13 @@ describe("a field that encodes the tag", () => {
     expect(lossyEdits(zpl)).toEqual(["an ^RF or ^WT in a field that draws"]);
   });
 });
+
+describe("a justified barcode", () => {
+  it("keeps its anchor when a later page declares the default of its variable", () => {
+    const barcode = "^FO200,250,1^BY2^BCN,50,Y,N,N^FN2";
+    const imported = importZplText(`^XA\n^PW320\n^LL480\n${barcode}^FS\n^XZ\n^XA\n^PW320\n^LL480\n^FO20,300^A0N,30,0^FN2^FDabc^FS\n^XZ\n`, 8);
+    expect(imported.variables.map((v) => v.defaultValue)).toEqual(["abc"]);
+    const exported = generateMultiPageZPL({ ...label, ...imported.labelConfig }, imported.pages.map((p) => ({ ...p, overlay: undefined })), imported.variables);
+    expect(exported).toContain(barcode);
+  });
+});

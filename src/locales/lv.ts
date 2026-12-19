@@ -2008,6 +2008,8 @@ const lv = {
     pageTemplateFmt: 'Šīs lapas veidne: {path} · {way}',
     openPage: 'Lapa',
     openSetupScript: 'Rādīt iestatīšanas skriptu',
+    separateForms: 'Piešķirt katrai formai savu slotu',
+    separateFormsHint: 'Printeris patur veco formātu, līdz tas tiek saglabāts no jauna.',
   },
   placeholderExport: {
     title: 'Eksportēt ar vietturiem',

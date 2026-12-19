@@ -2008,6 +2008,8 @@ const sr = {
     pageTemplateFmt: 'Шаблон ове странице: {path} · {way}',
     openPage: 'Страница',
     openSetupScript: 'Прикажи скрипту за подешавање',
+    separateForms: 'Додели сваком облику сопствени утор',
+    separateFormsHint: 'Штампач задржава стари формат док се поново не сачува.',
   },
   placeholderExport: {
     title: 'Извоз са резервисаним ознакама',

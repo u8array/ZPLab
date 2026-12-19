@@ -2008,6 +2008,8 @@ const fi = {
     pageTemplateFmt: 'Tämän sivun malli: {path} · {way}',
     openPage: 'Sivu',
     openSetupScript: 'Näytä asennusskripti',
+    separateForms: 'Anna jokaiselle kirjoitustavalle oma paikka',
+    separateFormsHint: 'Tulostin säilyttää vanhan muodon, kunnes se tallennetaan uudelleen.',
   },
   placeholderExport: {
     title: 'Vie paikkamerkeillä',

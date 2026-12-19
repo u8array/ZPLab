@@ -2008,6 +2008,8 @@ const sk = {
     pageTemplateFmt: 'Šablóna tejto stránky: {path} · {way}',
     openPage: 'Strana',
     openSetupScript: 'Zobraziť inštalačný skript',
+    separateForms: 'Dať každej forme vlastný slot',
+    separateFormsHint: 'Tlačiareň si ponechá starý formát, kým sa neuloží znova.',
   },
   placeholderExport: {
     title: 'Export so zástupnými symbolmi',

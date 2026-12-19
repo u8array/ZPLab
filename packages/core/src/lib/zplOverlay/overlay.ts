@@ -22,6 +22,8 @@ export type OverlaySegment =
 /** The slots the bytes of a field name as the parser read them. */
 export interface FieldSlots {
   fn?: number;
+  /** The field holds data for the slot it names. */
+  filled?: true;
   embeds?: readonly number[];
 }
 
@@ -115,6 +117,10 @@ export interface BlockOverlay {
   movedSlots?: readonly (readonly [number, number])[];
   /** The slots an ^FN outside every field with an object declares, as the parser read them. */
   bareSlots?: readonly number[];
+  /** A recall fills the slots of `bareSlots` that hold no data. */
+  filledSlots?: readonly number[];
+  /** The block wrote its slots in the layout of forms when the import read it. */
+  slotsInForms?: true;
 }
 
 /** Overlay schema version; bump when the shape of existing segments changes so a stale persisted
@@ -138,7 +144,7 @@ export interface LinkedSpan {
 export function buildBlockOverlay(
   source: string,
   spans: readonly LinkedSpan[],
-  opts: { regenSafe: boolean; frame?: OverlayFrame; head?: FormatHead; openTail?: boolean; droppedField?: boolean; bareSlots?: readonly number[] },
+  opts: { regenSafe: boolean; frame?: OverlayFrame; head?: FormatHead; openTail?: boolean; droppedField?: boolean; bareSlots?: readonly number[]; filledSlots?: readonly number[] },
 ): BlockOverlay {
   const sorted = [...spans].sort((a, b) => a.start - b.start);
   const segments: OverlaySegment[] = [];
@@ -166,6 +172,7 @@ export function buildBlockOverlay(
   if (opts.openTail) overlay.openTail = true;
   if (opts.droppedField) overlay.droppedField = true;
   if (opts.bareSlots) overlay.bareSlots = opts.bareSlots;
+  if (opts.filledSlots?.length) overlay.filledSlots = opts.filledSlots;
   return overlay;
 }
 
@@ -187,7 +194,7 @@ const overlaySegmentSchema = z.discriminatedUnion("kind", [
     kind: z.literal("object"),
     objectId: z.string(),
     text: z.string(),
-    slots: z.object({ fn: z.number().int().optional(), embeds: z.array(z.number().int()).optional() }).optional(),
+    slots: z.object({ fn: z.number().int().optional(), filled: z.literal(true).optional(), embeds: z.array(z.number().int()).optional() }).optional(),
   }),
   z.object({ kind: z.literal("config"), field: z.string(), text: z.string() }),
   z.object({ kind: z.literal("upload"), key: z.string(), short: z.literal(true).optional(), text: z.string() }),
@@ -237,5 +244,7 @@ export const blockOverlaySchema = z
       .optional(),
     movedSlots: z.array(z.tuple([z.number().int(), z.number().int()])).optional(),
     bareSlots: z.array(z.number().int()).optional(),
+    filledSlots: z.array(z.number().int()).optional(),
+    slotsInForms: z.literal(true).optional(),
   })
   .refine(isOverlayConsistent);

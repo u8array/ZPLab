@@ -2008,6 +2008,8 @@ const pt = {
     pageTemplateFmt: 'Modelo desta página: {path} · {way}',
     openPage: 'Página',
     openSetupScript: 'Mostrar script de configuração',
+    separateForms: 'Dar a cada forma o seu próprio slot',
+    separateFormsHint: 'A impressora mantém o formato antigo até que seja armazenado de novo.',
   },
   placeholderExport: {
     title: 'Exportar com marcadores de posição',

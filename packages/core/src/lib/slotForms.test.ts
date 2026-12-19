@@ -4,12 +4,15 @@ import { fdField } from "../registry/zplHelpers";
 import { pageLabelConfig, type LabelObject } from "../types/Group";
 import { COMPOSED_SLOTS, composedSlot, composedSlotOf, formSlot, formSlotOf, FORM_BANDS, isValidVariableName, isWritableSlot, rowSlotOf, slotOnLabel, variableOnLabel, type PrintedVariable } from "../types/Variable";
 import { LABELS_ACROSS_MAX } from "../types/LabelConfig";
+import type { FdForm } from "../types/ObjectType";
+import type { SlotWrites } from "../types/ZplEmit";
 import { parseDesignFile, serializeDesign } from "./designFile";
 import { completeVariables } from "./designInput";
 import { planCode128Fd } from "./code128Plan";
 import { escapeGs1FdValue } from "./gs1";
-import { isModeDLeaf } from "./gs1ModeDFns";
-import { withFormSlots } from "./slotForms";
+import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
+import { slotFormOf, valueInForm, withFormSlots } from "./slotForms";
+import { classifyField } from "./variableField";
 import { generateBatchZpl } from "./zplGenerator";
 
 const leafOf = (id: string, type: LeafType, content: string, extra: object = {}): LeafObject =>
@@ -22,7 +25,7 @@ const txt = leafOf("txt", "text", "«tag»");
 const formed = (objects: LabelObject[], variables: readonly PrintedVariable[] = [tag], readers = objects as LeafObject[]) => withFormSlots({ objects, variables }, readers, false);
 const split = (...args: Parameters<typeof formed>) => formed(...args).row;
 const writtenOn = (objects: LeafObject[], payload: string): Record<number, string> =>
-  Object.fromEntries([...formed(objects).writes].map(([slot, write]) => [slot, write(payload)]));
+  Object.fromEntries([...formed(objects).writes].map(([slot, form]) => [slot, form.write(payload)]));
 const slotsOf = (objects: LeafObject[], variables: readonly PrintedVariable[] = [tag]): Record<string, number | undefined> => {
   const row = split(objects, variables);
   const slotOf = new Map(row.variables.map((v) => [`«${v.name}»`, v.fnNumber]));
@@ -295,5 +298,69 @@ describe("the form pair of every registry entry", () => {
       expect(format, JSON.stringify(extra)).not.toContain("^FE");
       expect(recalls, JSON.stringify(extra)).toEqual(PAYLOADS.map((payload) => `^XFR:LBL.ZPL\n^FN8001${fdField(inline.replace("|1|", () => embed(payload)))}\n^XZ`));
     }
+  });
+});
+
+describe("the write of a slot the forms of a variable share", () => {
+  const PAYLOAD = "a>b«ctrl:TAB»c";
+  const written = (readers: LeafObject[], planned: SlotWrites = new Map(), payload = PAYLOAD): string =>
+    slotFormOf(planned, [tag], readers, fnConsumerBuckets(readers, [tag]))(tag).write(payload);
+  const bc = leafOf("bc", "code128", "«tag»");
+  const mixed = leafOf("mixed", "text", "x«tag»");
+
+  it("takes the form of the first lone bind", () => {
+    expect(written([qr, txt])).toBe("QA,a>b\tc");
+    expect(written([txt, qr])).toBe(PAYLOAD);
+  });
+
+  it("escapes for a plain Code 128 where no other kind of field reads the slot", () => {
+    expect(written([bc])).toBe(">:a>0b>773>6c");
+    expect(written([bc, mixed])).toBe("a>b\tc");
+    expect(written([leafOf("bc", "code128", "x«tag»")])).toBe("a>0b«ctrl:TAB»c");
+    expect(written([leafOf("bc", "code128", "x«tag»"), mixed])).toBe(PAYLOAD);
+  });
+
+  it("escapes for a GS1-128 where no other kind of field reads the slot", () => {
+    const gs1 = leafOf("gs1", "code128", "(10)«tag»", { gs1: true });
+    expect(written([gs1], undefined, "a>b^c~d")).toBe("a>0b^c~d");
+    expect(written([gs1, mixed])).toBe(PAYLOAD);
+  });
+
+  it("leaves the value of a mixed block text as it is", () => {
+    expect(written([leafOf("fb", "text", "x«tag»", { blockWidth: 300, blockLines: 2 })])).toBe(PAYLOAD);
+  });
+
+  it("reads a lone marker as the first variable of that name", () => {
+    const twin = { ...tag, id: "twin", fnNumber: 2 };
+    const formOf = slotFormOf(new Map(), [tag, twin], [qr], fnConsumerBuckets([qr], [tag, twin]));
+    expect(formOf(tag).write(PAYLOAD)).toBe("QA,a>b\tc");
+    expect(formOf(twin).write(PAYLOAD)).toBe(PAYLOAD);
+    expect(classifyField("«tag»", [tag, twin])).toEqual({ kind: "single", variable: tag });
+  });
+
+  it("takes the form a plan has for the slot", () => {
+    expect(written([qr], new Map([[tag.fnNumber, { key: "planned", write: (payload: string) => `<${payload}>` }]]))).toBe(`<${PAYLOAD}>`);
+  });
+});
+
+describe("a value read in the form that writes its bytes", () => {
+  const RAW: FdForm = { key: "raw", write: (payload) => payload };
+  const blockText = embedForm(leafOf("tb", "text", "x«tag»", { textMode: "tb", blockWidth: 300, blockHeight: 60 }), new Set());
+
+  it("reads the bytes of a raw slot as the text the block wrote", () => {
+    expect(valueInForm(RAW, blockText, "a<<>b")).toBe("a<b");
+  });
+
+  it("keeps a value both forms write to the same bytes", () => {
+    expect(valueInForm(RAW, blockText, "a<x>b")).toBe("a<x>b");
+    expect(valueInForm(blockText, blockText, "a<b")).toBe("a<b");
+  });
+
+  it("reads no value where no text writes its bytes in the form", () => {
+    expect(valueInForm(RAW, blockText, "a<b")).toBeUndefined();
+  });
+
+  it("reads no value where the form reads no bytes", () => {
+    expect(valueInForm(blockText, RAW, "a<b")).toBeUndefined();
   });
 });

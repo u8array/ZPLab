@@ -30,6 +30,10 @@ export function withStoredFormatPath(page: Page, path: string | undefined): Page
   return rest;
 }
 
+/** The page with a slot of its own for each write form of a variable. */
+export const withOwnFormSlots = (page: Page): Page =>
+  page.storedFormatPath === undefined || page.storedFormatSlots === 'forms' ? page : { ...page, storedFormatSlots: 'forms' };
+
 /** Whether a batch of the page sends a mixed field as its finished data. A later recall fills a format under a named path slot by slot. */
 export const batchComposes = (page: Pick<PageLabel, 'storedFormatPath'>): boolean => !keepsNamedFormat(page);
 

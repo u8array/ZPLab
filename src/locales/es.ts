@@ -2008,6 +2008,8 @@ const es = {
     pageTemplateFmt: 'Plantilla de esta página: {path} · {way}',
     openPage: 'Página',
     openSetupScript: 'Mostrar script de configuración',
+    separateForms: 'Dar a cada forma su propia ranura',
+    separateFormsHint: 'La impresora conserva el formato antiguo hasta que se vuelva a almacenar.',
   },
   placeholderExport: {
     title: 'Exportar con marcadores de posición',

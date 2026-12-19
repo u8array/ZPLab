@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Page } from "../types/Group";
-import { contestedFormatKeys, formatDelivery, formsTakeOwnSlots, recallOnlyPath, recallWayIssue, withStoredFormatPath } from "./storedFormat";
+import { contestedFormatKeys, formatDelivery, formsTakeOwnSlots, recallOnlyPath, recallWayIssue, withOwnFormSlots, withStoredFormatPath } from "./storedFormat";
 
 describe("storedFormat", () => {
   it("recalls only a chosen way on a name ^XF can read", () => {
@@ -27,6 +27,15 @@ describe("storedFormat", () => {
     expect(withStoredFormatPath(older, "E:NEW.ZPL")).toEqual({ objects: [], storedFormatPath: "E:NEW.ZPL", storedFormatDelivery: "setup" });
     expect(withStoredFormatPath(older, "E:JOB.ZPL")).toBe(older);
     expect(withStoredFormatPath({ ...named, storedFormatDelivery: "printer" }, undefined)).toEqual({ objects: [] });
+  });
+
+  it("moves a page that stores a format to the layout of forms and keeps its delivery", () => {
+    const older: Page = { objects: [], storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "setup" };
+    const formed = withOwnFormSlots(older);
+    expect(formed).toEqual({ ...older, storedFormatSlots: "forms" });
+    expect(withOwnFormSlots(formed)).toBe(formed);
+    const plain: Page = { objects: [] };
+    expect(withOwnFormSlots(plain)).toBe(plain);
   });
 
   it("gives each form its slot where the page says so or where ^XF cannot read the name", () => {

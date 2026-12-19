@@ -64,6 +64,16 @@ export function classifyField<V extends Variable>(
   return { kind: "template", refs };
 }
 
+/** The single-bind rule of classifyField, over one index of the names. */
+export function singleBinds<V extends Variable>(variables: readonly V[]): (content: string) => V | undefined {
+  const byName = new Map<string, V>();
+  for (const v of variables) if (!byName.has(v.name)) byName.set(v.name, v);
+  return (content) => {
+    const name = SINGLE_MARKER_RE.exec(content)?.[1];
+    return name === undefined ? undefined : byName.get(name);
+  };
+}
+
 /** Drives the always-visible mode badge. */
 export function fieldMode(
   obj: LabelObject,
