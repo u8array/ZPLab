@@ -59,7 +59,9 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));
-    for (const [id, own] of findingsByVariable(findings, leaves, row.variables)) {
+    // A rendered output draws the resolved text, so the embedSlotEmpty finding does not apply.
+    const raised = sendsZpl(route) ? findings : findings.filter((f) => f.kind !== "embedSlotEmpty");
+    for (const [id, own] of findingsByVariable(raised, leaves, row.variables)) {
       const seen = found.get(id) ?? [];
       for (const f of own) if (!seen.some((known) => sameFindingLine(known, f))) seen.push(f);
       found.set(id, seen);

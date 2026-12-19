@@ -485,6 +485,7 @@ const lv = {
     suspiciousChars: 'Aizdomīgas rakstzīmes',
     markerValueUnsafe: 'Mainīgā vērtība pārkāpj kodējumu',
     markerArmFailed: 'Marķieri tiek drukāti kā vienkāršs teksts',
+    embedSlotEmpty: 'Tukša vērtība izlaiž lauku no izdrukas',
     gs1ValueInvalid: 'Mainīgā vērtība pārkāpj GS1 datus',
     gs1ContentUnparsed: 'GS1 saturu nevar parsēt',
     previewApproximate: 'Priekšskatījums ir aptuvens drukātā simbola attēlojums',

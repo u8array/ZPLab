@@ -485,6 +485,7 @@ const hr = {
     suspiciousChars: 'Sumnjivi znakovi',
     markerValueUnsafe: 'Vrijednost kvari kodiranje',
     markerArmFailed: 'Oznake se ispisuju kao obični tekst',
+    embedSlotEmpty: 'Prazna vrijednost izostavlja polje iz ispisa',
     gs1ValueInvalid: 'Vrijednost varijable kvari GS1 podatke',
     gs1ContentUnparsed: 'GS1 sadržaj se ne može raščlaniti',
     previewApproximate: 'Pregled je približan prikaz otisnutog simbola',

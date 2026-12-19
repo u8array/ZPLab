@@ -485,6 +485,7 @@ const ar = {
     suspiciousChars: 'أحرف مريبة',
     markerValueUnsafe: 'قيمة المتغير تكسر الترميز',
     markerArmFailed: 'تُطبع العلامات كنص حرفي',
+    embedSlotEmpty: 'القيمة الفارغة تُسقط الحقل',
     gs1ValueInvalid: 'قيمة المتغير تُفسد بيانات GS1',
     gs1ContentUnparsed: 'محتوى GS1 لا يمكن تحليله',
     previewApproximate: 'المعاينة تقارب الرمز المطبوع',

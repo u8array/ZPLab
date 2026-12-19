@@ -485,6 +485,7 @@ const es = {
     suspiciousChars: 'Caracteres extraños',
     markerValueUnsafe: 'Valor rompe la codificación',
     markerArmFailed: 'Los marcadores se imprimen como texto literal',
+    embedSlotEmpty: 'Un valor vacío hace que el campo no se imprima',
     gs1ValueInvalid: 'El valor de variable rompe los datos GS1',
     gs1ContentUnparsed: 'El contenido GS1 no se puede analizar',
     previewApproximate: 'La vista previa aproxima el símbolo impreso',

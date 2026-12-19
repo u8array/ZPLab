@@ -485,6 +485,7 @@ const nl = {
     suspiciousChars: 'Rare tekens',
     markerValueUnsafe: 'Variabelwaarde breekt codering',
     markerArmFailed: 'Markers worden als letterlijke tekst afgedrukt',
+    embedSlotEmpty: 'Lege waarde laat het veld wegvallen',
     gs1ValueInvalid: 'Variabelewaarde schendt GS1-gegevens',
     gs1ContentUnparsed: 'GS1-inhoud kan niet worden geparsed',
     previewApproximate: 'Voorbeeld benadert het afgedrukte symbool',

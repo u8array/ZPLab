@@ -485,6 +485,7 @@ const el = {
     suspiciousChars: 'Ύποπτοι χαρακτήρες',
     markerValueUnsafe: 'Τιμή μεταβλητής παραβιάζει κωδικοποίηση',
     markerArmFailed: 'Οι δείκτες εκτυπώνονται ως απλό κείμενο',
+    embedSlotEmpty: 'Κενή τιμή αφαιρεί το πεδίο από την εκτύπωση',
     gs1ValueInvalid: 'Η τιμή μεταβλητής παραβιάζει δεδομένα GS1',
     gs1ContentUnparsed: 'Το περιεχόμενο GS1 δεν αναλύεται',
     previewApproximate: 'Η προεπισκόπηση προσεγγίζει το εκτυπωμένο σύμβολο',

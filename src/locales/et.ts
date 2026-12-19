@@ -485,6 +485,7 @@ const et = {
     suspiciousChars: 'Kahtlased märgid',
     markerValueUnsafe: 'Muutuja väärtus rikub kodeeringut',
     markerArmFailed: 'Markerid trükitakse tavalise tekstina',
+    embedSlotEmpty: 'Tühi väärtus jätab välja printimata',
     gs1ValueInvalid: 'Muutuja väärtus rikub GS1 andmeid',
     gs1ContentUnparsed: 'GS1 sisu ei õnnestu parsida',
     previewApproximate: 'Eelvaade on trükitud sümboli lähendus',

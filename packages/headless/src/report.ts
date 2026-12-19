@@ -21,7 +21,7 @@ import {
   PREFLIGHT_SEVERITIES,
   type PreflightFinding,
 } from "@zplab/core/lib/preflight";
-import { valueFindings } from "@zplab/core/lib/valueFindings";
+import { valueFindings, type ValueEnv } from "@zplab/core/lib/valueFindings";
 import type { PageJob } from "@zplab/core/lib/zplGenerator";
 import { clockCtxFromLabel } from "@zplab/core/lib/variableBinding";
 import { objectBoundsDots, type BoundingBoxDots, type MeasuredFootprint, type ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
@@ -88,6 +88,8 @@ const toWarning =
     ...(f.detail !== undefined ? { detail: f.detail } : {}),
   });
 
+export type BatchData = { [K in "dataset" | "columnMapping"]: NonNullable<ValueEnv[K]> };
+
 function preflightOf(
   objects: LabelObject[],
   label: PageLabel,
@@ -96,6 +98,7 @@ function preflightOf(
   measured?: ObjectBoundsCtx["measured"],
   slotless = false,
   job?: PageJob,
+  batch?: BatchData,
 ): PreflightWarning[] {
   const leaves = exportableLeaves(objects);
   const warn = toWarning(pageIndex);
@@ -108,7 +111,7 @@ function preflightOf(
       leaves,
       exportableLeaves(printed.objects),
       exportableLeaves(printed.objects),
-      { label, job, variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: null, columnMapping: null, slotless },
+      { label, job, variables: printed.variables, active: null, clock: clockCtxFromLabel(label), dataset: batch?.dataset ?? null, columnMapping: batch?.columnMapping ?? null, slotless },
       (_leaf, resolved) => ({ error: barcodeEncodeIssueResolved(resolved, effectiveDpmm(label)), approximated: false }),
     ),
   );
@@ -393,6 +396,7 @@ function reportCore(
   datasetBound: boolean,
   slotless = false,
   job?: PageJob,
+  batch?: BatchData,
 ) {
   // One probe pass for every consumer, or the off-label check would judge
   // clipping with unprobed default boxes while bounds report real sizes.
@@ -411,7 +415,7 @@ function reportCore(
   // The rows live in the session, never in the design file, so the per-row
   // GS1 checks the editor runs cannot run here. Saying so beats a clean
   // report that only ever saw the defaults.
-  if (datasetBound) {
+  if (datasetBound && !batch) {
     notes.push(
       "this design is bound to a dataset; its rows are not in the file, so only the variable defaults were checked",
     );
@@ -421,7 +425,7 @@ function reportCore(
   // its value is substituted would pass unremarked (bounds already show it).
   const estimated = seedResolvedTextSizes(pages, label, probed);
   const warnings = perPage(pages, label, (objects, pageLabel, i) =>
-    preflightOf(objects, pageLabel, i, variables, probed, slotless, job));
+    preflightOf(objects, pageLabel, i, variables, probed, slotless, job, batch));
   return { probed, notes, estimated, warnings };
 }
 
@@ -471,9 +475,11 @@ export function warningReport(
   slotless = false,
   /** The job the findings are for, every job of the page where unset. */
   job?: PageJob,
+  /** The data of a batch export. */
+  batch?: BatchData,
 ) {
   return withFootprintBinding(label, variables, () => {
-    const core = reportCore(label, variables, pages, undefined, datasetBound, slotless, job);
+    const core = reportCore(label, variables, pages, undefined, datasetBound, slotless, job, batch);
     return {
       warnings: core.warnings,
       ...(core.notes.length > 0 ? { notes: core.notes } : {}),

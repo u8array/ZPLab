@@ -485,6 +485,7 @@ const sr = {
     suspiciousChars: 'Сумњиви знакови',
     markerValueUnsafe: 'Вредност квари кодирање',
     markerArmFailed: 'Маркери се штампају као обичан текст',
+    embedSlotEmpty: 'Празна вредност изоставља поље из штампе',
     gs1ValueInvalid: 'Вредност променљиве нарушава GS1 податке',
     gs1ContentUnparsed: 'GS1 садржај се не може рашчланити',
     previewApproximate: 'Приказ приближно приказује одштампани симбол',

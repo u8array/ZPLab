@@ -38,6 +38,8 @@ export const PREFLIGHT_SEVERITY = {
   // The payloads use every ^FE/^FC candidate char, so export cannot arm the
   // markers and they print as literal text. Still prints, so warn.
   markerArmFailed: 'warning',
+  // The printer drops a ^FE field whose slot holds no data. The rest of the label prints.
+  embedSlotEmpty: 'warning',
   // Split from markerValueUnsafe: not a scan-corruption but GS1-INVALID data
   // (wrong fixed-AI width, charset, date) from a substitution; it still
   // prints, so warn rather than block.

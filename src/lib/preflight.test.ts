@@ -766,6 +766,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { label, variables: empty, dataset: null, columnMapping: null });
     expect(out).toEqual([
       { objectId: "a", kind: "markerValueUnsafe", severity: "warning", detail: "incomplete with defaults" },
+      { objectId: "a", kind: "embedSlotEmpty", severity: "warning", detail: "ssid" },
     ]);
   });
 
@@ -862,6 +863,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const out = markerValueFindings([bc("a", "10«lot»")], { label, variables: empty, dataset: null, columnMapping: null });
     expect(out).toEqual([
       { objectId: "a", kind: "gs1ValueInvalid", severity: "warning", detail: "defaults: (10) empty" },
+      { objectId: "a", kind: "embedSlotEmpty", severity: "warning", detail: "lot" },
     ]);
   });
 });

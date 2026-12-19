@@ -485,6 +485,7 @@ const lt = {
     suspiciousChars: 'Įtartini simboliai',
     markerValueUnsafe: 'Kintamojo reikšmė laužo kodavimą',
     markerArmFailed: 'Žymos spausdinamos kaip paprastas tekstas',
+    embedSlotEmpty: 'Tuščia reikšmė pašalina lauką iš spaudinio',
     gs1ValueInvalid: 'Kintamojo reikšmė pažeidžia GS1 duomenis',
     gs1ContentUnparsed: 'GS1 turinio nepavyksta apdoroti',
     previewApproximate: 'Peržiūra apytiksliai atvaizduoja spausdinamą simbolį',

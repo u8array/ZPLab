@@ -485,6 +485,7 @@ const sk = {
     suspiciousChars: 'Podozrivé znaky',
     markerValueUnsafe: 'Hodnota premennej porušuje kódovanie',
     markerArmFailed: 'Značky sa vytlačia ako obyčajný text',
+    embedSlotEmpty: 'Prázdna hodnota spôsobí vynechanie poľa',
     gs1ValueInvalid: 'Hodnota premennej porušuje GS1 dáta',
     gs1ContentUnparsed: 'Obsah GS1 sa nedá analyzovať',
     previewApproximate: 'Náhľad približuje tlačený symbol',

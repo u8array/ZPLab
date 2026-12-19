@@ -485,6 +485,7 @@ const zhHans = {
     suspiciousChars: '异常字符',
     markerValueUnsafe: '变量值破坏编码',
     markerArmFailed: '标记将作为字面文本打印',
+    embedSlotEmpty: '值为空时字段不会打印',
     gs1ValueInvalid: '变量值违反GS1数据',
     gs1ContentUnparsed: 'GS1 内容无法解析',
     previewApproximate: '预览是打印符号的近似显示',

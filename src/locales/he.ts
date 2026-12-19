@@ -485,6 +485,7 @@ const he = {
     suspiciousChars: 'תווים חשודים',
     markerValueUnsafe: 'ערך משתנה שובר קידוד',
     markerArmFailed: 'הסמנים מודפסים כטקסט מילולי',
+    embedSlotEmpty: 'ערך ריק גורם להשמטת השדה',
     gs1ValueInvalid: 'ערך המשתנה שובר נתוני GS1',
     gs1ContentUnparsed: 'תוכן ה-GS1 לא ניתן לניתוח',
     previewApproximate: 'התצוגה המקדימה מקרבת את הסמל המודפס',

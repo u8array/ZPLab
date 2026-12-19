@@ -485,6 +485,7 @@ const no = {
     suspiciousChars: 'Merkelige tegn',
     markerValueUnsafe: 'Variabelverdi bryter koding',
     markerArmFailed: 'Markører skrives ut som ren tekst',
+    embedSlotEmpty: 'Tom verdi gjør at feltet faller bort',
     gs1ValueInvalid: 'Variabelverdi bryter GS1-data',
     gs1ContentUnparsed: 'GS1-innhold kan ikke tolkes',
     previewApproximate: 'Forhåndsvisningen er en tilnærming til det trykte symbolet',

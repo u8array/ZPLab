@@ -485,6 +485,7 @@ const cs = {
     suspiciousChars: 'Podezřelé znaky',
     markerValueUnsafe: 'Hodnota proměnné porušuje kódování',
     markerArmFailed: 'Značky se vytisknou jako prostý text',
+    embedSlotEmpty: 'Prázdná hodnota způsobí vynechání pole',
     gs1ValueInvalid: 'Hodnota proměnné porušuje GS1 data',
     gs1ContentUnparsed: 'Obsah GS1 nelze zpracovat',
     previewApproximate: 'Náhled je pouze přibližný, tištěný symbol je přesný',

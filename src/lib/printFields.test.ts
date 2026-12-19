@@ -166,3 +166,18 @@ describe("printFields reports the encoding conflict of the job the send writes",
     expect(conflicts(forms, typed, mapped)).toEqual([1]);
   });
 });
+
+describe("printFields warns about an empty value only where the send writes ZPL", () => {
+  const tag: Variable = { id: "v1", name: "tag", fnNumber: 1, defaultValue: "", prompt: "Tag" };
+  const mixed = { id: "m", type: "text", x: 20, y: 20, rotation: 0, positionType: "FO", props: { ...ObjectRegistry.text.defaultProps, content: "ID «tag»!" } } as LabelObject;
+  const kinds = (route: OutputRoute): string[] =>
+    printFields({ label, pages: [{ objects: [mixed] }], currentPageIndex: 0, variables: [tag], dataset: null, columnMapping: null }, [tag], route, true, () => null).flatMap((field) => field.findings.map((f) => f.kind));
+
+  it("names the field the printer drops for a send over the network", () => {
+    expect(kinds({ kind: "print", way: "network" })).toEqual(["embedSlotEmpty"]);
+  });
+
+  it.each<OutputRoute>([png, { kind: "file", format: "pdf", scope: "design" }, { kind: "print", way: "system" }])("stays silent for a rendered output, %j", (route) => {
+    expect(kinds(route)).toEqual([]);
+  });
+});

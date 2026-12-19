@@ -485,6 +485,7 @@ const pl = {
     suspiciousChars: 'Podejrzane znaki',
     markerValueUnsafe: 'Wartość zmiennej łamie kodowanie',
     markerArmFailed: 'Znaczniki drukują się jako zwykły tekst',
+    embedSlotEmpty: 'Pusta wartość powoduje pominięcie pola',
     gs1ValueInvalid: 'Wartość zmiennej narusza dane GS1',
     gs1ContentUnparsed: 'Nie można przeanalizować zawartości GS1',
     previewApproximate: 'Podgląd przybliża drukowany symbol',

@@ -111,8 +111,8 @@ export function pageSlotConflicts(
   const objects = [...leaves];
   // A job only splits the readers of a slot, so a row whose slots agree as typed has no conflict in any job.
   if (slotEncodingConflicts(objects, variables, substitutionsOf, false, buckets).fns.size === 0) return read;
-  for (const { row, ownData } of writtenRows(label, { objects, variables }, job)) {
-    const { fns, consumerIds } = slotEncodingConflicts(row.objects, row.variables, substitutionsOf, ownData, row.objects === objects ? buckets : undefined);
+  for (const { row, block } of writtenRows(label, { objects, variables }, job)) {
+    const { fns, consumerIds } = slotEncodingConflicts(row.objects, row.variables, substitutionsOf, block !== "format", row.objects === objects ? buckets : undefined);
     if (fns.size === 0) continue;
     const slotOf = new Map(row.variables.map((v) => [v.name, v.fnNumber]));
     for (const leaf of exportableLeaves(row.objects)) {
