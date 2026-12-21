@@ -2008,8 +2008,9 @@ const bg = {
     pageTemplateFmt: 'Шаблон на тази страница: {path} · {way}',
     openPage: 'Страница',
     openSetupScript: 'Показване на скрипта за настройка',
-    separateForms: 'Отделен слот за всяка форма',
+    separateForms: 'Разделяне на споделените слотове',
     separateFormsHint: 'Принтерът пази стария формат, докато не бъде съхранен отново.',
+    separateFormsEffectFmt: 'Променливи, които може да се печатат различно след това: {names}',
   },
   placeholderExport: {
     title: 'Експорт със заместители',

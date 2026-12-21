@@ -2008,8 +2008,9 @@ const ro = {
     pageTemplateFmt: 'Șablonul acestei pagini: {path} · {way}',
     openPage: 'Pagină',
     openSetupScript: 'Afișează scriptul de configurare',
-    separateForms: 'Atribuie fiecărei forme propriul slot',
+    separateForms: 'Separă sloturile partajate',
     separateFormsHint: 'Imprimanta păstrează formatul vechi până când este stocat din nou.',
+    separateFormsEffectFmt: 'Variabile care ulterior pot fi tipărite diferit: {names}',
   },
   placeholderExport: {
     title: 'Exportă cu substituenți',

@@ -2090,8 +2090,9 @@ const de = {
     pageTemplateFmt: 'Template dieser Seite: {path} · {way}',
     openPage: 'Seite',
     openSetupScript: 'Setup-Skript anzeigen',
-    separateForms: 'Jeder Form einen eigenen Slot geben',
+    separateForms: 'Geteilte Slots trennen',
     separateFormsHint: 'Der Drucker behält das alte Format, bis es neu gespeichert wird.',
+    separateFormsEffectFmt: 'Variablen, die danach anders gedruckt werden können: {names}',
   },
   placeholderExport: {
     title: 'Mit Platzhaltern exportieren',

@@ -2008,8 +2008,9 @@ const no = {
     pageTemplateFmt: 'Mal for denne siden: {path} · {way}',
     openPage: 'Side',
     openSetupScript: 'Vis oppsettsskript',
-    separateForms: 'Gi hver form sin egen plass',
+    separateForms: 'Skill delte plasser',
     separateFormsHint: 'Skriveren beholder det gamle formatet til det lagres på nytt.',
+    separateFormsEffectFmt: 'Variabler som kan skrives ut annerledes etterpå: {names}',
   },
   placeholderExport: {
     title: 'Eksporter med plassholdere',

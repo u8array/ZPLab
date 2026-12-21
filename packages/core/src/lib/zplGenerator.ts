@@ -20,7 +20,7 @@ import { classifyField, fieldVariableRefs, singleBinds } from './variableField';
 import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdgeCount, type HostPlaceholderPattern } from './hostPlaceholder';
 import { err, ok, type Result } from './result';
 import { fnConsumerBuckets } from './gs1ModeDFns';
-import { NO_SLOT_WRITES, slotFormOf, slotLayouts, withFormSlots, type SlotLayout } from './slotForms';
+import { NO_SLOT_WRITES, slotFormOf, slotLayouts, variablesReformedByOwnSlots, withFormSlots, type SlotLayout } from './slotForms';
 import { composedForBlock, composedForRecall, type ComposedSlots, type RecallComposed } from './composedFields';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
@@ -839,10 +839,7 @@ function reformedSlots(label: PageLabel, overlay: BlockOverlay, row: PrintedRow)
   const { filled } = overlaySlots(overlay);
   const filledFields = new Set(overlay.segments.flatMap((seg) => (seg.kind === 'object' && seg.slots?.filled ? [seg.objectId] : [])));
   if (filled.size === 0 && filledFields.size === 0) return undefined;
-  const { shared, inForms } = slotLayouts(row, (of) => {
-    const objects = shiftedByLabelHome(label, of.objects, of.variables);
-    return { objects, readers: slotLeaves(label, objects, of.variables) };
-  });
+  const { shared, inForms } = slotLayouts(row, rowAsWritten(label));
   // A lone bind writes its own form into a shared slot, so the check takes the form of the field, not the form of the slot.
   const loneData = ({ row: of, readers, lone }: SlotLayout) => {
     const boundOf = singleBinds(of.variables);
@@ -1127,7 +1124,12 @@ const shiftedByLabelHome = (label: PageLabel, objects: LabelObject[], variables:
 const slotLeaves = (label: LabelConfig, shifted: LabelObject[], variables: readonly Variable[]): LeafObject[] =>
   exportableLeaves(shifted).filter((o) => takesSlot(o, variables, clockCtxFromLabel(label)));
 
-const slotReaders = (label: PageLabel, row: PrintedRow): LeafObject[] => slotLeaves(label, shiftedByLabelHome(label, row.objects, row.variables), row.variables);
+const rowAsWritten = (label: PageLabel) => (row: PrintedRow): { objects: LabelObject[]; readers: LeafObject[] } => {
+  const objects = shiftedByLabelHome(label, row.objects, row.variables);
+  return { objects, readers: slotLeaves(label, objects, row.variables) };
+};
+
+const slotReaders = (label: PageLabel, row: PrintedRow): LeafObject[] => rowAsWritten(label)(row).readers;
 
 /** The row a block that stores a format writes, in the slot layout of that format. */
 function formedRow(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[] = slotReaders(label, row)): { row: PrintedRow; plan: SlotPlan } {
@@ -1219,6 +1221,11 @@ export function storedFormatSlotVariables(label: PageLabel, objects: LabelObject
   const { template, row } = keepsNamedFormat(label) ? planRecalls(label, printed, NO_ROWS, NO_BINDINGS) : { template: generateZplBlock(label, printed), row: printed };
   const declared = declaredSlots(template.block);
   return row.variables.filter((v) => declared.has(v.fnNumber)).sort((a, b) => a.fnNumber - b.fnNumber);
+}
+
+/** The variables a recall of the page prints another way once each form takes its own slot. */
+export function storedFormatReformedVariables(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): Variable[] {
+  return variablesReformedByOwnSlots(slotLayouts(printedRow(objects, { label, variables }), rowAsWritten(label)));
 }
 
 function heldRecalls(

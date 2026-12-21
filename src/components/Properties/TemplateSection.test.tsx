@@ -32,6 +32,9 @@ const openWays = (r: ReturnType<typeof render>) => {
   });
 };
 
+const described = (element: HTMLElement): (string | null | undefined)[] =>
+  (element.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
+
 describe("TemplateSection", () => {
   it("is one row until the page has a name, then shows the path, this page's slots and the dataset", () => {
     const r = render(<TemplateSection locked={false} />);
@@ -131,7 +134,7 @@ describe("TemplateSection", () => {
     setPages([{ objects: [qr, text("b", "lot")], storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "printer" }]);
     const r = render(<TemplateSection locked={false} />);
     const offer = r.getByRole("button", { name: en.template.separateForms });
-    expect(document.getElementById(offer.getAttribute("aria-describedby") ?? "")?.textContent).toBe(en.template.separateFormsHint);
+    expect(described(offer)).toEqual([en.template.separateFormsEffectFmt.replace("{names}", "«lot»"), en.template.separateFormsHint]);
     act(() => {
       fireEvent.click(offer);
     });
@@ -139,6 +142,19 @@ describe("TemplateSection", () => {
     expect(r.getByText("1 lot, 2001 lot")).toBeTruthy();
     expect(r.queryByRole("button", { name: en.template.separateForms })).toBeNull();
     expect(r.queryByText(en.template.separateFormsHint)).toBeNull();
+  });
+
+  it("names every variable a recall prints another way as its marker, in the order of the slots", () => {
+    const block = { id: "m", type: "text", x: 10, y: 300, rotation: 0, props: { content: "ID «sku»", fontHeight: 30, fontWidth: 0, rotation: "N", blockWidth: 300, blockLines: 2 } } as unknown as LabelObject;
+    setPages([{ objects: [block, qr, text("b", "lot")], storedFormatPath: "E:JOB.ZPL" }]);
+    const r = render(<TemplateSection locked />);
+    expect(r.getByText(en.template.separateFormsEffectFmt.replace("{names}", "«lot», «sku»"))).toBeTruthy();
+  });
+
+  it("names no variable under the offer where a recall prints every value as before", () => {
+    setPages([{ objects: [text("a", "sku"), text("b", "lot")], storedFormatPath: "E:JOB.ZPL" }]);
+    const r = render(<TemplateSection locked={false} />);
+    expect(described(r.getByRole("button", { name: en.template.separateForms }))).toEqual([en.template.separateFormsHint]);
   });
 
   it("offers a slot for each form where a mixed block text reads the variable", () => {

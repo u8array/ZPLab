@@ -2079,8 +2079,9 @@ const ca = {
     pageTemplateFmt: 'Plantilla d’aquesta pàgina: {path} · {way}',
     openPage: 'Pàgina',
     openSetupScript: 'Mostra l’script de configuració',
-    separateForms: 'Dona a cada forma la seva pròpia posició',
+    separateForms: 'Separa les posicions compartides',
     separateFormsHint: 'La impressora conserva el format antic fins que es torna a desar.',
+    separateFormsEffectFmt: 'Variables que després poden imprimir-se de manera diferent: {names}',
   },
   placeholderExport: {
     title: 'Exporta amb marcadors de posició',

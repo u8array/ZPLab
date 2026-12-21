@@ -2008,8 +2008,9 @@ const pl = {
     pageTemplateFmt: 'Szablon tej strony: {path} · {way}',
     openPage: 'Strona',
     openSetupScript: 'Pokaż skrypt konfiguracyjny',
-    separateForms: 'Nadaj każdej formie własny slot',
+    separateForms: 'Rozdziel wspólne sloty',
     separateFormsHint: 'Drukarka zachowuje stary format, dopóki nie zostanie zapisany ponownie.',
+    separateFormsEffectFmt: 'Zmienne, które potem mogą zostać wydrukowane inaczej: {names}',
   },
   placeholderExport: {
     title: 'Eksport z symbolami zastępczymi',

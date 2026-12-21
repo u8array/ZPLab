@@ -2008,8 +2008,9 @@ const hr = {
     pageTemplateFmt: 'Predložak ove stranice: {path} · {way}',
     openPage: 'Stranica',
     openSetupScript: 'Prikaži instalacijsku skriptu',
-    separateForms: 'Dodijeli svakom obliku vlastiti utor',
+    separateForms: 'Razdvoji zajedničke utore',
     separateFormsHint: 'Pisač zadržava stari format dok se ponovno ne pohrani.',
+    separateFormsEffectFmt: 'Varijable koje se nakon toga mogu ispisati drukčije: {names}',
   },
   placeholderExport: {
     title: 'Izvoz s rezerviranim oznakama',

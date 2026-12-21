@@ -2008,8 +2008,9 @@ const hu = {
     pageTemplateFmt: 'Ez az oldal sablonja: {path} · {way}',
     openPage: 'Oldal',
     openSetupScript: 'Beállító szkript megjelenítése',
-    separateForms: 'Saját hely minden formának',
+    separateForms: 'Megosztott helyek szétválasztása',
     separateFormsHint: 'A nyomtató a régi formátumot őrzi, amíg újra nem tárolják.',
+    separateFormsEffectFmt: 'Változók, amelyeknél a nyomtatási eredmény ezután eltérhet: {names}',
   },
   placeholderExport: {
     title: 'Exportálás helyőrzőkkel',

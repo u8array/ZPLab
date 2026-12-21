@@ -1,7 +1,7 @@
 import { embedForm, getEntry, loneBindForm, RAW_FD_FORM, RAW_FORM, usesPlainCode128Escape, type LeafObject } from "../registry";
 import { getAllLeaves, isGroup, type LabelObject } from "../types/Group";
 import type { FdForm } from "../types/ObjectType";
-import { baseVariableOf, FORM_BANDS, variableInForm, type PrintedVariable } from "../types/Variable";
+import { baseVariableOf, FORM_BANDS, labelIndexOf, variableInForm, type PrintedVariable, type Variable } from "../types/Variable";
 import type { SlotWrites } from "../types/ZplEmit";
 import { planCode128Fd } from "./code128Plan";
 import { escapeGs1FdValue } from "./gs1";
@@ -9,7 +9,7 @@ import { extractTemplateRefs } from "./fnTemplate";
 import { fnConsumerBuckets, isModeDLeaf, type FnConsumerBuckets } from "./gs1ModeDFns";
 import type { PrintedRow } from "./repeatCopies";
 import { renameLeafMarkers } from "./templateObjects";
-import { classifyField, singleBinds } from "./variableField";
+import { singleBinds } from "./variableField";
 import { getObjectStringContent } from "./variableBinding";
 
 export const NO_SLOT_WRITES: SlotWrites = new Map();
@@ -20,12 +20,22 @@ interface SlotRead {
   lone?: FdForm;
 }
 
-function slotReads(leaf: LeafObject, variables: readonly PrintedVariable[]): SlotRead[] {
-  const content = getObjectStringContent(leaf);
-  if (content === undefined) return [];
-  const cls = classifyField(content, variables);
-  if (cls.kind === "single") return [{ leaf, variable: cls.variable, lone: loneBindForm(leaf) }];
-  return cls.kind === "template" ? cls.refs.map((variable) => ({ leaf, variable })) : [];
+/** The reads of classifyField for every leaf, over one index of the names. */
+function slotReadsOf(variables: readonly PrintedVariable[]): (leaf: LeafObject) => SlotRead[] {
+  const boundOf = singleBinds(variables);
+  const byName = new Map(variables.map((v) => [v.name, v]));
+  return (leaf) => {
+    const content = getObjectStringContent(leaf);
+    if (content === undefined) return [];
+    const lone = boundOf(content);
+    if (lone) return [{ leaf, variable: lone, lone: loneBindForm(leaf) }];
+    const refs = new Map<string, PrintedVariable>();
+    for (const name of extractTemplateRefs(content)) {
+      const v = byName.get(name);
+      if (v && !refs.has(v.id)) refs.set(v.id, v);
+    }
+    return [...refs.values()].map((variable) => ({ leaf, variable }));
+  };
 }
 
 const GS1_EMBED: FdForm = { key: "gs1Embed", write: escapeGs1FdValue };
@@ -54,7 +64,7 @@ function sharedForm(lone: LeafObject | undefined, fn: number, buckets: FnConsume
 
 function readsByVariable(variables: readonly PrintedVariable[], readers: readonly LeafObject[]): Map<PrintedVariable, SlotRead[]> {
   const reads = new Map<PrintedVariable, SlotRead[]>();
-  for (const read of readers.flatMap((leaf) => slotReads(leaf, variables))) {
+  for (const read of readers.flatMap(slotReadsOf(variables))) {
     const ofVariable = reads.get(read.variable);
     if (ofVariable) ofVariable.push(read);
     else reads.set(read.variable, [read]);
@@ -107,6 +117,19 @@ export function slotLayouts(row: PrintedRow, writtenOf: (row: PrintedRow) => Row
   const written = writtenOf(row);
   const formed = withFormSlots(row, written.readers, true);
   return { shared: layout(row, written, NO_SLOT_WRITES), inForms: layout(formed.row, writtenOf(formed.row), formed.writes) };
+}
+
+/** The variables whose slot a leaf that reads them gets written in another form once each form takes its own slot. */
+export function variablesReformedByOwnSlots({ shared, inForms }: { shared: SlotLayout; inForms: SlotLayout }): Variable[] {
+  const onRow = new Map<Variable, Map<number, PrintedVariable>>();
+  for (const v of shared.row.variables) onRow.set(baseVariableOf(v), (onRow.get(baseVariableOf(v)) ?? new Map<number, PrintedVariable>()).set(labelIndexOf(v), v));
+  const reformed = new Set<Variable>();
+  for (const { variable } of inForms.readers.flatMap(slotReadsOf(inForms.row.variables))) {
+    const base = baseVariableOf(variable);
+    const before = onRow.get(base)?.get(labelIndexOf(variable));
+    if (before && shared.slot(before).key !== inForms.slot(variable).key) reformed.add(base);
+  }
+  return [...reformed].sort((a, b) => a.fnNumber - b.fnNumber);
 }
 
 /** The value `target` writes to the bytes `value` has in `written`, undefined where `target` writes those bytes from no value. */
