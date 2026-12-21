@@ -2008,8 +2008,9 @@ const el = {
     pageTemplateFmt: 'Πρότυπο αυτής της σελίδας: {path} · {way}',
     openPage: 'Σελίδα',
     openSetupScript: 'Εμφάνιση σεναρίου εγκατάστασης',
-    separateForms: 'Ξεχωριστή υποδοχή για κάθε τρόπο γραφής',
+    separateForms: 'Διαχωρισμός κοινών υποδοχών',
     separateFormsHint: 'Ο εκτυπωτής κρατά την παλιά μορφή μέχρι να αποθηκευτεί ξανά.',
+    separateFormsEffectFmt: 'Μεταβλητές που μπορεί να εκτυπώνονται διαφορετικά στη συνέχεια: {names}',
   },
   placeholderExport: {
     title: 'Εξαγωγή με σύμβολα κράτησης θέσης',

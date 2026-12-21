@@ -2008,8 +2008,9 @@ const ja = {
     pageTemplateFmt: 'このページのテンプレート: {path} · {way}',
     openPage: 'ページ',
     openSetupScript: 'セットアップスクリプトを表示',
-    separateForms: '形式ごとに専用のスロットを割り当てる',
+    separateForms: '共有スロットを分離',
     separateFormsHint: '保存し直すまで、プリンターには古いフォーマットが残ります。',
+    separateFormsEffectFmt: '分離後に印刷結果が変わる可能性のある変数: {names}',
   },
   placeholderExport: {
     title: 'プレースホルダーでエクスポート',

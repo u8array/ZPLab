@@ -2008,8 +2008,9 @@ const it = {
     pageTemplateFmt: 'Modello di questa pagina: {path} · {way}',
     openPage: 'Pagina',
     openSetupScript: 'Mostra lo script di configurazione',
-    separateForms: 'Assegna a ogni forma un proprio slot',
+    separateForms: 'Separa gli slot condivisi',
     separateFormsHint: 'La stampante conserva il vecchio formato finché non viene memorizzato di nuovo.',
+    separateFormsEffectFmt: 'Variabili che in seguito potrebbero essere stampate in modo diverso: {names}',
   },
   placeholderExport: {
     title: 'Esporta con segnaposto',

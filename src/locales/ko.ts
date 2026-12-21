@@ -2008,8 +2008,9 @@ const ko = {
     pageTemplateFmt: '이 페이지의 템플릿: {path} · {way}',
     openPage: '페이지',
     openSetupScript: '설정 스크립트 보기',
-    separateForms: '형식마다 전용 슬롯 지정',
+    separateForms: '공유 슬롯 분리',
     separateFormsHint: '다시 저장할 때까지 프린터에는 이전 포맷이 남아 있습니다.',
+    separateFormsEffectFmt: '이후 인쇄 결과가 달라질 수 있는 변수: {names}',
   },
   placeholderExport: {
     title: '자리 표시자로 내보내기',

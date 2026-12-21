@@ -6,8 +6,8 @@ import { SectionCard } from "./SectionCard";
 import { FieldLabel } from "./ZplCmd";
 import { StoredFormatField } from "./StoredFormatField";
 import { DeliverySelect } from "./DeliverySelect";
-import { storedFormatSlotVariables } from "@zplab/core/lib/zplGenerator";
-import { baseVariableOf } from "@zplab/core/types/Variable";
+import { storedFormatReformedVariables, storedFormatSlotVariables } from "@zplab/core/lib/zplGenerator";
+import { baseVariableOf, markerOf } from "@zplab/core/types/Variable";
 import { formatDelivery, formsTakeOwnSlots, recallWayIssue } from "@zplab/core/lib/storedFormat";
 import { datasetDisplayName } from "@zplab/core/types/DataSource";
 
@@ -15,6 +15,7 @@ import { datasetDisplayName } from "@zplab/core/types/DataSource";
 export function TemplateSection({ locked }: { locked: boolean }) {
   const t = useT();
   const separateHintId = useId();
+  const separateEffectId = useId();
   const pageLabel = useLabelStore(currentPageLabel);
   const pageIndex = useLabelStore((s) => s.currentPageIndex);
   const path = pageLabel.storedFormatPath;
@@ -31,6 +32,7 @@ export function TemplateSection({ locked }: { locked: boolean }) {
   const dataset = useLabelStore((s) => s.dataset);
   const slots = path === undefined ? [] : storedFormatSlotVariables(pageLabel, objects, variables);
   const separable = slots.length > 0 && !formsTakeOwnSlots(pageLabel);
+  const reformed = separable ? storedFormatReformedVariables(pageLabel, objects, variables) : [];
   const blocked = issue === undefined ? undefined : issue === "longName" ? t.delivery.formatNeedsShortName : t.delivery.formatNameContested;
   return (
     <SectionCard id="page-template" title={t.template.section}>
@@ -55,9 +57,14 @@ export function TemplateSection({ locked }: { locked: boolean }) {
             </span>
             {separable && (
               <div className="flex flex-col items-start gap-1 text-[10px]">
-                <button type="button" disabled={locked} onClick={separateForms} aria-describedby={separateHintId} className="text-accent hover:underline disabled:opacity-30 disabled:cursor-not-allowed disabled:no-underline">
+                <button type="button" disabled={locked} onClick={separateForms} aria-describedby={reformed.length > 0 ? `${separateEffectId} ${separateHintId}` : separateHintId} className="text-accent hover:underline disabled:opacity-30 disabled:cursor-not-allowed disabled:no-underline">
                   {t.template.separateForms}
                 </button>
+                {reformed.length > 0 && (
+                  <span id={separateEffectId} className="text-muted">
+                    {formatTemplate(t.template.separateFormsEffectFmt, { names: reformed.map((v) => markerOf(v.name)).join(", ") })}
+                  </span>
+                )}
                 <span id={separateHintId} className="text-muted">{t.template.separateFormsHint}</span>
               </div>
             )}

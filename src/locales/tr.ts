@@ -2008,8 +2008,9 @@ const tr = {
     pageTemplateFmt: 'Bu sayfanın şablonu: {path} · {way}',
     openPage: 'Sayfa',
     openSetupScript: 'Kurulum betiğini göster',
-    separateForms: 'Her gösterime kendi yuvasını ver',
+    separateForms: 'Paylaşılan yuvaları ayır',
     separateFormsHint: 'Yazıcı, yeniden kaydedilene kadar eski biçimi saklar.',
+    separateFormsEffectFmt: 'Sonrasında farklı yazdırılabilecek değişkenler: {names}',
   },
   placeholderExport: {
     title: 'Yer tutucularla dışa aktar',

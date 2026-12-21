@@ -2008,8 +2008,9 @@ const da = {
     pageTemplateFmt: 'Skabelon for denne side: {path} · {way}',
     openPage: 'Side',
     openSetupScript: 'Vis opsætningsscript',
-    separateForms: 'Giv hver form sin egen plads',
+    separateForms: 'Adskil delte pladser',
     separateFormsHint: 'Printeren beholder det gamle format, indtil det gemmes igen.',
+    separateFormsEffectFmt: 'Variabler, der kan udskrives anderledes bagefter: {names}',
   },
   placeholderExport: {
     title: 'Eksportér med pladsholdere',

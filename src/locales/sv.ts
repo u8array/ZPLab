@@ -2008,8 +2008,9 @@ const sv = {
     pageTemplateFmt: 'Mall för den här sidan: {path} · {way}',
     openPage: 'Sida',
     openSetupScript: 'Visa installationsskript',
-    separateForms: 'Ge varje form en egen plats',
+    separateForms: 'Separera delade platser',
     separateFormsHint: 'Skrivaren behåller det gamla formatet tills det sparas igen.',
+    separateFormsEffectFmt: 'Variabler som kan skrivas ut annorlunda efteråt: {names}',
   },
   placeholderExport: {
     title: 'Exportera med platshållare',

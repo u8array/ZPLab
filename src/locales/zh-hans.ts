@@ -2008,8 +2008,9 @@ const zhHans = {
     pageTemplateFmt: '此页面的模板: {path} · {way}',
     openPage: '页面',
     openSetupScript: '显示安装脚本',
-    separateForms: '为每种形式分配独立的槽位',
+    separateForms: '拆分共享槽位',
     separateFormsHint: '在重新存储之前，打印机保留旧格式。',
+    separateFormsEffectFmt: '之后打印结果可能不同的变量: {names}',
   },
   placeholderExport: {
     title: '使用占位符导出',

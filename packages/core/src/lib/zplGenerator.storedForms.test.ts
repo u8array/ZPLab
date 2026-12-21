@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loneBindForm, ObjectRegistry, RAW_FORM, type LeafObject, type LeafType } from "../registry";
 import { pageLabelConfig, type LabelObject, type Page } from "../types/Group";
 import { baseVariableOf, type DesignVariable } from "../types/Variable";
-import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, storedFormatSlotVariables } from "./zplGenerator";
+import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, storedFormatReformedVariables, storedFormatSlotVariables } from "./zplGenerator";
 import { parseDesignFile, serializeDesign } from "./designFile";
 import { withStoredFormatPath } from "./storedFormat";
 import { importZplText } from "./zplImportService";
@@ -260,6 +260,44 @@ describe("the slot list of a page under a name ^XF could never recall", () => {
       expect(stored).toEqual([1]);
       expect(storedFormatSlotVariables(pageLabelConfig(label, { storedFormatPath }), objects, [filled]).map((v) => v.fnNumber)).toEqual(stored);
     }
+  });
+});
+
+describe("the variables a recall prints another way once each form takes its own slot", () => {
+  const named = pageLabelConfig(label, { storedFormatPath: "E:LBL.ZPL" });
+  const mixed = (extra: object = {}): LeafObject => leaf("mix", "text", "ID «tag»", extra, 410);
+
+  it.each<[string, LeafObject[]]>([
+    ["a QR code and a text share", [qr, txt]],
+    ["only a mixed block text reads", [mixed({ blockWidth: 300, blockLines: 2 })]],
+    ["a Code 128 and a block text share", [leaf("bc", "code128", "«tag»"), leaf("fb", "text", "«tag»", { blockWidth: 300, blockLines: 2 }, 410)]],
+  ])("names the variable %s", (_readers, objects) => {
+    expect(storedFormatReformedVariables(named, objects, [tag])).toEqual([tag]);
+  });
+
+  it.each<[string, LeafObject[]]>([
+    ["one text reads", [txt]],
+    ["two texts read", [txt, leaf("txt2", "text", "«tag»", {}, 600)]],
+    ["only a mixed text reads", [mixed()]],
+  ])("names no variable %s", (_readers, objects) => {
+    expect(storedFormatReformedVariables(named, objects, [tag])).toEqual([]);
+  });
+
+  it("names the variables in the order of their slots", () => {
+    const lot: DesignVariable = { id: "l", name: "lot", fnNumber: 2, defaultValue: "" };
+    const objects = [leaf("mix", "text", "ID «lot»", { blockWidth: 300, blockLines: 2 }, 600), qr, txt];
+    expect(storedFormatReformedVariables(named, objects, [lot, tag])).toEqual([tag, lot]);
+  });
+
+  it("names no variable with a prompt that a QR code and a text share", () => {
+    const asked = { ...tag, prompt: "Enter tag" };
+    expect(storedFormatReformedVariables(named, [qr, txt], [asked])).toEqual([]);
+  });
+
+  it("names a variable once that a QR code and a text share on a row of labels", () => {
+    const row = pageLabelConfig({ ...label, widthMm: 40, labelsAcross: { count: 2, gapMm: 2, separate: true } }, { storedFormatPath: "E:LBL.ZPL" });
+    const small = [leaf("qr", "qrcode", "«tag»", { magnification: 2 }), leaf("txt", "text", "«tag»", {}, 200)];
+    expect(storedFormatReformedVariables(row, small, [tag])).toEqual([tag]);
   });
 });
 

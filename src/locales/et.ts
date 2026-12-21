@@ -2008,8 +2008,9 @@ const et = {
     pageTemplateFmt: 'Selle lehe mall: {path} · {way}',
     openPage: 'Leht',
     openSetupScript: 'Näita seadistusskripti',
-    separateForms: 'Anna igale kujule oma pesa',
+    separateForms: 'Eralda jagatud pesad',
     separateFormsHint: 'Printer hoiab vana vormingut, kuni see uuesti salvestatakse.',
+    separateFormsEffectFmt: 'Muutujad, mille prinditulemus võib pärast seda erineda: {names}',
   },
   placeholderExport: {
     title: 'Ekspordi kohatäidetega',

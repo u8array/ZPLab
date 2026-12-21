@@ -2008,8 +2008,9 @@ const sl = {
     pageTemplateFmt: 'Predloga te strani: {path} · {way}',
     openPage: 'Stran',
     openSetupScript: 'Pokaži namestitveni skript',
-    separateForms: 'Vsakemu načinu pisanja dodeli lastno režo',
+    separateForms: 'Loči deljene reže',
     separateFormsHint: 'Tiskalnik obdrži staro obliko zapisa, dokler ta ni znova shranjena.',
+    separateFormsEffectFmt: 'Spremenljivke, ki se lahko nato natisnejo drugače: {names}',
   },
   placeholderExport: {
     title: 'Izvoz z oznakami mest',

@@ -2008,8 +2008,9 @@ const lt = {
     pageTemplateFmt: 'Šio puslapio šablonas: {path} · {way}',
     openPage: 'Puslapis',
     openSetupScript: 'Rodyti sąrankos scenarijų',
-    separateForms: 'Kiekvienai formai skirti atskirą lizdą',
+    separateForms: 'Atskirti bendrus lizdus',
     separateFormsHint: 'Spausdintuvas laiko seną formatą, kol jis bus išsaugotas iš naujo.',
+    separateFormsEffectFmt: 'Kintamieji, kurie po to gali būti išspausdinti kitaip: {names}',
   },
   placeholderExport: {
     title: 'Eksportuoti su vietos rezervavimo ženklais',
