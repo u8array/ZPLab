@@ -418,7 +418,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/view 6.44.2
+### @codemirror/view 6.44.3
 
 - License: MIT
 - Author: Marijn Haverbeke
@@ -712,7 +712,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### @fontsource/ibm-plex-mono 5.3.0
+### @fontsource/ibm-plex-mono 5.3.2
 
 - License: OFL-1.1
 - Author: Google Inc.
@@ -814,7 +814,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-### @fontsource/ibm-plex-sans 5.3.0
+### @fontsource/ibm-plex-sans 5.3.1
 
 - License: OFL-1.1
 - Author: Google Inc.
@@ -974,7 +974,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @hono/node-server 2.1.6, 2.1.11
+### @hono/node-server 2.1.13
 
 - License: MIT
 - Author: Yusuke Wada
@@ -1786,7 +1786,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @modelcontextprotocol/sdk 1.32.2
+### @modelcontextprotocol/sdk 1.32.3
 
 - License: MIT
 - Author: Anthropic, PBC
@@ -3038,7 +3038,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-### @types/react 19.3.3
+### @types/react 19.3.4
 
 - License: MIT
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
@@ -3752,7 +3752,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### encodeurl 2.0.1
+### encodeurl 2.0.3
 
 - License: MIT
 - Homepage: https://github.com/pillarjs/encodeurl#readme
@@ -4028,7 +4028,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### express-rate-limit 8.7.3
+### express-rate-limit 8.7.6
 
 - License: MIT
 - Author: Nathan Friedly
@@ -4127,7 +4127,7 @@ The complete list of contributors can be found at:
 - https://github.com/garycourt/uri-js/graphs/contributors
 ```
 
-### fflate 0.8.3
+### fflate 0.8.4
 
 - License: MIT
 - Author: Arjun Barrett
@@ -4428,7 +4428,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### hono 4.13.16, 4.13.23
+### hono 4.13.23, 4.13.27
 
 - License: MIT
 - Author: Yusuke Wada
@@ -4542,7 +4542,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### ip-address 10.7.5
+### ip-address 10.7.7
 
 - License: MIT
 - Author: Beau Gunderson
@@ -4680,7 +4680,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### jose 6.2.15
+### jose 6.3.1
 
 - License: MIT
 - Author: Filip Skokan
@@ -4806,7 +4806,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### konva 10.13.0
+### konva 10.14.0
 
 - License: MIT
 - Author: Anton Lavrenov
@@ -5070,7 +5070,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### object-inspect 1.13.4
+### object-inspect 1.14.0
 
 - License: MIT
 - Author: James Halliday
@@ -5184,7 +5184,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### papaparse 5.7.1
+### papaparse 5.7.2
 
 - License: MIT
 - Author: Matthew Holt
@@ -5292,7 +5292,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### pkce-challenge 5.0.1
+### pkce-challenge 5.0.2
 
 - License: MIT
 - Author: crouchcd
@@ -5353,7 +5353,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### qs 6.17.1
+### qs 6.17.2
 
 - License: BSD-3-Clause
 - Homepage: https://github.com/ljharb/qs
@@ -6017,7 +6017,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### router 2.2.0
+### router 2.3.0
 
 - License: MIT
 - Author: Douglas Christopher Wilson
