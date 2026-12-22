@@ -4,6 +4,7 @@ import { pageLabelConfig, type LabelObject, type Page } from "../types/Group";
 import { baseVariableOf, type DesignVariable } from "../types/Variable";
 import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, storedFormatReformedVariables, storedFormatSlotVariables } from "./zplGenerator";
 import { parseDesignFile, serializeDesign } from "./designFile";
+import { FIELD_EMBED_CHARS } from "../types/embedChar";
 import { withStoredFormatPath } from "./storedFormat";
 import { importZplText } from "./zplImportService";
 
@@ -13,6 +14,7 @@ const leaf = (id: string, type: LeafType, content: string, extra: object = {}, y
 const tag: DesignVariable = { id: "t", name: "tag", fnNumber: 1, defaultValue: "" };
 const qr = leaf("qr", "qrcode", "«tag»");
 const txt = leaf("txt", "text", "«tag»", {}, 410);
+const CROWDED = FIELD_EMBED_CHARS.join("");
 const QR_FIELD = "^FO20,20^BY,,10^BQN,2,4";
 const TEXT_FIELD = "^FO20,415^A0N,30,0";
 const HEAD = `^XA\n^DFE:LBL.ZPL\n^FXZPLab:{"dpmm":8,"w":100,"h":150}^FS\n^PW800\n^LL1200\n^CI28\n`;
@@ -283,6 +285,11 @@ describe("the variables a recall prints another way once each form takes its own
     expect(storedFormatReformedVariables(named, objects, [tag])).toEqual([]);
   });
 
+  it("names no variable of a mixed block text whose data leaves no character free for ^FE", () => {
+    const crowded = leaf("mix", "text", `${CROWDED} «tag»`, { blockWidth: 300, blockLines: 2 }, 410);
+    expect(storedFormatReformedVariables(named, [crowded], [tag])).toEqual([]);
+  });
+
   it("names the variables in the order of their slots", () => {
     const lot: DesignVariable = { id: "l", name: "lot", fnNumber: 2, defaultValue: "" };
     const objects = [leaf("mix", "text", "ID «lot»", { blockWidth: 300, blockLines: 2 }, 600), qr, txt];
@@ -302,6 +309,113 @@ describe("the variables a recall prints another way once each form takes its own
 });
 
 const filled = { ...tag, defaultValue: "A1" };
+
+describe("a page whose mixed fields leave no character for ^FE that all of them could share", () => {
+  const first = leaf("m1", "text", "@|%&?! «tag»", {}, 410);
+  const second = leaf("m2", "text", "#|%&?! «tag»", {}, 600);
+
+  it("marks the embed of each field with a character its own data leaves free and declares the slot", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [first, second] }], [filled]);
+    expect(zpl).toContain(`^FO32000,32000^FN1^FDA1^FS\n${TEXT_FIELD}^FE#^FD@|%&?! #1#^FS\n^FO20,605^A0N,30,0^FE@^FD#|%&?! @1@^FS\n`);
+  });
+
+  it("marks the embed of a field that holds all seven characters of a page with the next one", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [leaf("m", "text", "#@|%&?! «tag»", {}, 410)] }], [filled]);
+    expect(zpl).toContain(`${TEXT_FIELD}^FE$^FD#@|%&?! $1$^FS\n`);
+  });
+
+  it("recalls the embeds of both fields from a format the printer holds", () => {
+    expect(setupBlock([first, second])).toContain(`^FO32000,32000^FN1^FS\n${TEXT_FIELD}^FE#^FD@|%&?! #1#^FS\n`);
+    expect(batch([first, second], ["v1"], HELD)).toBe(recallOf("^FN1^FDv1^FS"));
+  });
+
+  it("gives the QR code beside such a field the slot of its form", () => {
+    const zpl = storingPage([leaf("m", "text", "#@|%&?! «tag»", {}, 410), qr], [filled]);
+    expect(zpl).toContain(`${TEXT_FIELD}^FE$^FD#@|%&?! $1$^FS\n`);
+    expect(slotsIn(zpl)).toEqual([1, 2001]);
+  });
+});
+
+describe("a mixed field whose data leaves no character free for ^FE", () => {
+  const unarmed = leaf("mix", "text", `${CROWDED} «tag»`, { textMode: "tb", blockWidth: 300, blockHeight: 60 }, 410);
+
+  it("prints its marker as typed and declares no slot", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [unarmed] }], [filled]);
+    expect(zpl).toContain(`^FD${CROWDED} «tag»^FS\n`);
+    expect(slotsIn(zpl)).toEqual([]);
+  });
+
+  it("declares no slot where a Code 128 escape writes the last free character", () => {
+    const escaped = leaf("bc", "code128", `${CROWDED.replace("=", "")}~ «tag»`);
+    const zpl = generateMultiPageZPL(label, [{ objects: [escaped] }], [filled]);
+    expect(zpl).not.toContain("^FE");
+    expect(slotsIn(zpl)).toEqual([]);
+  });
+
+  it("leaves the fields beside it their embeds", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [unarmed, leaf("m", "text", "ID «tag»", {}, 600)] }], [filled]);
+    expect(zpl).toContain("^FO20,605^A0N,30,0^FE#^FDID #1#^FS\n");
+  });
+
+  const tilde = { ...tag, defaultValue: "A~B" };
+  const CODE128 = "^FO20,600^BY2^BCN,100,Y,N,N";
+
+  it("leaves a Code 128 that embeds its variable the escape of a Code 128", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [unarmed, leaf("bc", "code128", "ID «tag»", {}, 600)] }], [tilde]);
+    expect(zpl).toContain(`^FO32000,32000^FN1^FDA>=B^FS\n`);
+    expect(zpl).toContain(`${CODE128}^FE#^FDID #1#^FS\n`);
+  });
+
+  it("leaves a Code 128 bound to its variable alone the escape of a Code 128", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [unarmed, leaf("bc", "code128", "«tag»", {}, 600)] }], [tilde]);
+    expect(zpl).toContain(`${CODE128}^FN1^FDA>=B^FS\n`);
+  });
+
+  it("keeps its marker where the page takes a name, and the Code 128 beside it the slot of the variable", () => {
+    const zpl = storingPage([unarmed, leaf("bc", "code128", "«tag»", {}, 600)], [tilde]);
+    expect(zpl).toContain(`^FD${CROWDED} «tag»^FS\n`);
+    expect(zpl).toContain(`${CODE128}^FN1^FDA>=B^FS\n`);
+  });
+});
+
+describe("a mixed field that reads a clock", () => {
+  it("marks its embed with a character its clock cannot take, beside a field that leaves the page none", () => {
+    const tertiary = leaf("clk", "text", "«clock3:Y» «tag»", {}, 410);
+    const zpl = generateMultiPageZPL(label, [{ objects: [tertiary, leaf("m", "text", "#@|%&?! «tag»", {}, 600)] }], [filled]);
+    expect(zpl).toContain(`${TEXT_FIELD}^FC%,{,#^FE%^FD#Y %1%^FS\n`);
+    const besideUnarmed = generateMultiPageZPL(label, [{ objects: [tertiary, leaf("m", "text", `${CROWDED} «tag»`, {}, 600)] }], [filled]);
+    expect(besideUnarmed).toContain(`${TEXT_FIELD}^FC%,{,#^FE%^FD#Y %1%^FS\n`);
+  });
+
+  it("comes back byte for byte beside a field whose data leaves no character free", () => {
+    const first = generateMultiPageZPL(label, [{ objects: [leaf("clk", "text", "«clock3:M» B «tag»", {}, 410), leaf("m", "text", `${CROWDED} «tag»`, {}, 600)] }], [filled]);
+    const back = importZplText(first, 8, label);
+    expect(generateMultiPageZPL({ ...label, ...back.labelConfig }, back.pages.map((page) => ({ ...page, overlay: undefined })), back.variables)).toBe(first);
+  });
+
+  it("prints a clock that finds no character as typed and keeps the embed off the text of its marker", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [leaf("clk", "text", "#@|%&?!$*+={[()]}«clock3:Y»«tag»", {}, 410)] }], [filled]);
+    expect(zpl).toContain(`${TEXT_FIELD}^FE;^FD#@|%&?!$*+={[()]}«clock3:Y»;1;^FS\n`);
+  });
+
+  it("takes a character the page gave no clock where its data leaves only candidates of its clocks", () => {
+    const rest = FIELD_EMBED_CHARS.filter((c) => !"#@%".includes(c)).join("");
+    const objects = [leaf("clk", "text", `«clock3:M» «tag» «clock:Y» ${rest}`, {}, 410), leaf("m", "text", "#@% «tag»", {}, 600)];
+    const first = generateMultiPageZPL(label, [{ objects }], [filled]);
+    expect(first).toContain(`${TEXT_FIELD}^FC%,<,#^FE@^FD#M @1@ %Y ${rest}^FS\n`);
+    const back = importZplText(first, 8, label);
+    expect(generateMultiPageZPL({ ...label, ...back.labelConfig }, back.pages.map((page) => ({ ...page, overlay: undefined })), back.variables)).toBe(first);
+  });
+
+  it("takes the character of the page and keeps its clock", () => {
+    const crowded = leaf("clk", "text", ")]};/.'\"` 5%d «clock:Y» «tag»", {}, 410);
+    const alone = generateMultiPageZPL(label, [{ objects: [crowded] }], [filled]);
+    expect(alone).toContain(`${TEXT_FIELD}^FC$,{,#^FE#^FD)]};/.'"\` 5%d $Y #1#^FS\n`);
+    const beside = generateMultiPageZPL(label, [{ objects: [crowded, leaf("m", "text", "«clock:m»", {}, 600)] }], [filled]);
+    expect(beside).toContain("^FO20,605^A0N,30,0^FC$,{,#^FD$m^FS\n");
+  });
+});
+
 const opened = (zpl: string, known?: Parameters<typeof importZplText>[3]) => {
   const imported = importZplText(zpl, 8, label, known);
   const [page] = imported.pages;
@@ -310,6 +424,245 @@ const opened = (zpl: string, known?: Parameters<typeof importZplText>[3]) => {
 };
 const storedAndRecalled = (design: ReturnType<typeof opened>, page: Page): string[] =>
   generateMultiPageZPL(design.label, [page, { ...page, overlay: undefined, storedFormatDelivery: "printer" }], design.variables, design.variables).split("\n^XA\n");
+
+describe("an imported page whose fields each mark their embeds with a character of their own", () => {
+  const source = (...fields: string[]): string => ["^XA", "^FO32000,32000^FN1^FS", ...fields, "^FO20,400^BY2^BCN,100,Y,N,N^FN1^FS", "^XZ"].join("\n");
+  const OWN = ["^FO20,20^A0N,30,0^FB300,2^FE#^FD@|%&?! #1#^FS", "^FO20,200^A0N,30,0^FE@^FD#|%&?! @1@^FS"];
+
+  it("embeds the variable in both fields again once the page is written anew", () => {
+    const design = opened(source(...OWN));
+    const zpl = generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables);
+    expect(zpl).toContain("^FE#^FD@|%&?! #1#^FS\n");
+    expect(zpl).toContain("^FE@^FD#|%&?! @1@^FS\n");
+  });
+
+  it("gives the Code 128 beside them a slot of its own form once the page takes a name", () => {
+    const design = opened(source(...OWN));
+    const [format = "", recall = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
+    expect(format).toContain("^FE#^FD@|%&?! #4001#^FS\n^FO20,200^A0N,30,0^FE@^FD#|%&?! @1@^FS\n^FO20,400^BY2^BCN,100,Y,N,N^FN2001^FD^FS");
+    expect(slotsIn(recall)).toEqual(slotsIn(format));
+  });
+
+  it("writes each field with its own character and comes back byte for byte", () => {
+    const first = generateMultiPageZPL(label, [{ objects: [leaf("m1", "text", "@|%&?! «tag»", {}, 410), leaf("m2", "text", "#|%&?! «tag»", {}, 600)] }], [filled]);
+    const again = opened(first);
+    expect(generateMultiPageZPL(again.label, [{ ...again.page, overlay: undefined }], again.variables)).toBe(first);
+  });
+
+  it("replays a counter whose bytes embed a slot", () => {
+    const counter = "^FO20,20^A0N,30,0^FE#^FDA#1#001^SF%%%dd,1^FS";
+    const design = opened(source(counter));
+    const [format = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
+    expect(format).toContain(counter);
+  });
+
+  it("replays bytes that embed a slot through a character no field of this writer takes, while the page stores no format", () => {
+    const foreign = `^FO20,20^A0N,30,0^FE<^FD${CROWDED} <1<^FS`;
+    const design = opened(source(foreign));
+    expect(generateMultiPageZPL(design.label, [design.page], design.variables)).toContain(foreign);
+  });
+
+  it("replays bytes that embed a slot through a foreign character beside a text on that slot under a name", () => {
+    const foreign = `^FO20,20^A0N,30,0^FE<^FD${CROWDED} <1<^FS`;
+    const design = opened(["^XA", "^FO32000,32000^FN1^FS", foreign, "^FO20,200^A0N,30,0^FN1^FS", "^XZ"].join("\n"));
+    const [format = "", recall = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
+    expect(format).toContain(foreign);
+    expect(slotsIn(recall)).toEqual([1]);
+  });
+
+  it("replays a stored page byte for byte where a second field prints a marker as typed beside a Code 128 on the slot of that name", () => {
+    const foreign = `^FO20,20^A0N,30,0^FE<^FD${CROWDED} <1<^FS`;
+    const typed = `^FO20,300^A0N,30,0^FD${CROWDED} «field_2»^FS`;
+    const stored = ["^XA", "^DFE:LBL.ZPL", foreign, "^FO20,200^A0N,30,0^FN1^FS", typed, "^FO20,400^BY2^BCN,100,Y,N,N^FN2^FS", "^XZ"].join("\n");
+    const design = opened(stored);
+    const [format = "", recall = ""] = storedAndRecalled(design, design.page);
+    expect(format).toBe(stored);
+    expect(slotsIn(recall)).toEqual([1, 2]);
+  });
+
+});
+
+describe("an imported field that arms ^FE with a character this writer never picks", () => {
+  const FOREIGN = `^FO20,20^A0N,30,0^FE<^FD${CROWDED} <1<^FS`;
+  const CODE128 = "^FO20,400^BY2^BCN,100,Y,N,N";
+  const beside128 = ["^XA", "^FO32000,32000^FN1^FS", FOREIGN, `${CODE128}^FN1^FS`, "^XZ"].join("\n");
+
+  it("keeps the character on its field", () => {
+    expect(opened(beside128).page.objects.map((o) => o.embedChar)).toEqual(["<", undefined]);
+  });
+
+  it("embeds the variable with that character again once the page is written anew", () => {
+    const design = opened(beside128);
+    expect(generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables)).toContain(FOREIGN);
+  });
+
+  it("keeps the embed and fills its slot from the recall under a name", () => {
+    const design = opened(beside128);
+    const [format = "", recall = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
+    expect(format).toContain(`${FOREIGN}\n${CODE128}^FN2001^FD^FS`);
+    expect(slotsIn(recall)).toEqual([1, 2001]);
+  });
+
+  it("fills the slot from the recall where only that field reads it", () => {
+    const stored = ["^XA", "^DFE:LBL.ZPL", FOREIGN, "^XZ"].join("\n");
+    const design = opened(stored);
+    const [format = "", recall = ""] = storedAndRecalled(design, design.page);
+    expect(format).toBe(stored);
+    expect(slotsIn(recall)).toEqual([1]);
+  });
+
+  it("replays a field with a foreign character beside one whose text names a second variable, and that one keeps its embed", () => {
+    const named = `^FO20,100^A0N,30,0^FE<^FD${CROWDED} <1< «field_2»^FS`;
+    const design = opened(["^XA", "^DFE:LBL.ZPL", FOREIGN, named, "^FO20,200^A0N,30,0^FN1^FS", `${CODE128}^FN2^FS`, "^XZ"].join("\n"));
+    const [format = ""] = storedAndRecalled(design, design.page);
+    expect(format).toContain(FOREIGN);
+    expect(format).toContain(`^FO20,100^A0N,30,0^FE<^FD${CROWDED} <1< `);
+  });
+
+  it("fills the slot from the recall where a clock stands in the field, and its data holds every other character", () => {
+    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE@^FD%Y ${CROWDED.replace("@", "")} @1@^FS`;
+    const stored = ["^XA", "^DFE:LBL.ZPL", clocked, "^XZ"].join("\n");
+    const design = opened(stored);
+    const [format = "", recall = ""] = storedAndRecalled(design, design.page);
+    expect(format).toBe(stored);
+    expect(slotsIn(recall)).toEqual([1]);
+  });
+
+  it("reads the value of a slot as its bytes hold it where a Code 128 shares the slot with a field the writer cannot arm", () => {
+    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD${CROWDED} <1< {Y^FS`;
+    const design = opened(["^XA", clocked, `${CODE128}^FN1^FDA>0B^FS`, "^XZ"].join("\n"));
+    expect(design.variables.map((variable) => variable.defaultValue)).toEqual(["A>0B"]);
+    expect(generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables)).toContain(`${CODE128}^FN1^FDA>0B^FS`);
+  });
+
+  it("fills a slot it shares with a Code 128 as its bytes hold the value, where the writer cannot arm the field", () => {
+    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD%Y ${CROWDED} <1<^FS`;
+    const design = opened(["^XA", "^DFE:LBL.ZPL", `${CODE128}^FN1^FDA>B^FS`, clocked, "^XZ"].join("\n"));
+    const [format = "", recall = ""] = storedAndRecalled(design, design.page);
+    expect(format).toContain(clocked);
+    expect(recall).toContain("^FN1^FDA>B^FS");
+  });
+
+  it("embeds no slot the Code 128 beside it holds in its own form, where the writer cannot arm the field", () => {
+    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD%Y ${CROWDED} <1<^FS`;
+    const design = opened(["^XA", `${CODE128}^FN1^FDA>B^FS`, clocked, "^XZ"].join("\n"));
+    const [format = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
+    expect(format).toContain(`${CODE128}^FN2001^FDA>0B^FS`);
+    expect(format).not.toContain("<1<");
+  });
+
+  it.each<[string, (file: string) => string]>([
+    ["as the import left it", (file) => file],
+    ["with its variable renamed", (file) => file.replaceAll("field_1", "sku")],
+    ["with its field moved", withLastFieldMoved],
+  ])("reads its character off the bytes of a design file saved before the import kept it, under the encoding an earlier format set, %s", (_state, changed) => {
+    const hexed = `^FO20,20^A0N,30,0^FH_^FE§^FD${CROWDED} _A71_A7^FS`;
+    const source = ["^XA^CI27^FO20,20^A0N,30,0^FDh^FS^XZ", "^XA", "^DFE:LBL.ZPL", `${CODE128}^FN1^FDA>B^FS`, hexed, "^XZ"].join("\n");
+    const imported = importZplText(source, 8, label);
+    const file = changed(serializeDesign({ ...label, ...imported.labelConfig }, imported.pages, imported.variables));
+    const loaded = parseDesignFile(asARelease(file));
+    const [first, stored] = loaded.ok ? loaded.value.pages : [];
+    if (!loaded.ok || !first || !stored) throw new Error("fixture");
+    expect(stored.objects.map((o) => o.embedChar)).toEqual([undefined, "§"]);
+    const recalled = { ...stored, overlay: undefined, storedFormatDelivery: "printer" as const };
+    expect(generateMultiPageZPL(loaded.value.label, [first, stored, recalled], loaded.value.variables, loaded.value.variables)).toContain(recallOf("^FN1^FDA>B^FS"));
+  });
+
+  it.each<[string, string[]]>([
+    ["an encoding", ["^XA^CI27^FO20,20^A0N,30,0^FDh^FS^XZ", `^XA${CODE128}^FN1^FDA>B^FS^FO20,20^A0N,30,0^FH_^FEé^FD${CROWDED} _C3_A91_C3_A9^FS^XZ`]],
+    ["a delimiter", ["^XA^CD;^FO20;20^A0N;30;0^FDh^FS^XZ", "^XA^FO20;20^A0N;30;0^FE;^FDID ;1; #2#^FS^FO20;400^BY2^BCN;100;Y;N;N^FN1^FDA^FS^FO20;600^BY2^BCN;100;Y;N;N^FN2^FDB^FS^XZ"]],
+  ])("reads a page as its import did under %s an earlier format set, where the page alone reads another embed", (_state, formats) => {
+    const imported = importZplText(formats.join("\n"), 8, label);
+    const loaded = parseDesignFile(savedByARelease({ ...label, ...imported.labelConfig }, imported.pages, imported.variables));
+    if (!loaded.ok) throw new Error("fixture");
+    expect(loaded.value.pages.map((page) => page.objects.map((o) => o.embedChar))).toEqual(imported.pages.map((page) => page.objects.map((o) => o.embedChar)));
+    expect(loaded.value.pages.map((page) => page.overlay)).toEqual(imported.pages.map((page) => page.overlay));
+  });
+
+  it("reads its character as its own import did, on a page the user put behind a format of another import", () => {
+    const ahead = importZplText("^XA^FO20,20^A0N,30,0^FDh^FS^CI27^XZ", 8, label);
+    const hexed = `^FO20,20^A0N,30,0^FH_^FEé^FD${CROWDED} _C3_A91_C3_A9^FS`;
+    const behind = importZplText(["^XA", `${CODE128}^FN1^FDA>B^FS`, hexed, "^XZ"].join("\n"), 8, label);
+    const kept = behind.pages[0]?.objects.map((o) => o.embedChar);
+    expect(kept).toEqual([undefined, "é"]);
+    const loaded = parseDesignFile(savedByARelease({ ...label, ...behind.labelConfig }, [...ahead.pages, ...behind.pages], behind.variables));
+    if (!loaded.ok) throw new Error("fixture");
+    expect(loaded.value.pages[1]?.objects.map((o) => o.embedChar)).toEqual(kept);
+  });
+
+  it("comes back with its character from a design file", () => {
+    const design = opened(beside128);
+    const loaded = parseDesignFile(serializeDesign(design.label, [{ ...design.page, overlay: undefined }], design.variables));
+    if (!loaded.ok) throw new Error("fixture");
+    expect(generateMultiPageZPL(loaded.value.label, loaded.value.pages, loaded.value.variables)).toContain(FOREIGN);
+  });
+
+  const loadedWith = (c: string): string | undefined => {
+    const design = opened(beside128);
+    const [text, barcode] = design.page.objects;
+    if (!text || !barcode) throw new Error("fixture");
+    const loaded = parseDesignFile(serializeDesign(design.label, [{ objects: [{ ...text, embedChar: c }, barcode] }], design.variables));
+    if (!loaded.ok) throw new Error("fixture");
+    return loaded.value.pages[0]?.objects[0]?.embedChar;
+  };
+
+  it.each(["^", "~", "<<", ""])("drops the character %j from a design file, which no source arms with", (c) => {
+    expect(loadedWith(c)).toBeUndefined();
+  });
+
+  it.each(["5", "A", " ", ","])("keeps the character %j in a design file, which a source can arm with", (c) => {
+    expect(loadedWith(c)).toBe(c);
+  });
+
+  it.each(["A", "5", " "])("keeps the character %j, and the writer picks its own once the page is written anew", (c) => {
+    const design = opened(`^XA^FO20,20^A0N,30,0^FE${c}^FDID ${c}1${c} x^FS^XZ`);
+    expect(design.page.objects[0]).toMatchObject({ props: { content: "ID «field_1» x" }, embedChar: c });
+    expect(generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables)).toContain("^FE#^FDID #1# x^FS");
+  });
+
+  it("reads the value of a slot as its bytes hold it where a Code 128 shares the slot with a field that arms with a digit", () => {
+    const digit = `^FO20,20^A0N,30,0^FE5^FD${CROWDED} 515^FS`;
+    const design = opened(["^XA", digit, `${CODE128}^FN1^FDA>0B^FS`, "^XZ"].join("\n"));
+    expect(design.variables.map((variable) => variable.defaultValue)).toEqual(["A>0B"]);
+  });
+
+  it.each<[string, (design: ReturnType<typeof opened>) => string]>([
+    ["with the slots of its overlay", (design) => serializeDesign(design.label, [design.page], design.variables)],
+    ["without the slots of its overlay", savedWithoutSlots],
+  ])("reads its character off the bytes of a design file saved before the import kept it, %s", (_slots, save) => {
+    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD%Y ${CROWDED} <1<^FS`;
+    const design = opened(["^XA", "^DFE:LBL.ZPL", `${CODE128}^FN1^FDA>B^FS`, clocked, "^XZ"].join("\n"));
+    const saved = JSON.parse(save(design)) as { pages: { objects: { embedChar?: string }[] }[] };
+    for (const object of saved.pages[0]?.objects ?? []) delete object.embedChar;
+    const loaded = parseDesignFile(JSON.stringify(saved));
+    const [page] = loaded.ok ? loaded.value.pages : [];
+    if (!loaded.ok || !page) throw new Error("fixture");
+    expect(page.objects.map((o) => o.embedChar)).toEqual([undefined, "<"]);
+    const [, recall = ""] = storedAndRecalled({ ...design, page }, page);
+    expect(recall).toContain("^FN1^FDA>B^FS");
+  });
+
+  it.each(["-", "\\", ">", "_", "#"])("keeps the character %j", (c) => {
+    const [field] = opened(`^XA^FO20,20^A0N,30,0^FE${c}^FDID ${c}1${c} x^FS^XZ`).page.objects;
+    expect(field?.embedChar).toBe(c);
+  });
+
+  it("arms again with the underscore its source used, in hex where the field needs ^FH", () => {
+    const written = (field: string): string => {
+      const design = opened(["^XA", "^FO32000,32000^FN1^FS", field, `${CODE128}^FN1^FS`, "^XZ"].join("\n"));
+      return generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables);
+    };
+    const plain = `^FO20,20^A0N,30,0^FE_^FD${CROWDED} _1_^FS`;
+    const hexed = "^FO20,20^A0N,30,0^FH_^FE_^FDA_7EB _5F1_5F^FS";
+    expect(written(plain)).toContain(plain);
+    expect(written(hexed)).toContain(hexed);
+  });
+
+  it("keeps no character on a field whose data embeds nothing", () => {
+    const [field] = opened("^XA^FO20,20^A0N,30,0^FE<^FDplain^FS^XZ").page.objects;
+    expect(field?.embedChar).toBeUndefined();
+  });
+});
 
 describe("an imported page whose text and QR code share one slot in its bytes", () => {
   const SOURCE_TEXT = TEXT_FIELD.replace("^FO20,", "^FO020,");
@@ -409,6 +762,32 @@ describe("an imported page that stores its format with a slot the import moved",
     expect(generateMultiPageZPL(loaded.value.label, loaded.value.pages, loaded.value.variables)).toBe(source);
   });
 });
+
+/** The design file as a release wrote it, with no slots on its overlays and no ^FE character on its leaves. */
+function savedByARelease(...design: Parameters<typeof serializeDesign>): string {
+  return asARelease(serializeDesign(...design));
+}
+
+/** The design file after the user moved the last field of its last page, which marks the field as dirty. */
+function withLastFieldMoved(saved: string): string {
+  const file = JSON.parse(saved) as { pages: { objects: { x: number; dirty?: boolean }[] }[] };
+  const field = file.pages.at(-1)?.objects.at(-1);
+  if (!field) throw new Error("fixture");
+  field.x += 10;
+  field.dirty = true;
+  return JSON.stringify(file);
+}
+
+function asARelease(saved: string): string {
+  const file = JSON.parse(saved) as { pages: { objects: { embedChar?: string }[]; overlay?: { bareSlots?: unknown; filledSlots?: unknown; segments: { slots?: unknown }[] } }[] };
+  for (const page of file.pages) {
+    for (const object of page.objects) delete object.embedChar;
+    delete page.overlay?.bareSlots;
+    delete page.overlay?.filledSlots;
+    for (const segment of page.overlay?.segments ?? []) delete segment.slots;
+  }
+  return JSON.stringify(file);
+}
 
 /** The design file saved before the overlay recorded the slots its bytes name. */
 function savedWithoutSlots(design: ReturnType<typeof opened>): string {

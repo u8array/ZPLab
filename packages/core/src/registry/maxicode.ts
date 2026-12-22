@@ -1,6 +1,6 @@
 import { wireBounds, type PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import type { PreflightProducerResult } from "../types/preflight";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { clamp } from "./transformHelpers";
@@ -65,7 +65,7 @@ export const MAXICODE_PROP_SPECS: PropSpecs<MaxicodeProps> = {
   symbolTotal: { type: 'number', integer: true, min: 1, max: 8, scale: 'never' },
 };
 
-const fieldData = (obj: { props: MaxicodeProps }): FieldData => ({ content: obj.props.content });
+const fieldData = (obj: FieldSource<MaxicodeProps>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
 
 export const maxicode: ObjectTypeCore<MaxicodeProps> = {
   label: "Maxicode",

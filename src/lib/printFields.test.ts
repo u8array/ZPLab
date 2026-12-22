@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { Variable } from "@zplab/core/types/Variable";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import { ObjectRegistry, type LeafType } from "@zplab/core/registry";
 import { printFields } from "./printFields";
 import type { OutputRoute } from "./outputChoice";
@@ -57,16 +58,18 @@ describe("printFields encodes only what a field can report", () => {
   });
 });
 
-describe("printFields on a page whose other fields decide a finding", () => {
+const CROWDED = FIELD_EMBED_CHARS.join("");
+
+describe("printFields on a page with a field that holds every embed character", () => {
   const lot: Variable = { id: "v2", name: "LOT", fnNumber: 2, defaultValue: "L1", prompt: "Lot" };
   const sku: Variable = { id: "v3", name: "SKU", fnNumber: 3, defaultValue: "7" };
   const text = (id: string, content: string) =>
     ({ id, type: "text", x: 10, y: 10, rotation: 0, props: { content, fontHeight: 30, fontWidth: 0, rotation: "N" } }) as unknown as LabelObject;
 
-  it("reports no embed character left when a field without an asked variable uses them up", () => {
-    const objects = [text("a", "x «LOT» y"), text("b", "«SKU» #@|%&?!")];
+  it("reports nothing at the field of an asked variable", () => {
+    const objects = [text("a", "x «LOT» y"), text("b", `«SKU» ${CROWDED}`)];
     const fields = printFields({ ...doc([lot, sku]), pages: [{ objects }] }, [lot, sku], png, true, () => null);
-    expect(fields).toEqual([{ variable: lot, findings: [{ objectId: "a", kind: "markerArmFailed", severity: "warning", detail: undefined }] }]);
+    expect(fields).toEqual([{ variable: lot, findings: [] }]);
   });
 });
 

@@ -71,7 +71,7 @@ const rotatedGraphic = (obj: QrObject, ctx?: ZplEmitContext) =>
   obj.props.rotation === 'N' ? null : rotatedQrGraphic(obj, ctx?.variables ?? [], ctx ? clockCtxFromLabel(ctx.label) : undefined);
 
 // Prefix passed as the fdFieldFor transform, not baked into content, so it composes with the binding.
-const fieldData = (obj: QrObject): FieldData => ({ content: obj.props.content, transform: qrForm(obj).write, resolveCtrl: CONTROL_CHARS });
+const fieldData = (obj: QrObject): FieldData => ({ content: obj.props.content, transform: qrForm(obj).write, resolveCtrl: CONTROL_CHARS, embedChar: obj.embedChar });
 
 export const qrcode: ObjectTypeCore<QrCodeProps> = {
   label: 'QR Code',

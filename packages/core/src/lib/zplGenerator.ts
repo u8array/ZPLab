@@ -3,7 +3,7 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { emittedTemplatePayload, getEntry, takesSlot } from '../registry';
+import { embedsUnarmed, emittedTemplatePayload, getEntry, takesSlot, writesField } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
@@ -161,11 +161,7 @@ function fnDeclarationOrigin(label: LabelConfig, frame: OverlayFrame = ZERO_FRAM
   return `^FO${park(far - frame.homeX)},${park(far - frame.homeY - frame.top)}`;
 }
 
-/** Plan header `^FN` declarations (+ `^SO` clock offsets) for inline-embed
- *  templates, plus the emit context. embedChar is only set when a safe char
- *  exists, which fdFieldFor uses as the "templates allowed" gate. Firmware
- *  honours ^FE/^FC only per ^FD, so fdFieldFor arms them on each consuming
- *  field; unarmed fields (and the ^FN defaults) stay literal on both sides. */
+/** Plan header ^FN declarations and ^SO clock offsets for inline-embed templates, plus the emit context. */
 export function planTemplateHeader(
   shifted: LabelObject[],
   label: LabelConfig,
@@ -181,7 +177,7 @@ export function planTemplateHeader(
   // O(N+V) vs O(N*V) per-marker re-scan.
   const varsByName = new Map(variables.map((v) => [v.name, v]));
   const buckets = fnConsumerBuckets(shifted, variables);
-  const readers = slotLeaves(label, shifted, variables);
+  const fields = exportableLeaves(shifted).filter((o) => writesField(o, variables, clockCtxFromLabel(label)));
   const finished = (fn: number): boolean => slotWrites?.has(fn) === true || slotPlan?.plain?.has(fn) === true;
   const plainSharedFns = slotPlan ? new Set([...buckets.plainShared].filter((fn) => !finished(fn))) : buckets.plainShared;
 
@@ -193,7 +189,7 @@ export function planTemplateHeader(
   const singleBindFns = new Set<number>();
   // Group exclusion cascades: a hidden single-bind must not suppress the
   // header default its visible template co-consumer depends on.
-  for (const leaf of readers) {
+  for (const leaf of fields) {
     const c = getObjectStringContent(leaf);
     if (c === undefined) continue;
     // Content == exactly one known marker is single-bind: emitted inline as
@@ -210,9 +206,12 @@ export function planTemplateHeader(
     // their literals must not constrain the embed-char pick.
     if (hasTemplateMarkers(resolveControlMarkers(c))) {
       templatePayloads.push(scan);
-      for (const name of extractTemplateRefs(c)) {
-        const v = varsByName.get(name);
-        if (v) templateVarsByFn.set(v.fnNumber, v);
+      // A field that finds no ^FE character embeds nothing, so it declares no slot. Its data still counts for the pick.
+      if (!embedsUnarmed(leaf, variables)) {
+        for (const name of extractTemplateRefs(c)) {
+          const v = varsByName.get(name);
+          if (v) templateVarsByFn.set(v.fnNumber, v);
+        }
       }
     }
     if (hasClockMarkers(c)) clockPayloads.push(scan);
@@ -229,8 +228,8 @@ export function planTemplateHeader(
   if (bareFnSlots && bareFnSlots.size > 0) emitCtx.bareFnSlots = bareFnSlots;
   if (hostPattern) emitCtx.placeholderExport = { pattern: hostPattern };
 
-  if (pickedEmbedChar !== null && !hostPattern) {
-    const formOf = slotFormOf(slotWrites ?? NO_SLOT_WRITES, variables, readers, buckets);
+  if (!hostPattern) {
+    const formOf = slotFormOf(slotWrites ?? NO_SLOT_WRITES, variables, fields, buckets);
     for (const [fn, v] of [...templateVarsByFn].sort(([a], [b]) => a - b)) {
       if (singleBindFns.has(fn)) continue;
       // A recall-supplied slot still needs a field to land in; a ^FD here would seal it against the recall (ZD230).
@@ -242,7 +241,7 @@ export function planTemplateHeader(
       // A stored empty ^FD prints as a stray field once a recall fills the slot, as measured on the ZD230.
       headerLines.push(`${origin}${fnDeclaration(v)}${slotPlan?.named && def === '' ? '^FS' : fdField(def)}`);
     }
-    emitCtx.embedChar = pickedEmbedChar;
+    if (pickedEmbedChar !== null) emitCtx.embedChar = pickedEmbedChar;
   }
 
   if (clockPayloads.length > 0) {
@@ -1281,10 +1280,10 @@ function shortRowBlock(
   return generateZplBlock(inline, composed.row, undefined, shippedUploads, shippedFonts, undefined, { writes: composed.writes, named: false, plain: composed.plain }).block;
 }
 
-/** The character the fields of the row arm ^FE with, undefined where the data leaves none free. */
-export const embedCharOf = (label: PageLabel, row: PrintedRow): string | undefined => planRow(label, row).emitCtx.embedChar;
+/** The ^FE character the fields of the row share, undefined where their data leaves none free. */
+const pageEmbedChar = (label: PageLabel, row: PrintedRow): string | undefined => planRow(label, row).emitCtx.embedChar;
 
-const composingOf = (label: PageLabel, row: PrintedRow) => [label, row, slotReaders(label, row), embedCharOf(label, row)] as const;
+const composingOf = (label: PageLabel, row: PrintedRow) => [label, row, slotReaders(label, row), pageEmbedChar(label, row)] as const;
 
 /** The mixed fields a batch of the page sends as finished data. None where the job fills a format slot by slot. */
 const batchComposed = (label: PageLabel, emitted: PrintedRow): RecallComposed | undefined =>

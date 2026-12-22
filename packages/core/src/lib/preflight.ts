@@ -1,4 +1,4 @@
-import { asEmitted, emittedTemplatePayload, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, embedsUnarmed, emittedTemplatePayload, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   barBoxDots,
   boundsAreApprox,
@@ -16,7 +16,7 @@ import { suspiciousCharDetail } from "./suspiciousChars";
 import { escapeGs1FdValue, GS1_DATABAR_FNC1, GS1_GS, gs1SeparatorFollows, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, typedSegmentValue, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
 import { DATAMATRIX_FD_ESCAPE, typedGs1ToDataMatrixFd } from "./dataMatrixFd";
 import { gs1CarrierFor, planGs1Fd } from "./gs1Plan";
-import { extractTemplateRefs, hasTemplateMarkers, pickEmbedChar } from "./fnTemplate";
+import { extractTemplateRefs, hasTemplateMarkers } from "./fnTemplate";
 import { hasClockMarkers, pickClockChars } from "./fcTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
@@ -481,22 +481,16 @@ export function markerValueFindings(
       c0Message,
     );
   }
-  // Exhausted ^FC/^FE candidate sets arm nothing at export: markers ship as
-  // literal text. Mirror planTemplateHeader's scan exactly (skip only KNOWN
-  // single-binds; include the chars the plain-^BC escape injects).
+  // An exhausted ^FC set and a field whose data leaves no ^FE character both ship markers as literal text. Mirror planTemplateHeader's clock scan.
   const inScan = (c: string) => classifyField(c, deps.variables).kind !== "single";
-  // Chips-only payloads arm no ^FE, so they neither constrain nor warn.
+  // Chips-only payloads arm no ^FE, so they do not warn.
   const armsFe = (c: string) => hasTemplateMarkers(resolveControlMarkers(c));
   const clockPayloads: string[] = [];
-  const templatePayloads: string[] = [];
   for (const leaf of leaves) {
     const c = getObjectStringContent(leaf);
     if (c === undefined || !inScan(c)) continue;
-    const scan = emittedTemplatePayload(leaf, c, deps.variables);
-    if (armsFe(c)) templatePayloads.push(scan);
-    if (hasClockMarkers(c)) clockPayloads.push(scan);
+    if (hasClockMarkers(c)) clockPayloads.push(emittedTemplatePayload(leaf, c, deps.variables));
   }
-  const embedsDead = slots && templatePayloads.length > 0 && pickEmbedChar(templatePayloads) === null;
   const clocksDead = clockPayloads.length > 0 && pickClockChars(clockPayloads) === null;
   if (slots) {
     const cellsOf = (v: Variable) => (boundColumnIndex(v, deps.dataset, deps.columnMapping) === -1 ? undefined : subsOf(v).raw.slice(1));
@@ -507,13 +501,11 @@ export function markerValueFindings(
       if (names) out.push(finding(leaf, "embedSlotEmpty", [...names].join(", ")));
     }
   }
-  if (embedsDead || clocksDead) {
-    for (const leaf of leaves) {
-      const c = getObjectStringContent(leaf);
-      if (c === undefined || !inScan(c)) continue;
-      if ((embedsDead && armsFe(c)) || (clocksDead && hasClockMarkers(c))) {
-        out.push(finding(leaf, "markerArmFailed"));
-      }
+  for (const leaf of leaves) {
+    const c = getObjectStringContent(leaf);
+    if (c === undefined || !inScan(c)) continue;
+    if ((slots && armsFe(c) && embedsUnarmed(leaf, deps.variables)) || (clocksDead && hasClockMarkers(c))) {
+      out.push(finding(leaf, "markerArmFailed"));
     }
   }
   return out;

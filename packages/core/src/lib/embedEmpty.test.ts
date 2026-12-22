@@ -3,11 +3,14 @@ import { ObjectRegistry, type LeafObject, type LeafType } from "../registry";
 import { exportableLeaves, pageLabelConfig } from "../types/Group";
 import type { LabelConfig } from "../types/LabelConfig";
 import type { DesignVariable } from "../types/Variable";
+import { FIELD_EMBED_CHARS } from "../types/embedChar";
 import { printedRow } from "./repeatCopies";
 import { valueFindings } from "./valueFindings";
 import { generateBatchZpl, generateMultiPageZPL, type PageJob } from "./zplGenerator";
 
 type PageFields = Parameters<typeof pageLabelConfig>[1];
+
+const CROWDED = FIELD_EMBED_CHARS.join("");
 
 const leaf = (id: string, type: LeafType, content: string, y: number, top: object = {}, props: object = {}): LeafObject =>
   ({ id, type, x: 20, y, rotation: 0, positionType: "FO", ...top, props: { ...ObjectRegistry[type].defaultProps, content, ...props } }) as LeafObject;
@@ -28,9 +31,9 @@ const DESIGNS: Record<string, { objects: LeafObject[]; variables: DesignVariable
   "a mixed field with a clock": { objects: [leaf("K1", "text", "K1 «b» «clock:Y»", 20)], variables: [a, b] },
   "a mixed field with a clock and one without": { objects: [leaf("K1", "text", "K1 «b» «clock:Y»", 20), leaf("K2", "text", "K2 «b»", 60)], variables: [a, b] },
   "a mixed QR code drawn as a graphic": { objects: [leaf("K1", "qrcode", "K1 «b»", 20, {}, { rotation: "R" })], variables: [a, b] },
-  "a mixed field beside a QR code drawn as a graphic that holds every embed character": { objects: [leaf("Q", "qrcode", "#@|%&?! «a»", 20, {}, { rotation: "R" }), leaf("K1", "text", "K1 «b»", 300)], variables: [a, b] },
+  "a mixed field beside a QR code drawn as a graphic that holds every embed character": { objects: [leaf("Q", "qrcode", `${CROWDED} «a»`, 20, {}, { rotation: "R" }), leaf("K1", "text", "K1 «b»", 300)], variables: [a, b] },
   "a mixed field with a clock beside one on the second label that holds every embed character": {
-    objects: [leaf("K1", "text", "K1 «u» «clock:Y»", 20), { ...leaf("X", "text", "#@|%&?! «a» «clock:Y»", 60), x: 430 }],
+    objects: [leaf("K1", "text", "K1 «u» «clock:Y»", 20), { ...leaf("X", "text", `${CROWDED} «a» «clock:Y»`, 60), x: 430 }],
     variables: [a, b, unbound],
   },
   "a mixed field with a clock on every label, whose variable no column fills": { objects: [leaf("K1", "text", "K1 «u» «clock:Y»", 20, { repeat: true })], variables: [a, b, unbound] },
@@ -158,8 +161,13 @@ describe("the warning for an empty value in a mixed field", () => {
     expect(details).toEqual(["b"]);
   });
 
+  it("names both fields that share no embed character", () => {
+    const objects = [leaf("K1", "text", "K1 @|%&?! «b»", 20), leaf("K2", "text", "K2 #|%&?! «b»", 60)];
+    expect(warned(one, {}, objects, emptyDefault, RECORDS["no empty cell"]!, "inline")).toEqual(["K1", "K2"]);
+  });
+
   it("stays silent where no embed character is free, since the field prints its markers as text", () => {
-    const literal = leaf("K1", "text", "K1 #@|%&?! «b»", 20);
+    const literal = leaf("K1", "text", `K1 ${CROWDED} «b»`, 20);
     const found = valueFindings([literal], [literal], [literal], { label: pageLabelConfig(one, {}), variables: emptyDefault, active: null, dataset: null, columnMapping: null }, () => ({ error: null, approximated: false }));
     expect(found.map((f) => f.kind)).toEqual(["markerArmFailed"]);
   });
@@ -175,7 +183,7 @@ describe("the warning for an empty value in a mixed field", () => {
 
   it("names the first label where an inverted field the short last print does not reach holds every embed character", () => {
     const across = pageLabelConfig({ widthMm: 100, heightMm: 150, dpmm: 8, labelsAcross: { count: 2, gapMm: 3, separate: true } }, {});
-    const inverted = { ...leaf("X", "text", "#@|%&?! «a» / «b» x", 120, {}, { rotation: "I" }), x: 742 };
+    const inverted = { ...leaf("X", "text", `${CROWDED} «a» / «b» x`, 120, {}, { rotation: "I" }), x: 742 };
     const objects = [leaf("K1", "text", "K1 «u» «clock:Y»", 20), inverted];
     const variables = [a, { ...b, defaultValue: "a fairly long default value" }, unbound];
     const rows = RECORDS["one record"]!;

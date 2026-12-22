@@ -49,6 +49,8 @@ interface MixedField {
   id: string;
   /** The data of the field as it writes it, every embed still in place. */
   payload: string;
+  /** The character the field marks its embeds with. */
+  embedChar: string;
   /** What the field embeds, by the number of the slot. */
   embeds: ReadonlyMap<number, Embed>;
   labelIndex: number;
@@ -62,8 +64,8 @@ interface MixedField {
 interface RowCtx {
   label: PageLabel;
   variables: readonly PrintedVariable[];
-  /** The character the label marks its embeds with. */
-  embedChar: string;
+  /** The character the fields of the row share for their embeds, where there is one. */
+  embedChar: string | undefined;
   asked: ReadonlySet<number>;
   embedOf: ReturnType<typeof embedForms>;
   probe: Pick<PrintedVariable, "id" | "name">;
@@ -72,8 +74,8 @@ interface RowCtx {
 const count = <T,>(all: readonly T[], one: T): number => all.filter((each) => each === one).length;
 
 /** The data of a mixed field for one print: every embed merged as the printer merges it, with the value of the print in the form of its slot. */
-function composedData(field: MixedField, embedChar: string, print: ActiveRow | null): string {
-  return field.payload.replace(embedPattern(embedChar), (embedded, slot: string) => {
+function composedData(field: MixedField, print: ActiveRow | null): string {
+  return field.payload.replace(embedPattern(field.embedChar), (embedded, slot: string) => {
     const embed = field.embeds.get(Number(slot));
     return embed ? embed.form.write(resolveVariableValue(embed.variable, print)) : embedded;
   });
@@ -82,7 +84,7 @@ function composedData(field: MixedField, embedChar: string, print: ActiveRow | n
 const asLoneBind = (leaf: LeafObject, name: string): LeafObject => ({ ...leaf, props: { ...leaf.props, content: markerOf(name) } }) as LeafObject;
 
 /** The mixed field a job sends as finished data. Undefined for any other leaf. */
-function mixedField(leaf: LeafObject, { label, variables, embedChar, asked, embedOf, probe }: RowCtx): MixedField | undefined {
+function mixedField(leaf: LeafObject, { label, variables, embedChar: ofRow, asked, embedOf, probe }: RowCtx): MixedField | undefined {
   const content = getObjectStringContent(leaf);
   // A counter and a shape write no field data a slot could hold.
   const data = content === undefined ? undefined : getEntry(leaf.type)?.fieldData(leaf, { label, variables });
@@ -93,21 +95,24 @@ function mixedField(leaf: LeafObject, { label, variables, embedChar, asked, embe
   if (hasClockMarkers(content)) return undefined;
   // A prompt and ^HV name the slot of the variable, which only a field that reads the slot declares.
   if (cls.refs.some((v) => v.prompt !== undefined || asked.has(v.fnNumber))) return undefined;
-  const payload = embeddedFieldData(data, variables, embedChar);
+  const embedded = embeddedFieldData(data, variables, ofRow);
+  if (embedded === undefined) return undefined;
+  const { payload, embedChar } = embedded;
   // A writer that rewrites a marker leaves no embed for its value.
   const typed = extractTemplateRefs(content);
   const written = [...payload.matchAll(embedPattern(embedChar))].map((m) => Number(m[1]));
   if (cls.refs.some((v) => count(written, v.fnNumber) !== count(typed, v.name))) return undefined;
   const embeds = new Map(cls.refs.map((variable) => [variable.fnNumber, { variable, form: embedOf(leaf, variable) }]));
-  const keyOf = (data: string): string => JSON.stringify([data, ...[...embeds.values()].map((embed) => embed.form.key)]);
+  // Equal data can mark its embeds with another character and so take other slots.
+  const keyOf = (data: string): string => JSON.stringify([data, ...[...embeds.values()].map((embed) => embed.form.key), embedChar]);
   const onFirstLabel = payload.replace(embedPattern(embedChar), (embedded, slot: string) => {
     const embed = embeds.get(Number(slot));
     return embed ? `${embedChar}${baseVariableOf(embed.variable).fnNumber}${embedChar}` : embedded;
   });
-  const field = { id: leaf.id, payload, embeds, labelIndex: Math.max(...cls.refs.map(labelIndexOf)), key: keyOf(payload), designKey: keyOf(onFirstLabel) };
+  const field = { id: leaf.id, payload, embedChar, embeds, labelIndex: Math.max(...cls.refs.map(labelIndexOf)), key: keyOf(payload), designKey: keyOf(onFirstLabel) };
   // A rotated QR code is drawn as a graphic once its data encodes, and a graphic reads no slot.
   const lone = asLoneBind(leaf, probe.name);
-  const holding = composedVariable(composedSlot(1, field.labelIndex), composedData(field, embedChar, null), probe);
+  const holding = composedVariable(composedSlot(1, field.labelIndex), composedData(field, null), probe);
   return getEntry(lone.type)?.fieldData(lone, { label, variables: [...variables, holding] }) === undefined ? undefined : field;
 }
 
@@ -133,7 +138,7 @@ function composing(mixed: readonly MixedField[], slotsLeft: number): MixedField[
 }
 
 /** The mixed fields of the row and the slots ^HV names. */
-function mixedFields(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[], embedChar: string): { mixed: MixedField[]; asked: ReadonlySet<number> } {
+function mixedFields(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[], embedChar: string | undefined): { mixed: MixedField[]; asked: ReadonlySet<number> } {
   const asked = new Set(fieldHostSlots(label.hostCommands ?? []));
   const ctx: RowCtx = { label, variables: row.variables, embedChar, asked, embedOf: embedForms(row.variables, readers), probe: freeNames(row)("composed", "composed") };
   // Sorted, so a slot stays the same whatever order the objects come in.
@@ -149,12 +154,12 @@ interface Held {
 }
 
 /** The row with every held leaf reading the variable that holds its finished data. */
-function holdingRow(label: PageLabel, row: PrintedRow, embedChar: string, held: readonly Held[]): PrintedRow {
+function holdingRow(label: PageLabel, row: PrintedRow, held: readonly Held[]): PrintedRow {
   const free = freeNames(row);
   const reading = new Map<string, PrintedVariable>();
   const holding = held.map(({ field, ids, number }) => {
     const name = defaultVariableName(number);
-    const variable = composedVariable(number, composedData(field, embedChar, null), free(name, name));
+    const variable = composedVariable(number, composedData(field, null), free(name, name));
     for (const id of ids) reading.set(id, variable);
     return variable;
   });
@@ -177,7 +182,6 @@ function holdingRow(label: PageLabel, row: PrintedRow, embedChar: string, held: 
 export function composedForRecall(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[], embedChar: string | undefined): RecallComposed {
   const data = new Map<number, (print: ActiveRow | null) => string>();
   const slots = new Map<string, number>();
-  if (embedChar === undefined) return { row, data, slots, readers };
   const { mixed } = mixedFields(label, row, readers, embedChar);
   if (mixed.length === 0) return { row, data, slots, readers };
   const sharing = new Map<number, Map<string, { field: MixedField; ids: string[] }>>();
@@ -190,17 +194,16 @@ export function composedForRecall(label: PageLabel, row: PrintedRow, readers: re
   }
   const held = [...sharing].flatMap(([labelIndex, onLabel]) => [...onLabel.values()].map((shared, at) => ({ ...shared, number: composedSlot(at + 1, labelIndex) })));
   for (const { field, ids, number } of held) {
-    data.set(number, (print) => composedData(field, embedChar, print));
+    data.set(number, (print) => composedData(field, print));
     for (const id of ids) slots.set(id, number);
   }
-  return { row: holdingRow(label, row, embedChar, held), data, slots, readers: readers.filter((leaf) => !slots.has(leaf.id)) };
+  return { row: holdingRow(label, row, held), data, slots, readers: readers.filter((leaf) => !slots.has(leaf.id)) };
 }
 
 /** The row of a block no recall fills: every mixed field writes its own finished data. `recalled` are the slots the recall of the format fills. */
 export function composedForBlock(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[], embedChar: string | undefined, recalled: ComposedSlots): BlockComposed {
   const writes = new Map<number, FdForm>();
   const plain = new Set<number>();
-  if (embedChar === undefined) return { row, writes, plain };
   const { mixed, asked } = mixedFields(label, row, readers, embedChar);
   // A block saves no slot, and the values of a print can give equal fields different data.
   const held = mixed.map((field) => {
@@ -214,5 +217,5 @@ export function composedForBlock(label: PageLabel, row: PrintedRow, readers: rea
     plain.add(number);
     return { field, ids: [field.id], number };
   });
-  return { row: holdingRow(label, row, embedChar, held), writes, plain };
+  return { row: holdingRow(label, row, held), writes, plain };
 }

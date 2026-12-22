@@ -230,7 +230,7 @@ describe("the FNC1 separator of GS1 DataBar Expanded", () => {
       const bar = back.objects.filter((o) => o.type === "gs1databar");
       expect((bar[0] as unknown as { props: { content: string } }).props.content, zpl).toBe(`17«field_1»10AB${GS1_GS}21X`);
       const first = generateZPL(LABEL, bar, back.variables);
-      expect(first, zpl).toContain("^FE@^FD17@1@10AB#21X^FS");
+      expect(first, zpl).toContain("^FE%^FD17%1%10AB#21X^FS");
       const again = parseSingle(first);
       expect(generateZPL(LABEL, again.objects.filter((o) => o.type === "gs1databar"), again.variables), zpl).toBe(first);
     }

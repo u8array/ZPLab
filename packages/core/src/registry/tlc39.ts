@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec } from "./transformHelpers";
 import { limitedSupportPreflight } from "../lib/barcodeScannability";
@@ -35,7 +35,7 @@ export const TLC39_PROP_SPECS: PropSpecs<Tlc39Props> = {
   rotation: ROTATION_SPEC,
 };
 
-const fieldData = (obj: { props: Tlc39Props }): FieldData => ({ content: obj.props.content });
+const fieldData = (obj: FieldSource<Tlc39Props>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
 
 export const tlc39: ObjectTypeCore<Tlc39Props> = {
   label: "TLC39",

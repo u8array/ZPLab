@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
-import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
+import type { FieldData, FieldSource, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import {
   DATAMATRIX_FD_ESCAPE,
@@ -78,10 +78,11 @@ export const DATAMATRIX_PROP_SPECS: PropSpecs<DataMatrixProps> = {
 };
 
 // GS1 data brings its own escape, and a raw byte would corrupt the element string.
-const fieldData = ({ props: p }: { props: DataMatrixProps }, ctx?: ZplEmitContext): FieldData => ({
+const fieldData = ({ props: p, embedChar }: FieldSource<DataMatrixProps>, ctx?: ZplEmitContext): FieldData => ({
   content: canonicalGs1Template(p, ctx?.variables),
   transform: dmGs1Form(p)?.write,
   resolveCtrl: CONTROL_CHARS && !p.gs1,
+  embedChar,
 });
 
 export const datamatrix: ObjectTypeCore<DataMatrixProps> = {

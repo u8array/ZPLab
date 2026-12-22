@@ -211,6 +211,8 @@ export function createCloseField(
   // ^FO/^FT z rides onto the leaf like the graphics handlers do; L is implicit.
   const pushLeaf = (o: LabelObject) => {
     if (s.field.justify === "R") o.fieldJustify = "R";
+    // The writer picks its own ^FE character, so a field keeps the one its embeds were read with.
+    if (embedded.size > 0) o.embedChar = s.format.embedChar;
     s.anchorById.set(o.id, [s.field.x, s.field.y]);
     objects.push(o);
   };

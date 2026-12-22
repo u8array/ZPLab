@@ -3,7 +3,7 @@ import type { PropSpecs } from '../types/propSpec';
 import { ROTATION_SPEC } from './rotation';
 import { TEXT_MODES } from './textMode';
 import type { FdForm, ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import { textFieldPos, fdFieldFor, resolveFontCmd } from "./zplHelpers";
 import { effectiveScale } from "./transformHelpers";
 import { decodeFbContent, encodeFbContent } from "../lib/fbContent";
@@ -116,7 +116,7 @@ function blockForm(p: TextProps): FdForm | undefined {
   return mode === "tb" ? { key: "tb", write: encodeTbContent, read: decodeTbContent } : undefined;
 }
 
-const fieldData = ({ props: p }: { props: TextProps }): FieldData => ({ content: p.content, encode: blockForm(p)?.write });
+const fieldData = ({ props: p, embedChar }: FieldSource<TextProps>): FieldData => ({ content: p.content, encode: blockForm(p)?.write, embedChar });
 
 export const text: ObjectTypeCore<TextProps> = {
   label: "Text",

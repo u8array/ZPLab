@@ -148,6 +148,33 @@ describe("open_in_app forwards the parsed design, not the raw envelope", () => {
   });
 });
 
+describe("the ^FE character an imported field keeps", () => {
+  const design = (embedChar: unknown) => ({
+    schemaVersion: 5,
+    label: { widthMm: 100, heightMm: 50, dpmm: 8 },
+    variables: [{ id: "var-1", name: "sku", fnNumber: 1, defaultValue: "S1" }],
+    pages: [{ objects: [{ id: "t", type: "text", x: 10, y: 10, rotation: 0, embedChar, props: { content: "ID «sku»" } }] }],
+  });
+
+  it.each(["<", "_"])("arms the field of a design file with %j", (embedChar) => {
+    expect(ok(exportZpl(design(embedChar))).zpl).toContain(`^FE${embedChar}^FDID ${embedChar}1${embedChar}^FS`);
+  });
+
+  it.each(["^", "~", ",", "1", "A", "^XZ", "<^XA", 7, null])("is not written from a design file as %j, and the writer picks its own", (embedChar) => {
+    expect(ok(exportZpl(design(embedChar))).zpl).toContain("^FE#^FDID #1#^FS");
+  });
+
+  it("is no key a draft or a patch sets", () => {
+    interface Drafted { designFile: { pages: { objects: Record<string, unknown>[] }[] } }
+    const object = { type: "text", x: 10, y: 10, props: { content: "x" }, embedChar: "<" };
+    const draft = ok(createDraft({ widthMm: 100, heightMm: 50, dpmm: 8, objects: [object as never] })) as Drafted;
+    const [leaf] = draft.designFile.pages[0]!.objects;
+    expect(leaf?.embedChar).toBeUndefined();
+    const patched = ok(patchDesign(draft.designFile, [{ op: "update", id: leaf?.id, embedChar: "<" } as never])) as Drafted;
+    expect(patched.designFile.pages[0]!.objects[0]?.embedChar).toBeUndefined();
+  });
+});
+
 describe("the envelope write path canonicalizes like its siblings", () => {
   it("drops fieldJustify C from a non-1D leaf in a design file", () => {
     const design = {
