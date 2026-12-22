@@ -2,7 +2,7 @@ import { editBounds, type PropSpecs } from '../types/propSpec';
 import { clamp, effectiveScale, moduleWidthSpec } from './transformHelpers';
 import type { LabelObjectBase } from '../types/LabelObject';
 import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
-import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
+import type { FieldData, FieldSource, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { moduleTooSmallPreflight } from '../lib/barcodeScannability';
 import { type ZplRotation, ROTATION_SPEC } from './rotation';
@@ -80,9 +80,10 @@ export function databarTemplateFd(p: Gs1DatabarProps, variables: readonly Variab
   return gs1ContentToDatabarFd(segs ? segmentsToContent(segs) : p.content);
 }
 
-const fieldData = ({ props: p }: { props: Gs1DatabarProps }, ctx?: ZplEmitContext): FieldData => ({
+const fieldData = ({ props: p, embedChar }: FieldSource<Gs1DatabarProps>, ctx?: ZplEmitContext): FieldData => ({
   content: databarTemplateFd(p, ctx?.variables),
   transform: expandedForm(p)?.write,
+  embedChar,
 });
 
 export const gs1databar: ObjectTypeCore<Gs1DatabarProps> = {

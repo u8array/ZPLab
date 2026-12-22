@@ -10,6 +10,7 @@ import { patchDesign, patchDesignShape } from "./patchOps.js";
 import { ObjectRegistry } from "@zplab/core/registry";
 import { demoLabel, textObject } from "./testing";
 import { serializeDesign } from "@zplab/core/lib/designFile";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 
 /** Assert a tool succeeded and narrow away the ToolError branch. */
 function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
@@ -1343,7 +1344,7 @@ describe("marker value checks the app runs", () => {
     const r = ok(
       createDraft({
         widthMm: 100, heightMm: 80, dpmm: 8,
-        objects: [{ type: "text", id: "a", x: 10, y: 10, props: { content: "#@$%&*+=?!:;| «v1»", fontHeight: 30 } }],
+        objects: [{ type: "text", id: "a", x: 10, y: 10, props: { content: `${FIELD_EMBED_CHARS.join("")} «v1»`, fontHeight: 30 } }],
         variables: [{ name: "v1", defaultValue: "AAA" }],
       }),
     );

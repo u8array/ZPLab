@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computePreflight, markerValueFindings, suppressPristineEmpty, type PreflightFinding } from "@zplab/core/lib/preflight";
 import { getEntry } from "@zplab/core/registry";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import type { ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { LeafObject } from "@zplab/core/registry";
@@ -916,6 +917,25 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
       { label, variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
   });
 
+  const besideCrowded = (field: (crowded: string) => LeafObject, other: LeafObject = code128("c", "A«batch»B", false)): string[] => {
+    const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "X~Y" }];
+    const leaves = [other, field(FIELD_EMBED_CHARS.join(""))];
+    return markerValueFindings(leaves, { label, variables: dirty, dataset: null, columnMapping: null }).map((f) => `${f.objectId} ${f.kind}`);
+  };
+
+  it("stays quiet at a Code 128 beside a field whose data leaves no ^FE character", () => {
+    expect(besideCrowded((crowded) => text("t", `${crowded} «batch»`))).toEqual(["t markerArmFailed"]);
+  });
+
+  it("warns at a Code 128 beside such a field that kept the character of its source", () => {
+    expect(besideCrowded((crowded) => ({ ...text("t", `${crowded} «batch» x-`), embedChar: "-" }))).toEqual(["c markerValueUnsafe", "t markerArmFailed"]);
+  });
+
+  it("stays quiet at a QR code bound alone beside a field whose data leaves no ^FE character", () => {
+    const qr = { id: "q", type: "qrcode", x: 0, y: 0, rotation: 0, props: { content: "«batch»", magnification: 3, errorCorrection: "M", model: 2, rotation: "N" } } as LabelObject as LeafObject;
+    expect(besideCrowded((crowded) => text("t", `${crowded} «batch»`), qr)).toEqual(["t markerArmFailed"]);
+  });
+
   it("flags a > before an invocation char too (unfixable by escaping)", () => {
     // code128PlainFd leaves `>5` alone, but the firmware still reads it as a
     // CODE C switch; the warning must not use the escape delta as its test.
@@ -967,6 +987,29 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     // embed pick nor warn (it exports as a Code 128 invocation).
     const chips = markerValueFindings([code128("c", "#@|%&?!«ctrl:TAB»", false)], deps);
     expect(chips.some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
+  it("warns at the mixed field whose own data leaves no ^FE character and at no other field", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const out = markerValueFindings([text("a", `${crowded} «batch»`), text("b", "#@|%&?! «batch»")], deps);
+    expect(out.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["a"]);
+  });
+
+  it("stays quiet at a field that kept a ^FE character from its source", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const out = markerValueFindings([{ ...text("a", `${crowded} «batch»`), embedChar: "<" }], deps);
+    expect(out.some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
+  it("stays quiet at a rotated QR code whose data holds every ^FE character", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const rotated = { id: "q", type: "qrcode", x: 0, y: 0, rotation: 0, props: { content: `${crowded} «batch»`, magnification: 3, errorCorrection: "M", model: 2, rotation: "R" } } as LabelObject as LeafObject;
+    expect(markerValueFindings([rotated], deps).some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
+  it("stays quiet at a field with a clock that names no variable", () => {
+    const out = markerValueFindings([text("a", ")]};/.'\"` «clock:Y»")], deps);
+    expect(out.some((f) => f.kind === "markerArmFailed")).toBe(false);
   });
 
   it("stays quiet when the whole-field emit protects the value (plan modes)", () => {

@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { exportZpl, importZpl } from "./tools";
 import { exportZplInputSchema, INSIDE_DESIGN_FILE, schemaToolError, strictInput } from "./boundary";
 import { textObject } from "./testing";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import { GS1_AI_SPECS, gs1SeparatorFollows, isVariableKind } from "@zplab/core/lib/gs1";
 
 function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
@@ -14,6 +15,8 @@ function refused<T extends { ok: boolean }>(r: T): Extract<T, { ok: false }> {
   expect(r.ok, JSON.stringify(r)).toBe(false);
   return r as Extract<T, { ok: false }>;
 }
+
+const CROWDED = FIELD_EMBED_CHARS.join("");
 
 const design = (objects: unknown[], variables: unknown[] = [{ name: "lot", defaultValue: "A1" }], label: object = {}) => ({
   schemaVersion: 6,
@@ -208,10 +211,10 @@ describe("what a placeholder export leaves as it was", () => {
   const lot = (defaultValue: string) => [{ name: "lot", defaultValue }];
 
   it("leaves out the warning that no embed char is free for ^FE", () => {
-    const { normal, filled } = warningsOf(design([textObject("m", "#@|%&?! «lot»")]));
+    const { normal, filled } = warningsOf(design([textObject("m", `${CROWDED} «lot»`)]));
     expect(normal).toContain("markerArmFailed: ");
     expect(filled).toEqual([]);
-    expect(ok(exportZpl(design([textObject("m", "#@|%&?! «lot»")]), { placeholders: {} })).zpl).toContain("^FD#@|%&?! {{lot}}^FS");
+    expect(ok(exportZpl(design([textObject("m", `${CROWDED} «lot»`)]), { placeholders: {} })).zpl).toContain(`^FD${CROWDED} {{lot}}^FS`);
   });
 
   it("leaves out the warning about a shared ^FN slot that emits unescaped", () => {

@@ -5,7 +5,8 @@ import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
 import type { ClockResolveCtx, CtrlParity } from '../lib/markerResolve';
-import { withChipPass } from './zplHelpers';
+import { lacksEmbedChar, withChipPass } from './zplHelpers';
+import type { LabelConfig } from '../types/LabelConfig';
 import type { Variable } from '../types/Variable';
 import { rotatedQrGraphic } from '../lib/qrGraphic';
 
@@ -194,9 +195,30 @@ export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: num
   return rowSerialProps(leaf.props, rowSeedOf(leaf), labelIndex, labelCount);
 }
 
-/** Whether the leaf takes a slot for a variable it names. A counter sends its seed with ^SN or ^SF, and a rotated QR code is drawn as a graphic. */
-export function takesSlot(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
+/** Whether the data of a mixed field leaves it no character to arm ^FE with, so its markers print as typed. */
+export function embedsUnarmed(leaf: LeafObject, variables: readonly Variable[]): boolean {
+  const content = (leaf.props as { content?: unknown }).content;
+  if (typeof content !== "string" || !hasTemplateMarkers(content)) return false;
+  const judged = unarmedOf.get(leaf);
+  if (judged?.variables === variables) return judged.unarmed;
+  // Field data reads the label for the clock of a rotated QR code alone.
+  const data = getEntry(leaf.type)?.fieldData(leaf as never, { label: {} as LabelConfig, variables });
+  const unarmed = data !== undefined && lacksEmbedChar(data, variables);
+  unarmedOf.set(leaf, { variables, unarmed });
+  return unarmed;
+}
+
+/** The value findings ask every leaf several times, and each answer recomputes the field data of the leaf. */
+const unarmedOf = new WeakMap<LeafObject, { variables: readonly Variable[]; unarmed: boolean }>();
+
+/** Whether the leaf writes its content as field data. A counter sends its seed with ^SN or ^SF, and a rotated QR code is drawn as a graphic. */
+export function writesField(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
   return getEntry(leaf.type)?.serialSeedOf?.(leaf.props) === undefined && !rotatedQrGraphic(leaf, variables, clock);
+}
+
+/** Whether the leaf takes a slot for a variable it names. A mixed field that finds no ^FE character takes one only through the bytes of its source. */
+export function takesSlot(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
+  return writesField(leaf, variables, clock) && (leaf.embedChar !== undefined || !embedsUnarmed(leaf, variables));
 }
 
 export const RAW_FORM = "raw";

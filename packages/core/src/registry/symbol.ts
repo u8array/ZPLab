@@ -1,7 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import { ROTATION_SPEC } from './rotation';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import type { FieldData } from '../types/ZplEmit';
+import type { FieldData, FieldSource } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import { commitRotatedWidthHeightTransform } from './transformHelpers';
 import type { ZplRotation } from './rotation';
@@ -72,7 +72,7 @@ export function symbolCodeOf(p: SymbolProps): SymbolCode {
 }
 
 // A ^FN the parser bound to the field rides in `content` as its marker, so the slot round-trips.
-const fieldData = ({ props: p }: { props: SymbolProps }): FieldData => ({ content: (p as { content?: string }).content ?? p.symbol });
+const fieldData = ({ props: p, embedChar }: FieldSource<SymbolProps>): FieldData => ({ content: (p as { content?: string }).content ?? p.symbol, embedChar });
 
 export const symbol: ObjectTypeCore<SymbolProps> = {
   label: 'Symbol',

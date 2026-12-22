@@ -17,7 +17,7 @@ import { sanitiseLoadedVariables } from '@zplab/core/lib/loadedVariables';
 import { insertReverseBackingBoxes, pageNeedsReverseBacking } from '@zplab/core/lib/reverseBacking';
 import { dropLegacyFontBindings } from '@zplab/core/lib/customFonts';
 import { removeVariables } from '@zplab/core/lib/variableRemoval';
-import { pinBareFontDriveLeaf, reconstructLegacyHeads, recordLegacySlots } from '@zplab/core/lib/designFile';
+import { pinBareFontDriveLeaf, reconstructLegacyHeads, recordLegacyReads } from '@zplab/core/lib/designFile';
 import type { DesignFilePage } from '@zplab/core/lib/designFile';
 import type { CustomFontMapping, JmDensity, LabelConfig } from '@zplab/core/types/LabelConfig';
 import { findObjectById, type LabelObject, type Page } from '@zplab/core/types/Group';
@@ -386,7 +386,7 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
   if (Array.isArray(s.pages)) {
     const label = s.label as { jmDensity?: JmDensity; dpmm?: number } | undefined;
     reconstructLegacyHeads(s.pages as DesignFilePage[], label);
-    recordLegacySlots(s.pages as DesignFilePage[], label?.dpmm);
+    recordLegacyReads(s.pages as DesignFilePage[], label?.dpmm);
   }
 
   // Unconditional like the head latch: marker-safe names and unique ^FN slots on every rehydrate.
@@ -564,7 +564,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 23,
+      version: 24,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,

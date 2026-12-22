@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ObjectRegistry, type LeafObject, type LeafType } from "../registry";
 import { pageLabelConfig, type LabelObject } from "../types/Group";
 import { COMPOSED_SLOTS, type DesignVariable } from "../types/Variable";
+import { FIELD_EMBED_CHARS } from "../types/embedChar";
 import { generateBatchZpl, generateMultiPageZPL, generateStoredFormatBlock, generateZPL, storedFormatSlotVariables } from "./zplGenerator";
 import { importZplText } from "./zplImportService";
 
 const label = { widthMm: 100, heightMm: 150, dpmm: 8 };
+const CROWDED = FIELD_EMBED_CHARS.join("");
+
 const leaf = (id: string, type: LeafType, content: string, extra: object = {}, y = 20, rest: object = {}): LeafObject =>
   ({ id, type, x: 20, y, rotation: 0, positionType: "FO", props: { ...ObjectRegistry[type].defaultProps, content, ...extra }, ...rest }) as LeafObject;
 const a: DesignVariable = { id: "a", name: "a", fnNumber: 1, defaultValue: "a0" };
@@ -27,6 +30,21 @@ describe("a batch under its own path sends a mixed field as its finished data", 
     expect(format).toContain(`${TAG_FIELD}^FN8001^FS`);
     expect(first).toEqual(recall("^FN8001^FDTag: a1 / b1^FS"));
     expect(second).toEqual(recall("^FN8001^FDTag: a2 / ^FS"));
+  });
+
+  it("composes two fields that mark their embeds with a character each field's own data leaves free", () => {
+    const first = leaf("m1", "text", "@|%&?! «a»");
+    const second = leaf("m2", "text", "#|%&?! «b»", {}, 100);
+    const [format, recalled] = blocksOf(batch([first, second], [["a1", "b1"]]));
+    expect(format?.join("\n")).not.toContain("^FE");
+    expect(recalled).toEqual(recall("^FN8001^FD#|%&?! b1^FS", "^FN8002^FD@|%&?! a1^FS"));
+  });
+
+  it("gives two fields a slot each where their data reads the same and each marks its embed with its own character", () => {
+    const first = leaf("m1", "text", "«a»@2@ |%&?!");
+    const second = leaf("m2", "text", "#1#«b» |%&?!", {}, 100);
+    const [, recalled] = blocksOf(batch([first, second], [["a1", "b1"]]));
+    expect(recalled?.filter((line) => line.startsWith("^FN")).map((line) => line.replace(/^\^FN\d+/, "")).sort()).toEqual(["^FD#1#b1 |%&?!^FS", "^FDa1@2@ |%&?!^FS"]);
   });
 
   it("gives two mixed fields the same slots in both orders of the objects", () => {
@@ -237,13 +255,13 @@ describe("a mixed field a batch that stores its format leaves on ^FE", () => {
     expect(first).toEqual(recall("^FN1^FDa1^FS", "^FN2^FDb1^FS", "^FN8001^FDTag: a1 / b1^FS"));
   });
 
-  it("is every mixed field of a label that has no character free to mark an embed", () => {
-    const crowded = leaf("crowded", "text", "#@|%&?! «a»", {}, 100);
-    const literal = `${TAG_FIELD}^FDTag: «a» / «b»^FS`;
+  it("is a field whose data leaves no character free, which prints its markers as typed while the batch composes the field beside it", () => {
+    const crowded = leaf("crowded", "text", `${CROWDED} «a»`, {}, 100);
+    const literal = `^FO20,105${TEXT}^FD${CROWDED} «a»^FS`;
     const [format, first] = blocksOf(batch([tagText, crowded], [["a1", "b1"]]));
-    expect(format).toEqual(expect.arrayContaining([literal, `^FO20,105${TEXT}^FD#@|%&?! «a»^FS`]));
-    expect(first).toEqual(recall());
-    expect(generateMultiPageZPL(label, [{ objects: [tagText, crowded] }], [a, b]).split("\n")).toContain(literal);
+    expect(format).toEqual(expect.arrayContaining([`${TAG_FIELD}^FN8001^FS`, literal]));
+    expect(first).toEqual(recall("^FN8001^FDTag: a1 / b1^FS"));
+    expect(generateMultiPageZPL(label, [{ objects: [tagText, crowded] }], [a, b]).split("\n")).toEqual(expect.arrayContaining([`${TAG_FIELD}^FE#^FDTag: #1# / #2#^FS`, literal]));
   });
 
   it.each<[string, number, LabelObject[], number]>([
@@ -367,6 +385,13 @@ describe("a short row of labels across carries the data of a mixed field itself"
     const short = blocksOf(job([lone, mixedText], ["v00"])).at(-1) ?? [];
     expect(short).toContain(`^FO20,405${TEXT}^FDL000 v00^FS`);
     expect(short.join("\n")).not.toMatch(/\^FN8\d{3}|\^FE/);
+  });
+
+  it("writes the finished text of two fields that share no embed character", () => {
+    const first = leaf("m1", "text", "@|%&?! «v0»", {}, 400, { repeat: true });
+    const second = leaf("m2", "text", "#|%&?! «v0»", {}, 500, { repeat: true });
+    const short = blocksOf(job([first, second], ["v00", "v01", "v02"])).at(-1) ?? [];
+    expect(short).toEqual(expect.arrayContaining([`^FO20,405${TEXT}^FD@|%&?! v02^FS`, `^FO20,505${TEXT}^FD#|%&?! v02^FS`]));
   });
 
   it("writes the fixed text of the field where the value is empty", () => {

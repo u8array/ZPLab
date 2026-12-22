@@ -1,11 +1,11 @@
-import { takesSlot, type LeafObject } from "../registry";
+import { embedsUnarmed, takesSlot, type LeafObject } from "../registry";
 import { exportableLeaves } from "../types/Group";
 import type { PageLabel } from "../types/LabelConfig";
 import { baseVariableOf, type PrintedVariable } from "../types/Variable";
 import type { PrintedRow } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
 import { classifyField } from "./variableField";
-import { embedCharOf, writtenRows, type PageJob, type WrittenRow } from "./zplGenerator";
+import { writtenRows, type PageJob, type WrittenRow } from "./zplGenerator";
 
 interface EmbedValues {
   /** The cells a batch sends for the variable, one for each print that reaches its label. Undefined where no column fills it. */
@@ -20,7 +20,7 @@ interface EmbedValues {
 function embedded(row: PrintedRow): { leaf: LeafObject; refs: PrintedVariable[] }[] {
   return exportableLeaves(row.objects).flatMap((leaf) => {
     const content = getObjectStringContent(leaf);
-    if (content === undefined || !takesSlot(leaf, row.variables)) return [];
+    if (content === undefined || !takesSlot(leaf, row.variables) || embedsUnarmed(leaf, row.variables)) return [];
     const cls = classifyField(content, row.variables);
     return cls.kind === "template" && cls.refs.length > 0 ? [{ leaf, refs: cls.refs }] : [];
   });
@@ -47,7 +47,6 @@ export function emptyEmbedRefs(
     short: (v) => (shortLabels > 0 ? batchSends(v, fullPrints) : []),
   };
   for (const { row, block } of writtenRows(label, { objects, variables }, job, shortLabels || undefined)) {
-    if (embedCharOf(label, row) === undefined) continue;
     const sendsEmpty = new Map<PrintedVariable, boolean>();
     for (const { leaf, refs } of embedded(row)) {
       for (const v of refs) {

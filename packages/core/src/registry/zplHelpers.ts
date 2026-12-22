@@ -1,7 +1,8 @@
 import type { LabelObjectBase } from "../types/LabelObject";
 import type { FieldData, ZplEmitContext } from "../types/ZplEmit";
 import { isLoneMarker, markerRe, type Variable } from "../types/Variable";
-import { hasTemplateMarkers, markersToEmbeds } from "../lib/fnTemplate";
+import { embedPattern, extractTemplateRefs, hasTemplateMarkers, leavesEmbedCharFree, markersToEmbeds, mayLackEmbedChar, ownEmbedChar } from "../lib/fnTemplate";
+import { keepableEmbedChar } from "../types/embedChar";
 import { hostPlaceholderFd, patternEdgeCount, type HostPlaceholderFieldRefusal, type HostPlaceholderPattern } from "../lib/hostPlaceholder";
 import { err, ok, type Result } from "../lib/result";
 import { hasClockMarkers, markersToTokens } from "../lib/fcTemplate";
@@ -302,20 +303,46 @@ export function fillsOneSlot(content: string, ctx?: ZplEmitContext): boolean {
 
 const unchanged = (s: string): string => s;
 
+/** The character a field arms ^FE with: the one its source used, else the one of its page, else the one the writer picks by itself for its data. */
+function fieldEmbedChar(content: string, data: FieldData, variables: readonly Variable[], ofPage?: string, clockChars?: ZplEmitContext["clockChars"]): string | undefined {
+  const known = knownNames(variables);
+  if (keptCharHolds(content, data, variables, known)) return data.embedChar;
+  // The page judged the data ahead of the block encoding, which can write the character.
+  return ofPage !== undefined && !content.includes(ofPage) ? ofPage : ownEmbedChar(content, known, data.resolveCtrl === true, clockChars);
+}
+
+/** Whether a field arms ^FE again with the character its source used. Its data has to leave the character free, and its transform may add none and break no embed. */
+function keptCharHolds(content: string, data: FieldData, variables: readonly Variable[], known: (name: string) => boolean): boolean {
+  const kept = data.embedChar;
+  // The page picks its clock characters without knowing the kept character, and can give a clock of the field the same.
+  if (kept === undefined || hasClockMarkers(content)) return false;
+  if (!keepableEmbedChar(kept) || !leavesEmbedCharFree(kept, content, known, data.resolveCtrl === true)) return false;
+  if (!data.transform) return true;
+  const embeds = embedPattern(kept);
+  const { payload } = markersToEmbeds(content, variables, kept);
+  const written = data.transform(data.resolveCtrl ? resolveControlMarkers(payload) : payload);
+  return written.match(embeds)?.length === payload.match(embeds)?.length && !written.replace(embeds, '').includes(kept);
+}
+
+function knownNames(variables: readonly Variable[]): (name: string) => boolean {
+  const names = new Set(variables.map((v) => v.name));
+  return (name) => names.has(name);
+}
+
+type ArmingContext = Pick<ZplEmitContext, "variables" | "embedChar" | "clockChars" | "placeholderExport">;
+
 /** The arming and the payload of a field that fills no slot of its own. */
-function armedPayload(content: string, data: FieldData, ctx?: Pick<ZplEmitContext, "variables" | "embedChar" | "clockChars">): { arm: string; payload: string } {
-  // Template path: arm ^FE/^FC on this field (absent ctx delim = templates not
-  // emittable, so content stays literal). Firmware scopes both armings to the
-  // ^FD they precede, even for default chars (spec p.189/191; ZD230-verified:
-  // without them embeds and clock tokens print literally).
+function armedPayload(content: string, data: FieldData, ctx?: ArmingContext): { arm: string; payload: string; embedChar?: string } {
+  // Firmware scopes both armings to the ^FD they precede (spec p.189/191; ZD230-verified).
   let payload = content;
   let arm = '';
-  if (ctx?.variables && ctx.embedChar && hasTemplateMarkers(payload)) {
+  const embedChar = ctx?.variables && !ctx.placeholderExport && hasTemplateMarkers(payload) ? fieldEmbedChar(payload, data, ctx.variables, ctx.embedChar, ctx.clockChars) : undefined;
+  if (ctx?.variables && embedChar !== undefined) {
     // Arm ^FE only when a marker actually became an embed: hasTemplateMarkers
     // also matches non-variable «...» spans (e.g. clock markers), which
     // markersToEmbeds leaves untouched.
-    const { payload: next, referencedFnNumbers } = markersToEmbeds(payload, ctx.variables, ctx.embedChar);
-    if (referencedFnNumbers.size > 0) arm = `^FE${ctx.embedChar}`;
+    const { payload: next, referencedFnNumbers } = markersToEmbeds(payload, ctx.variables, embedChar);
+    if (referencedFnNumbers.size > 0) arm = `^FE${embedChar}`;
     payload = next;
   }
   if (ctx?.clockChars && hasClockMarkers(payload)) {
@@ -324,12 +351,20 @@ function armedPayload(content: string, data: FieldData, ctx?: Pick<ZplEmitContex
   }
   // Byte before transform, as at withChipPass.
   if (data.resolveCtrl && hasControlMarkers(payload)) payload = resolveControlMarkers(payload);
-  return { arm, payload: (data.transform ?? unchanged)(payload) };
+  return { arm, payload: (data.transform ?? unchanged)(payload), embedChar };
 }
 
-/** The data of a mixed field with its ^FE embeds in place, each marked by `embedChar`. */
-export function embeddedFieldData(data: FieldData, variables: readonly Variable[], embedChar: string): string {
-  return armedPayload((data.encode ?? unchanged)(data.content), data, { variables, embedChar }).payload;
+/** The data of a mixed field with its ^FE embeds in place and the character that marks them. */
+export function embeddedFieldData(data: FieldData, variables: readonly Variable[], ofPage: string | undefined): { payload: string; embedChar: string } | undefined {
+  const { payload, embedChar } = armedPayload((data.encode ?? unchanged)(data.content), data, { variables, embedChar: ofPage });
+  return embedChar === undefined ? undefined : { payload, embedChar };
+}
+
+/** Whether the data of a field leaves no character free for ^FE. */
+export function lacksEmbedChar(data: FieldData, variables: readonly Variable[]): boolean {
+  const content = (data.encode ?? unchanged)(data.content);
+  if (!mayLackEmbedChar(content)) return false;
+  return extractTemplateRefs(content).some(knownNames(variables)) && fieldEmbedChar(content, data, variables) === undefined;
 }
 
 /** The payload of a field before a marker is replaced. */

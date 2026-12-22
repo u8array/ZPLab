@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { commitStacked2DTransform, moduleWidthSpec } from "./transformHelpers";
 import { moduleTooSmallPreflight } from "../lib/barcodeScannability";
@@ -29,7 +29,7 @@ export const PDF417_PROP_SPECS: PropSpecs<Pdf417Props> = {
   rotation: ROTATION_SPEC,
 };
 
-const fieldData = (obj: { props: Pdf417Props }): FieldData => ({ content: obj.props.content, resolveCtrl: CONTROL_CHARS });
+const fieldData = (obj: FieldSource<Pdf417Props>): FieldData => ({ content: obj.props.content, resolveCtrl: CONTROL_CHARS, embedChar: obj.embedChar });
 
 export const pdf417: ObjectTypeCore<Pdf417Props> = {
   label: "PDF417",

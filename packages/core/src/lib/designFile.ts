@@ -8,17 +8,19 @@ import { LABEL_MARK, unmarkedString } from "../types/LabelMark";
 import {
   variableSchema,
   columnMappingSchema,
+  markerRe,
   type Variable,
   type ColumnMapping,
 } from "../types/Variable";
 import { dbSourceRefSchema, type DbSourceRef } from "../types/DataSource";
 import type { LabelObject } from "../types/Group";
-import { pageHostCommands, withoutRepeat } from "../types/Group";
+import { getAllLeaves, pageHostCommands, withoutRepeat } from "../types/Group";
 import { blockOverlaySchema, overlayText, type BlockOverlay, type FieldSlots, type OverlaySegment } from "./zplOverlay/overlay";
 import { parseZPL } from "./zplParser";
 import { reconstructLegacyBlockHeads, storedFormatPathOf } from "./zplHeadScan";
 import { visitLeavesInPages, foldSerialLeaf, fixTlc39SlotsLeaf, bindSingleMarkerLeaf, migrateGs1DatabarLeaf, safeUniqueNameById } from "./objectTree";
 import { sanitiseLoadedVariables } from "./loadedVariables";
+import { getObjectStringContent } from "./variableBinding";
 import { insertReverseBackingBoxes, pageNeedsReverseBacking } from "./reverseBacking";
 import { ok, err } from "./result";
 import { schemaIssues } from "./schemaIssues";
@@ -156,7 +158,7 @@ export function parseDesignFile(text: string): DesignFileResult {
   if (parsed.success) {
     const pages = parsed.data.pages as unknown as DesignFilePage[];
     reconstructLegacyHeads(pages, parsed.data.label);
-    recordLegacySlots(pages, parsed.data.label.dpmm);
+    recordLegacyReads(pages, parsed.data.label.dpmm);
     sanitizeRfidEpc(parsed.data.label);
     const variables = parsed.data.variables ?? [];
     const repaired = sanitiseLoadedVariables(variables, pages);
@@ -289,25 +291,123 @@ function linkedFields(overlay: BlockOverlay): { at: number; field: LinkedField }
   });
 }
 
-/** Overlays saved before the parser recorded slots get the record the parser reads off their own bytes. */
-export function recordLegacySlots(pages: Pick<DesignFilePage, "overlay">[], dpmm?: number): void {
-  for (const page of pages) {
-    const overlay = page.overlay;
-    if (!overlay || overlay.bareSlots !== undefined) continue;
-    // A block cut at its ^XA opens under the prefix chars its head recorded.
-    const prefix = overlay.head?.at === "^XA".length ? overlay.head : undefined;
-    const parsed = parseZPL(overlayText(overlay), dpmm, { captureOverlay: true, prefix }).pages[0]?.overlay;
-    if (!parsed) continue;
-    const kept = linkedFields(overlay);
-    const read = linkedFields(parsed);
-    if (read.length !== kept.length || read.some((r, i) => r.at !== kept[i]?.at || r.field.text !== kept[i]?.field.text)) continue;
-    const slots = new Map<OverlaySegment, FieldSlots | undefined>(kept.map((k, i) => [k.field, read[i]?.field.slots]));
-    const segments = overlay.segments.map((segment) => {
-      const named = slots.get(segment);
-      return named ? { ...segment, slots: named } : segment;
-    });
-    page.overlay = { ...overlay, segments, bareSlots: parsed.bareSlots ?? [], ...(parsed.filledSlots ? { filledSlots: parsed.filledSlots } : {}) };
+interface RereadOverlay {
+  overlay: BlockOverlay;
+  objects: readonly LabelObject[];
+  /** Each linked field of the saved overlay beside the one the parser reads. */
+  fields: { kept: LinkedField; read: LinkedField }[];
+}
+
+type ParsedPage = ReturnType<typeof parseZPL>["pages"][number];
+
+/** A page the parser read, with each linked field of the saved overlay beside its own. Undefined where the two link other fields. */
+function besideSaved(overlay: BlockOverlay, page: ParsedPage | undefined): RereadOverlay | undefined {
+  if (!page?.overlay) return undefined;
+  const kept = linkedFields(overlay);
+  const read = linkedFields(page.overlay);
+  if (read.length !== kept.length || read.some((r, i) => r.at !== kept[i]?.at || r.field.text !== kept[i]?.field.text)) return undefined;
+  const fields = kept.flatMap((k, i) => {
+    const r = read[i];
+    return r ? [{ kept: k.field, read: r.field }] : [];
+  });
+  return { overlay: page.overlay, objects: page.objects, fields };
+}
+
+function parsedOverlays(run: readonly BlockOverlay[], dpmm?: number): ParsedPage[] {
+  // A block cut at its ^XA opens under the prefix chars its head recorded.
+  const head = run[0]?.head;
+  const prefix = head?.at === "^XA".length ? head : undefined;
+  return parseZPL(run.map(overlayText).join(""), dpmm, { captureOverlay: true, prefix }).pages;
+}
+
+type Leaves = ReadonlyMap<string, LabelObject>;
+
+/** The content of a leaf without the names in its markers, which the import and the user rename. */
+const contentShape = (leaf: LabelObject | undefined): string | undefined => (leaf ? getObjectStringContent(leaf)?.replace(markerRe(), "«»") : undefined);
+
+/** The content a read gives each linked leaf of a page, by the id of the saved leaf. */
+function shapesBySavedLeaf(page: RereadOverlay | undefined): Map<string, string | undefined> {
+  const read = new Map((page?.objects ?? []).map((o) => [o.id, o]));
+  return new Map((page?.fields ?? []).map(({ kept, read: field }) => [kept.objectId, contentShape(read.get(field.objectId))]));
+}
+
+/** Whether the saved leaves show that the import read the page in the stream. One leaf holds the content only that read gives, and none the content only the read alone gives. */
+function savedAsInStream(inStream: RereadOverlay | undefined, alone: RereadOverlay | undefined, leaves: Leaves): boolean {
+  if (!inStream || !alone) return inStream !== undefined;
+  const lone = shapesBySavedLeaf(alone);
+  let shown = false;
+  for (const [id, streamed] of shapesBySavedLeaf(inStream)) {
+    const saved = contentShape(leaves.get(id));
+    if (saved === undefined || (saved === streamed) === (saved === lone.get(id))) continue;
+    if (saved !== streamed) return false;
+    shown = true;
   }
+  return shown;
+}
+
+/** The page the parser reads off the bytes of each overlay. */
+function rereadOverlays(pages: readonly { overlay?: BlockOverlay; leaves: Leaves; legacy: boolean }[], dpmm?: number): (RereadOverlay | undefined)[] {
+  const reread: (RereadOverlay | undefined)[] = [];
+  let run: { overlay: BlockOverlay; leaves: Leaves; legacy: boolean }[] = [];
+  const close = (): void => {
+    // A format opens in the state the one before it left, so overlays in a row are read as one stream.
+    const stream = run.length > 1 && run.some(({ legacy }) => legacy) ? parsedOverlays(run.map(({ overlay }) => overlay), dpmm) : [];
+    const together = stream.length === run.length ? stream : [];
+    reread.push(
+      ...run.map(({ overlay, leaves, legacy }, i) => {
+        if (!legacy) return undefined;
+        const alone = besideSaved(overlay, parsedOverlays([overlay], dpmm)[0]);
+        const inStream = besideSaved(overlay, together[i]);
+        // The saved leaves are the record of the import. A page the user put behind another import was read alone.
+        return savedAsInStream(inStream, alone, leaves) ? inStream : alone;
+      }),
+    );
+    run = [];
+  };
+  for (const { overlay, leaves, legacy } of pages) {
+    if (overlay) {
+      run.push({ overlay, leaves, legacy });
+      continue;
+    }
+    close();
+    reread.push(undefined);
+  }
+  close();
+  return reread;
+}
+
+/** A page saved before the parser recorded slots or the import kept ^FE characters gets what the parser reads off the bytes of its overlay. */
+export function recordLegacyReads(pages: Pick<DesignFilePage, "overlay" | "objects">[], dpmm?: number): void {
+  const leavesOf: Leaves[] = pages.map((page) => new Map(getAllLeaves(page.objects).map((leaf) => [leaf.id, leaf])));
+  const charless = (i: number, field: LinkedField): boolean => {
+    const leaf = leavesOf[i]?.get(field.objectId);
+    return leaf !== undefined && leaf.embedChar === undefined && (field.slots?.embeds?.length ?? 0) > 0;
+  };
+  const legacy = (overlay: BlockOverlay | undefined, i: number): boolean =>
+    overlay !== undefined && (overlay.bareSlots === undefined || linkedFields(overlay).some(({ field }) => charless(i, field)));
+  const reread = rereadOverlays(pages.map((page, i) => ({ overlay: page.overlay, leaves: leavesOf[i] ?? new Map(), legacy: legacy(page.overlay, i) })), dpmm);
+  pages.forEach((page, i) => {
+    const overlay = page.overlay;
+    const parsed = reread[i];
+    if (!overlay || !parsed) return;
+    const slotless = overlay.bareSlots === undefined;
+    if (slotless) {
+      const slots = new Map<OverlaySegment, FieldSlots | undefined>(parsed.fields.map(({ kept, read }) => [kept, read.slots]));
+      const segments = overlay.segments.map((segment) => {
+        const named = slots.get(segment);
+        return named ? { ...segment, slots: named } : segment;
+      });
+      page.overlay = { ...overlay, segments, bareSlots: parsed.overlay.bareSlots ?? [], ...(parsed.overlay.filledSlots ? { filledSlots: parsed.overlay.filledSlots } : {}) };
+    }
+    const charOf = new Map(parsed.objects.map((o) => [o.id, o.embedChar]));
+    for (const { kept, read } of parsed.fields) {
+      // The slots a saved overlay holds are the record of its import.
+      const recorded = slotless ? read.slots : kept.slots;
+      const leaf = leavesOf[i]?.get(kept.objectId);
+      const c = charOf.get(read.objectId);
+      if (leaf && leaf.embedChar === undefined && c !== undefined && (recorded?.embeds?.length ?? 0) > 0) leaf.embedChar = c;
+    }
+  });
 }
 
 interface SerializedDesign {

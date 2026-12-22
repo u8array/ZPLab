@@ -13,6 +13,7 @@ const CORPUS: Record<string, string> = {
   gfcZ64: "^XA^FO10,10^GFC,4,16,2,:Z64:eJxjYGBgAAAABAAB:c953^FS^XZ",
   storedGraphic: "^XA~DYR:LOGO,A,G,8,1,00FF00FF00FF00FF^FO10,10^XGR:LOGO.GRF,1,1^FS^XZ",
   feTemplate: "^XA^FN1^FDdef^FS^FO10,10^A0N,20,20^FE#^FDx #1# y^FS^XZ",
+  feOwnCharacter: "^XA^FN1^FDdef^FS^FO10,10^A0N,20,20^FE<^FDx <1< y^FS^XZ",
   serialField: "^XA^FO10,10^A0N,20,20^SN0001,1,Y^FS^XZ",
   serialMask: "^XA^FO10,10^A0N,20,20^FDAB0001^SFAAdddd,1^FS^XZ",
   clockField: "^XA^FO10,10^A0N,20,20^FC%,{,#^FD%H:%M^FS^XZ",
@@ -23,6 +24,18 @@ const CORPUS: Record<string, string> = {
   gs1DataMatrix: "^XA^FO10,10^BXN,6,200,,,,_^FD_101041501234567821AB^FS^XZ",
   blockText: "^XA^FO10,10^A0N,20,20^FB300,2,0,C,0^FDwrapped\\&text^FS^XZ",
 };
+
+describe("a field that arms ^FE with a character of its own", () => {
+  it("embeds with its character again once a patch has the page written anew", () => {
+    const imported = importZpl(CORPUS.feOwnCharacter ?? "", 8);
+    if (!imported.ok) throw new Error("fixture");
+    const [field] = (imported.designFile as { pages: { objects: { id: string }[] }[] }).pages[0]?.objects ?? [];
+    const moved = patchDesign(imported.designFile, [{ op: "update", id: field?.id ?? "", x: 11 }]);
+    if (!moved.ok) throw new Error("fixture");
+    const exported = exportZpl(moved.designFile);
+    expect(exported.ok && exported.zpl).toContain("^FE<^FDx <1< y^FS");
+  });
+});
 
 describe("everything the importer accepts, the other tools accept back", () => {
   for (const [name, zpl] of Object.entries(CORPUS)) {

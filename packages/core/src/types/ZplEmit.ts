@@ -33,7 +33,7 @@ export interface ZplEmitContext {
   label: LabelConfig;
   /** Bound field emits `^FN{n}^FD{default}^FS`. */
   variables?: readonly Variable[];
-  /** ^FE delimiter; default `#`. */
+  /** The ^FE character the fields of the page share. Absent where their data leaves none free. */
   embedChar?: string;
   /** ^FC chars; defaults `% { #`. */
   clockChars?: { date: string; time: string; tertiary: string };
@@ -63,7 +63,12 @@ export interface FieldData {
   transform?: (payload: string) => string;
   /** Only a type with controlChars turns a control-key marker into its byte. Elsewhere the marker stays text. */
   resolveCtrl?: boolean;
+  /** The ^FE character the leaf kept from its source. */
+  embedChar: string | undefined;
 }
+
+/** What field data is made of: the props of a leaf and the ^FE character it kept. */
+export type FieldSource<P> = Pick<LabelObjectBase, 'embedChar'> & { props: P };
 
 /** The prop slice HRI formatters may read. */
 export interface HriFormatProps {

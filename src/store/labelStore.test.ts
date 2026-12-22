@@ -1105,6 +1105,20 @@ describe('migrateLegacy: a session whose overlays predate the slots the parser r
     const migrated = migrateLegacy(persisted, 22) as typeof persisted;
     expect(migrated.pages[0]?.overlay).toEqual(recorded);
   });
+
+  it('reads the ^FE character off the bytes of each field saved before the import kept it', () => {
+    const imported = importZplText(['^XA', '^FN1^FDdeclared^FS', '^FO10,10^A0N,30,30^FDplain^FS', '^FO10,90^A0N,30,30^FE<^FDb <1<^FS', '^XZ'].join('\n'), 8);
+    const persisted = JSON.parse(JSON.stringify({ label: { widthMm: 50, heightMm: 30, dpmm: 8 }, pages: imported.pages, variables: imported.variables })) as {
+      pages: { objects: { embedChar?: string }[]; overlay?: { bareSlots?: number[]; segments: { slots?: unknown }[] } }[];
+    };
+    const kept = persisted.pages[0]?.objects.map((o) => o.embedChar);
+    expect(kept).toEqual([undefined, '<']);
+    for (const object of persisted.pages[0]?.objects ?? []) delete object.embedChar;
+    delete persisted.pages[0]?.overlay?.bareSlots;
+    for (const segment of persisted.pages[0]?.overlay?.segments ?? []) delete segment.slots;
+    const migrated = migrateLegacy(persisted, 22) as typeof persisted;
+    expect(migrated.pages[0]?.objects.map((o) => o.embedChar)).toEqual(kept);
+  });
 });
 
 describe('addPage', () => {

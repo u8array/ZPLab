@@ -200,7 +200,7 @@ export function createBarcode1DCore<P extends Barcode1DProps = Barcode1DProps>(
     }
     // Chips resolve only outside GS1 mode (a raw byte would corrupt
     // the element-string payload).
-    return { content, transform: fdTransformOnce, resolveCtrl: config.controlChars === true && !gs1 };
+    return { content, transform: fdTransformOnce, resolveCtrl: config.controlChars === true && !gs1, embedChar: obj.embedChar };
   };
 
   return {
