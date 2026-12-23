@@ -1212,6 +1212,7 @@ const sv = {
     lossDroppedHostCommand: 'Designen behåller inte detta värdkommando, så ett omgenererat block ställer det inte längre.',
     lossFnPrompt: 'Det här fältnumret har en ledtext som kommandot inte tar emot. En ledtext står inom dubbla citattecken och har upp till 255 tecken. Den innehåller bara bokstäver från A till Z, siffrorna 1 till 9 och blanksteg. Designen behåller inte ledtexten.',
     lossFnPromptDiffers: 'Det här fältnumret har olika ledtexter på en och samma etikett. Variabeln behåller bara en av dem.',
+    lossFnValueAsWritten: 'Designen behåller ett värde för det här fältnumret som det står. När ZPL genereras om från designen kan fältet skrivas ut annorlunda. Kontrollera värdet före användning.',
     browserLimitPrinterOnlyTitle: 'Rent skrivarkommando: körs på skrivaren och visas inte i designen',
     browserLimitUndecodableTitle: 'Data importerades inte: ZPLab avkodar inte innehållet i det här kommandot',
     browserLimitMalformedTitle: 'Felaktigt kommando: en parameter saknas eller är ogiltig',

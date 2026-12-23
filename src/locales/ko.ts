@@ -1212,6 +1212,7 @@ const ko = {
     lossDroppedHostCommand: '이 호스트 명령은 디자인에 유지되지 않으므로 다시 생성된 블록에서는 더 이상 질의하지 않습니다.',
     lossFnPrompt: '이 필드 번호에는 명령이 받아들이지 않는 프롬프트가 붙어 있습니다. 프롬프트는 큰따옴표 안에 쓰며 255자까지입니다. A부터 Z까지의 영문자, 1부터 9까지의 숫자, 공백만 포함합니다. 디자인은 이 프롬프트를 유지하지 않습니다.',
     lossFnPromptDiffers: '이 필드 번호에는 한 라벨 안에서 서로 다른 프롬프트가 붙어 있습니다. 변수는 그중 하나만 유지합니다.',
+    lossFnValueAsWritten: '디자인은 이 필드 번호의 값을 작성된 그대로 유지합니다. 디자인에서 ZPL이 다시 생성되면 필드가 다르게 인쇄될 수 있습니다. 사용하기 전에 값을 확인하세요.',
     browserLimitPrinterOnlyTitle: '프린터 전용 명령: 프린터에서 실행되며 디자인에는 표시되지 않습니다',
     browserLimitUndecodableTitle: '데이터를 가져오지 않음: ZPLab은 이 명령의 내용을 디코딩하지 않습니다',
     browserLimitMalformedTitle: '잘못된 명령: 매개변수가 없거나 유효하지 않습니다',

@@ -1212,6 +1212,7 @@ const zhHant = {
     lossDroppedHostCommand: '設計不會保留此主機命令，因此重新產生的區塊不再發出它。',
     lossFnPrompt: '此欄位編號帶有指令不接受的提示文字。提示文字位於雙引號內，最多 255 個字元。它只包含 A 到 Z 的字母、1 到 9 的數字和空格。設計不保留該提示文字。',
     lossFnPromptDiffers: '此欄位編號在同一標籤中帶有不同的提示文字。變數只保留其中一個。',
+    lossFnValueAsWritten: '設計依原樣保留此欄位編號的一個值。從設計重新產生 ZPL 時，該欄位可能會以不同方式列印。使用前請檢查該值。',
     browserLimitPrinterOnlyTitle: '僅限印表機的指令：在印表機上執行，不在設計中顯示',
     browserLimitUndecodableTitle: '資料未匯入：ZPLab 不解碼此指令的內容',
     browserLimitMalformedTitle: '格式錯誤的指令：缺少參數或參數無效',

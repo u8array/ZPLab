@@ -1212,6 +1212,7 @@ const hr = {
     lossDroppedHostCommand: 'Dizajn ne zadržava ovu host naredbu, pa je ponovno stvoreni blok više ne postavlja.',
     lossFnPrompt: 'Ovaj broj polja nosi upit koji naredba ne prihvaća. Upit stoji u dvostrukim navodnicima i ima do 255 znakova. Sadrži samo slova od A do Z, znamenke od 1 do 9 i razmake. Dizajn ne zadržava upit.',
     lossFnPromptDiffers: 'Ovaj broj polja nosi različite upite na jednoj naljepnici. Varijabla zadržava samo jedan od njih.',
+    lossFnValueAsWritten: 'Dizajn zadržava vrijednost ovog broja polja kako je napisana. Kada se ZPL iznova generira iz dizajna, polje se može ispisati drukčije. Provjerite vrijednost prije upotrebe.',
     browserLimitPrinterOnlyTitle: 'Naredba samo za pisač: izvodi se na pisaču i ne prikazuje se u dizajnu',
     browserLimitUndecodableTitle: 'Podaci nisu preuzeti: ZPLab ne dekodira sadržaj ove naredbe',
     browserLimitMalformedTitle: 'Pogrešno oblikovana naredba: parametar nedostaje ili je neispravan',

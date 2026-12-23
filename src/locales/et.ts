@@ -1212,6 +1212,7 @@ const et = {
     lossDroppedHostCommand: 'Kujundus ei hoia seda hostikäsku alles, seega uuesti loodud plokk seda enam ei esita.',
     lossFnPrompt: 'See väljanumber kannab viipa, mida käsk vastu ei võta. Viip on jutumärkides ja selles on kuni 255 märki. See sisaldab ainult tähti A-st Z-ni, numbreid 1 kuni 9 ja tühikuid. Disain viipa ei säilita.',
     lossFnPromptDiffers: 'See väljanumber kannab ühel etiketil erinevaid viipasid. Muutuja säilitab neist ainult ühe.',
+    lossFnValueAsWritten: 'Kujundus säilitab selle väljanumbri väärtuse nii, nagu see on kirjutatud. Kui ZPL luuakse kujundusest uuesti, võib väli printida teisiti. Kontrollige väärtust enne kasutamist.',
     browserLimitPrinterOnlyTitle: 'Ainult printerile mõeldud käsk: käivitub printeril ja seda kujunduses ei kuvata',
     browserLimitUndecodableTitle: 'Andmeid ei imporditud: ZPLab ei dekodeeri selle käsu sisu',
     browserLimitMalformedTitle: 'Vigane käsk: parameeter puudub või on kehtetu',

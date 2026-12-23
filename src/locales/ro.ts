@@ -1212,6 +1212,7 @@ const ro = {
     lossDroppedHostCommand: 'Designul nu păstrează această comandă host, așa că un bloc regenerat nu o mai adresează.',
     lossFnPrompt: 'Acest număr de câmp poartă un text de solicitare pe care comanda nu îl acceptă. Un text de solicitare stă între ghilimele duble și are cel mult 255 de caractere. Conține doar litere de la A la Z, cifrele de la 1 la 9 și spații. Designul nu păstrează textul de solicitare.',
     lossFnPromptDiffers: 'Acest număr de câmp poartă texte de solicitare diferite pe aceeași etichetă. Variabila păstrează doar unul dintre ele.',
+    lossFnValueAsWritten: 'Designul păstrează o valoare a acestui număr de câmp așa cum este scrisă. Când ZPL-ul este regenerat din design, câmpul poate fi imprimat altfel. Verificați valoarea înainte de utilizare.',
     browserLimitPrinterOnlyTitle: 'Comandă doar pentru imprimantă: rulează pe imprimantă și nu apare în design',
     browserLimitUndecodableTitle: 'Date neimportate: ZPLab nu decodifică conținutul acestei comenzi',
     browserLimitMalformedTitle: 'Comandă malformată: lipsește un parametru sau este invalid',

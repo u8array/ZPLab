@@ -1212,6 +1212,7 @@ const it = {
     lossDroppedHostCommand: 'Il design non conserva questo comando host, quindi un blocco rigenerato non lo pone più.',
     lossFnPrompt: 'Questo numero di campo porta un testo di richiesta che il comando non accetta. Un testo di richiesta sta tra virgolette doppie e ha fino a 255 caratteri. Contiene solo lettere dalla A alla Z, le cifre da 1 a 9 e spazi. Il design non conserva il testo di richiesta.',
     lossFnPromptDiffers: 'Questo numero di campo porta testi di richiesta diversi in una stessa etichetta. La variabile ne conserva solo uno.',
+    lossFnValueAsWritten: "Il design mantiene un valore di questo numero di campo come scritto. Quando lo ZPL viene rigenerato dal design, il campo può essere stampato in modo diverso. Verificare il valore prima dell'uso.",
     browserLimitPrinterOnlyTitle: 'Comando solo per la stampante: viene eseguito sulla stampante e non compare nel design',
     browserLimitUndecodableTitle: 'Dati non importati: ZPLab non decodifica il contenuto di questo comando',
     browserLimitMalformedTitle: 'Comando malformato: manca un parametro o non è valido',

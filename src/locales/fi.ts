@@ -1212,6 +1212,7 @@ const fi = {
     lossDroppedHostCommand: 'Suunnitelma ei säilytä tätä isäntäkomentoa, joten uudelleen luotu lohko ei enää esitä sitä.',
     lossFnPrompt: 'Tässä kenttänumerossa on kehote, jota komento ei hyväksy. Kehote on kaksinkertaisissa lainausmerkeissä, ja siinä on enintään 255 merkkiä. Se sisältää vain kirjaimia A:sta Z:aan, numeroita 1:stä 9:ään ja välilyöntejä. Design ei säilytä kehotetta.',
     lossFnPromptDiffers: 'Tässä kenttänumerossa on samassa tarrassa eri kehotteita. Muuttuja säilyttää niistä vain yhden.',
+    lossFnValueAsWritten: 'Rakenne säilyttää tämän kenttänumeron arvon sellaisenaan. Kun ZPL luodaan rakenteesta uudelleen, kenttä voi tulostua eri tavalla. Tarkista arvo ennen käyttöä.',
     browserLimitPrinterOnlyTitle: 'Vain tulostimelle tarkoitettu komento: suoritetaan tulostimella eikä näy suunnittelussa',
     browserLimitUndecodableTitle: 'Tietoja ei tuotu: ZPLab ei pura tämän komennon sisältöä',
     browserLimitMalformedTitle: 'Väärin muodostettu komento: parametri puuttuu tai on virheellinen',

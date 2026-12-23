@@ -1212,6 +1212,7 @@ const sk = {
     lossDroppedHostCommand: 'Návrh tento hostiteľský príkaz neuchováva, preto ho nanovo vytvorený blok už nepoloží.',
     lossFnPrompt: 'Toto číslo poľa nesie výzvu, ktorú príkaz neprijíma. Výzva stojí v úvodzovkách a má najviac 255 znakov. Obsahuje len písmená od A do Z, číslice od 1 do 9 a medzery. Návrh výzvu nezachová.',
     lossFnPromptDiffers: 'Toto číslo poľa nesie na jednom štítku rôzne výzvy. Premenná zachová len jednu z nich.',
+    lossFnValueAsWritten: 'Návrh si ponecháva hodnotu tohto čísla poľa tak, ako je napísaná. Keď sa ZPL z návrhu znova vygeneruje, pole sa môže vytlačiť inak. Pred použitím hodnotu skontrolujte.',
     browserLimitPrinterOnlyTitle: 'Príkaz iba pre tlačiareň: spúšťa sa na tlačiarni a v návrhu sa nezobrazuje',
     browserLimitUndecodableTitle: 'Dáta neimportované: ZPLab nedekóduje obsah tohto príkazu',
     browserLimitMalformedTitle: 'Chybný príkaz: parameter chýba alebo je neplatný',
