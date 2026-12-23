@@ -2047,7 +2047,7 @@ const hr = {
     textCollides: 'Tekst ovog polja čitao bi se kao dio rezervirane oznake.',
     fieldHex: 'Ovo polje sadrži ^, ~ ili kontrolni znak, a njihovo maskiranje prepisalo bi rezerviranu oznaku.',
     clockWithVariable: 'Ovo polje sadrži sat uz varijablu, a pisač bi vrijednost hosta čitao kao polja sata.',
-    clockUnarmed: 'Polja sata ove stranice i uzorak ne ostavljaju slobodan znak za oznaku sata, pa bi se sat ispisao kao tekst.',
+    clockUnarmed: 'Podaci ovog polja i uzorak ne ostavljaju slobodan znak za oznaku sata, pa bi se sat ispisao kao tekst.',
     separateLabels: 'Svaka naljepnica reda čita vlastiti zapis, koji rezervirana oznaka ne može imenovati.',
     recallPage: 'Ova stranica poziva pohranjeni format i nema vlastita polja.',
     storedFormat: 'Ova stranica pohranjuje svoj format na pisaču, a izvoz s rezerviranim oznakama ne podržava pohranjene formate.',

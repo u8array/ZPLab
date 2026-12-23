@@ -2047,7 +2047,7 @@ const fr = {
     textCollides: "Le texte de ce champ serait lu comme une partie d'un espace réservé.",
     fieldHex: "Ce champ contient ^, ~ ou un caractère de contrôle, et leur échappement réécrirait l'espace réservé.",
     clockWithVariable: "Ce champ contient une horloge à côté d'une variable, et l'imprimante lirait la valeur de l'hôte comme des champs d'horloge.",
-    clockUnarmed: "Les champs d'horloge de cette page et le motif ne laissent aucun caractère libre pour marquer une horloge, l'horloge s'imprimerait donc comme du texte.",
+    clockUnarmed: "Les données de ce champ et le motif ne laissent aucun caractère libre pour marquer une horloge, l'horloge s'imprimerait donc comme du texte.",
     separateLabels: "Chaque étiquette de la rangée lit son propre enregistrement, qu'un espace réservé ne peut pas nommer.",
     recallPage: 'Cette page rappelle un format stocké et ne porte aucun champ propre.',
     storedFormat: "Cette page stocke son format sur l'imprimante, et un export avec espaces réservés ne prend pas en charge les formats stockés.",

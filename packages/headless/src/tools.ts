@@ -112,7 +112,7 @@ const REFUSAL_TEXT: Record<PlaceholderExportRefusalKind, string> = {
   textCollides: "the field data, as the export writes it, would read as part of a placeholder",
   fieldHex: "the field holds ^, ~ or a control character and so needs ^FH, which would rewrite the placeholder",
   clockWithVariable: "the field holds a clock next to a variable, and ^FC would read the host's value as clock fields",
-  clockUnarmed: "the clock fields of the page, together with the pattern, leave no character free for ^FC, so the clock would print as text",
+  clockUnarmed: "the data of the field and the pattern use every character of one of the groups % $ * + =, { < [ ( ? and # @ | & !, so ^FC finds none and the clock would print as text",
   separateLabels: "each label of the row reads its own record, which a placeholder cannot name",
   recallPage: "the page recalls a stored format and carries no fields of its own",
   storedFormat: "the page stores its format on the printer, which a placeholder export does not support",

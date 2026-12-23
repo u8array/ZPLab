@@ -2047,7 +2047,7 @@ const hu = {
     textCollides: 'Ennek a mezőnek a szövegét a helyőrző részeként olvasnák.',
     fieldHex: 'Ez a mező ^, ~ vagy vezérlőkaraktert tartalmaz, és ezek maszkolása átírná a helyőrzőt.',
     clockWithVariable: 'Ez a mező egy változó mellett órát tartalmaz, és a nyomtató a gazdarendszer értékét óramezőkként olvasná.',
-    clockUnarmed: 'Ennek az oldalnak az óramezői és a minta nem hagynak szabad karaktert az óra jelölésére, ezért az óra szövegként nyomtatódna.',
+    clockUnarmed: 'Ennek a mezőnek az adatai és a minta nem hagynak szabad karaktert az óra jelölésére, ezért az óra szövegként nyomtatódna.',
     separateLabels: 'A sor minden címkéje a saját rekordját olvassa, amelyet egy helyőrző nem tud megnevezni.',
     recallPage: 'Ez az oldal egy tárolt formátumot hív elő, és nincsenek saját mezői.',
     storedFormat: 'Ez az oldal a formátumát a nyomtatón tárolja, a helyőrzős export pedig nem támogatja a tárolt formátumokat.',

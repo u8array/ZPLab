@@ -61,16 +61,42 @@ describe("the character a field kept from its source", () => {
     expect(written(kept("text", "a<b «v»", "<"))).toContain("^FE#^FDa<b #1#^FS");
   });
 
-  it("gives way to the character of the page beside a clock", () => {
-    const beside = { ...leafOf("text", "No# «v»", {}), id: "b", y: 100 };
-    expect(written(kept("text", "A «v» «clock:Y»", "<"), beside)).toContain("^FC%,{,#^FE@^FDA @1@ %Y^FS");
-    expect(written(kept("text", "A «v» «clock2:Y»", "<"), beside)).toContain("^FC%,{,#^FE@^FDA @1@ {Y^FS");
+  it("keeps its character beside a clock that takes another character", () => {
+    expect(written(kept("text", "A «v» «clock:Y»", "<"))).toContain("^FC%,{,#^FE<^FDA <1< %Y^FS");
   });
 
-  it("leaves a field that reads a clock unarmed where its data holds every candidate of the writer", () => {
-    const field = kept("text", `${CROWDED} «v» «clock2:Y»`, "<");
-    expect(embedsUnarmed(field, [v])).toBe(true);
-    expect(written(field)).toContain(`^FD${CROWDED} «v» «clock2:Y»^FS`);
+  it("shares its character with a clock the field does not read, which takes the same character", () => {
+    expect(written(kept("text", "{ «clock:Y» A «v»", "<"))).toContain("^FC%,<,#^FE<^FD{ %Y A <1<^FS");
+  });
+
+  it("gives way to a candidate where a clock the field reads takes the kept character", () => {
+    expect(written(kept("text", "{ «clock2:Y» A «v»", "<"))).toContain("^FC%,<,#^FE#^FD{ <Y A #1#^FS");
+  });
+
+  it("keeps the colon beside an armed clock", () => {
+    expect(written(kept("text", "ID «v» «clock:Y»", ":"))).toContain("^FC%,{,#^FE:^FDID :1: %Y^FS");
+  });
+
+  it("gives way where the token of a clock holds the kept character, although the token completes the name of a variable", () => {
+    const named = { id: "y", name: "%Y", fnNumber: 2, defaultValue: "x" };
+    expect(generateZPL(label, [kept("text", "««clock:Y»» «v»", "%")], [v, named])).toContain("^FC%,{,#^FE#^FD«%Y» #1#^FS");
+  });
+
+  it("keeps the colon beside an armed clock in a QR code, whose transform reads the token", () => {
+    expect(written(kept("qrcode", "«clock:M» «v»", ":"))).toContain("^FC%,{,#^FE:^FDQA,%M :1:^FS");
+  });
+
+  it.each(["«#«ctrl:TAB»#» «v»", "«#«ctrl:TAB»#» «clock:Y» «v»"])("gives way where a chip stands between two halves of the name of a variable in %j", (content) => {
+    const named = { id: "n", name: "#\t#", fnNumber: 2, defaultValue: "x" };
+    const zpl = generateZPL(label, [kept("pdf417", content, "#")], [v, named]);
+    expect(zpl).toContain("^FE@^FD«#_09#» ");
+    expect(zpl).toContain("@1@^FS");
+  });
+
+  it("keeps its character where the data of the field leaves its clock no character", () => {
+    const field = kept("text", `${CROWDED}< «v» «clock2:Y»`, "-");
+    expect(embedsUnarmed(field, [v])).toBe(false);
+    expect(written(field)).toContain(`^FE-^FD${CROWDED}< -1- «clock2:Y»^FS`);
   });
 
   it("comes back byte for byte from an export, an import and a second export beside a clock", () => {
@@ -85,8 +111,8 @@ describe("the character a field kept from its source", () => {
   });
 
   it("counts the data of its field toward the character of the page", () => {
-    const page = written(leafOf("text", "«clock3:M» A «v»", {}), kept("text", "No# «v»", "<", {}, 100));
-    expect(page).toContain("^FC%,{,#^FE@^FD#M A @1@^FS");
+    const page = written(leafOf("text", "A «v»", {}), kept("text", "No# «v»", "<", {}, 100));
+    expect(page).toContain("^FE@^FDA @1@^FS");
     expect(page).toContain("^FE<^FDNo# <1<^FS");
   });
 

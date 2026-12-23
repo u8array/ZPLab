@@ -2047,7 +2047,7 @@ const ro = {
     textCollides: 'Textul acestui câmp ar fi citit ca parte a unui substituent.',
     fieldHex: 'Acest câmp conține ^, ~ sau un caracter de control, iar escaparea lor ar rescrie substituentul.',
     clockWithVariable: 'Acest câmp conține un ceas alături de o variabilă, iar imprimanta ar citi valoarea gazdei drept câmpuri de ceas.',
-    clockUnarmed: 'Câmpurile de ceas ale acestei pagini și tiparul nu lasă liber niciun caracter pentru a marca un ceas, deci ceasul s-ar tipări ca text.',
+    clockUnarmed: 'Datele acestui câmp și tiparul nu lasă liber niciun caracter pentru a marca un ceas, deci ceasul s-ar tipări ca text.',
     separateLabels: 'Fiecare etichetă din rând citește propria înregistrare, pe care un substituent nu o poate numi.',
     recallPage: 'Această pagină recheamă un format stocat și nu are câmpuri proprii.',
     storedFormat: 'Această pagină își stochează formatul pe imprimantă, iar un export cu substituenți nu acceptă formate stocate.',

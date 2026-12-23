@@ -507,10 +507,16 @@ describe("a clock in a placeholder export", () => {
     expect(refusalsOf(objects, { pattern: "{<[(?*x" })).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
   });
 
-  it("is refused with the same kind where the clock fields alone leave no character free", () => {
-    const full = obj("text", "t", { content: "«clock:H» %{#=<>[]()!?$&/+-" });
+  it("is refused with the same kind where the data of the field leaves its clock no character", () => {
+    const full = obj("text", "t", { content: "«clock:H» %$*+=" });
     expect(generateMultiPageZPL(label, [{ objects: [full] }], [lot, sku])).not.toContain("^FC");
     expect(refusalsOf([full, obj("text", "u", { content: "«lot»" }, { y: 90 })])).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
+  });
+
+  it("is refused at no field with a clock beside the one whose data leaves its clock no character", () => {
+    const full = obj("text", "t", { content: "«clock:H» %$*+=" });
+    const objects = [full, obj("text", "c", { content: "«clock:Y»" }, { y: 60 }), obj("text", "u", { content: "«lot»" }, { y: 90 })];
+    expect(refusalsOf(objects)).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
   });
 
   it.each(["%*%", "{*}", "#*#"])("arms the clock with characters outside the pattern %j", (pattern) => {

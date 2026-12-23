@@ -2047,7 +2047,7 @@ const et = {
     textCollides: 'Selle välja teksti loetaks kohatäite osana.',
     fieldHex: 'See väli sisaldab märki ^, ~ või juhtmärki ja nende maskeerimine kirjutaks kohatäite ümber.',
     clockWithVariable: 'See väli sisaldab muutuja kõrval kellaaega ja printer loeks hosti väärtust kellaväljadena.',
-    clockUnarmed: 'Selle lehe kellaväljad ja muster ei jäta kellaaja tähistamiseks vaba märki, seega prinditaks kellaaeg tekstina.',
+    clockUnarmed: 'Selle välja andmed ja muster ei jäta kellaaja tähistamiseks vaba märki, seega prinditaks kellaaeg tekstina.',
     separateLabels: 'Rea iga silt loeb oma kirje, mida kohatäide ei saa nimetada.',
     recallPage: 'See leht kutsub esile salvestatud vormingu ega sisalda oma välju.',
     storedFormat: 'See leht salvestab oma vormingu printerisse ja kohatäidetega eksport ei toeta salvestatud vorminguid.',

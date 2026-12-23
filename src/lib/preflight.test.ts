@@ -969,7 +969,7 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     }
   });
 
-  it("warns when the payloads exhaust every ^FC candidate (markers print literally)", () => {
+  it("warns at the field whose data holds every ^FC candidate of a clock", () => {
     // `~` escapes to `>=` on a plain ^BC, so %$*+ plus ~ consume all five
     // date candidates; export then arms no ^FC and ships the marker as text.
     const deps = { label, variables: [], dataset: null, columnMapping: null };
@@ -978,11 +978,9 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     // One candidate left: quiet.
     expect(markerValueFindings([code128("c", "%$*+Y«clock:m»", false)], deps)
       .some((f) => f.kind === "markerArmFailed")).toBe(false);
-    // A lone clock marker is scanned (and warned) too: only KNOWN single-bind
-    // variables are exempt, mirroring planTemplateHeader.
-    const lone = markerValueFindings(
+    const beside = markerValueFindings(
       [code128("c", "«clock:Y»", false), text("t", "%$*+= «clock:m»")], deps);
-    expect(lone.filter((f) => f.kind === "markerArmFailed")).toHaveLength(2);
+    expect(beside.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["t"]);
     // A chips-only payload arms no ^FE: its literals neither exhaust the
     // embed pick nor warn (it exports as a Code 128 invocation).
     const chips = markerValueFindings([code128("c", "#@|%&?!«ctrl:TAB»", false)], deps);
@@ -992,6 +990,12 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
   it("warns at the mixed field whose own data leaves no ^FE character and at no other field", () => {
     const crowded = FIELD_EMBED_CHARS.join("");
     const out = markerValueFindings([text("a", `${crowded} «batch»`), text("b", "#@|%&?! «batch»")], deps);
+    expect(out.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["a"]);
+  });
+
+  it("warns at the mixed field whose clocks take the last ^FE characters its data leaves free", () => {
+    const rest = FIELD_EMBED_CHARS.filter((c) => !"%{#".includes(c)).join("");
+    const out = markerValueFindings([text("a", `${rest} «clock:Y» «clock2:H» «clock3:M» «batch»`), text("b", `${rest} «batch»`)], deps);
     expect(out.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["a"]);
   });
 

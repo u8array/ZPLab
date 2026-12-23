@@ -2218,6 +2218,19 @@ describe('generateBatchZpl', () => {
     expect(generateZPL(baseLabel, objects)).toBe(out);
   });
 
+  it('picks ^FC chars against the payload as the block encoding writes it, where the line break of ^FB writes &', () => {
+    // The ZD230 reads the `&b` of the line break `\&b` as a clock token once & marks a clock.
+    const block = {
+      id: 'b', type: 'text', x: 10, y: 10, rotation: 0,
+      props: { content: '#@| a\nb «clock3:M»', fontHeight: 30, fontWidth: 0, rotation: 'N', blockWidth: 300, blockLines: 2 },
+    } as unknown as LabelObject;
+    const out = generateZPL(baseLabel, [block]);
+    expect(out).toContain('^FC%,{,!^FD#@| a\\&b !M^FS');
+    const { objects } = parseSingle(out, 8);
+    expect(props(defined(objects[0])).content).toBe('#@| a\nb «clock3:M»');
+    expect(generateZPL(baseLabel, objects)).toBe(out);
+  });
+
   it('lets a chips-only payload keep the embed-char pick free', () => {
     // The chips-only field emits as an invocation, never arms ^FE, so its
     // literals must not push the pick into exhaustion for real templates.

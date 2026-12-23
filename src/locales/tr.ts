@@ -2047,7 +2047,7 @@ const tr = {
     textCollides: 'Bu alanın metni bir yer tutucunun parçası olarak okunurdu.',
     fieldHex: 'Bu alan ^, ~ veya bir kontrol karakteri içeriyor ve bunların kaçışlanması yer tutucuyu yeniden yazardı.',
     clockWithVariable: 'Bu alan bir değişkenin yanında bir saat içeriyor ve yazıcı ana bilgisayarın değerini saat alanları olarak okurdu.',
-    clockUnarmed: 'Bu sayfanın saat alanları ve desen, saati işaretleyecek boş bir karakter bırakmıyor, bu yüzden saat metin olarak yazdırılırdı.',
+    clockUnarmed: 'Bu alanın verileri ve desen, saati işaretleyecek boş bir karakter bırakmıyor, bu yüzden saat metin olarak yazdırılırdı.',
     separateLabels: 'Sıranın her etiketi kendi kaydını okur ve bir yer tutucu bunu adlandıramaz.',
     recallPage: 'Bu sayfa kaydedilmiş bir formatı çağırır ve kendi alanlarını taşımaz.',
     storedFormat: 'Bu sayfa formatını yazıcıda saklar ve yer tutucu dışa aktarması kaydedilmiş formatları desteklemez.',

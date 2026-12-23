@@ -2118,7 +2118,7 @@ const ca = {
     textCollides: "El text d'aquest camp es llegiria com a part d'un marcador de posició.",
     fieldHex: 'Aquest camp conté ^, ~ o un caràcter de control, i escapar-los reescriuria el marcador de posició.',
     clockWithVariable: "Aquest camp conté un rellotge al costat d'una variable, i la impressora llegiria el valor del host com a camps de rellotge.",
-    clockUnarmed: "Els camps de rellotge d'aquesta pàgina i el patró no deixen cap caràcter lliure per marcar un rellotge, per això el rellotge s'imprimiria com a text.",
+    clockUnarmed: "Les dades d'aquest camp i el patró no deixen cap caràcter lliure per marcar un rellotge, per això el rellotge s'imprimiria com a text.",
     separateLabels: 'Cada etiqueta de la fila llegeix el seu propi registre, que un marcador de posició no pot anomenar.',
     recallPage: 'Aquesta pàgina recupera un format emmagatzemat i no té camps propis.',
     storedFormat: 'Aquesta pàgina emmagatzema el seu format a la impressora, i una exportació amb marcadors de posició no admet formats emmagatzemats.',

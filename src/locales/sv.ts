@@ -2047,7 +2047,7 @@ const sv = {
     textCollides: 'Texten i det här fältet skulle läsas som en del av en platshållare.',
     fieldHex: 'Det här fältet innehåller ^, ~ eller ett kontrolltecken, och maskering av dem skulle skriva om platshållaren.',
     clockWithVariable: 'Det här fältet innehåller en klocka bredvid en variabel, och skrivaren skulle läsa värdsystemets värde som klockfält.',
-    clockUnarmed: 'Klockfälten på den här sidan och mönstret lämnar inget tecken fritt för att markera en klocka, så klockan skulle skrivas ut som text.',
+    clockUnarmed: 'Data i det här fältet och mönstret lämnar inget tecken fritt för att markera en klocka, så klockan skulle skrivas ut som text.',
     separateLabels: 'Varje etikett i raden läser sin egen post, som en platshållare inte kan namnge.',
     recallPage: 'Den här sidan återkallar ett sparat format och har inga egna fält.',
     storedFormat: 'Den här sidan sparar sitt format på skrivaren, och en export med platshållare stöder inte sparade format.',

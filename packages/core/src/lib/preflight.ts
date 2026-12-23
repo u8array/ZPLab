@@ -1,4 +1,4 @@
-import { asEmitted, embedsUnarmed, emittedTemplatePayload, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, clocksUnarmed, embedsUnarmed, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   barBoxDots,
   boundsAreApprox,
@@ -17,7 +17,6 @@ import { escapeGs1FdValue, GS1_DATABAR_FNC1, GS1_GS, gs1SeparatorFollows, parseG
 import { DATAMATRIX_FD_ESCAPE, typedGs1ToDataMatrixFd } from "./dataMatrixFd";
 import { gs1CarrierFor, planGs1Fd } from "./gs1Plan";
 import { extractTemplateRefs, hasTemplateMarkers } from "./fnTemplate";
-import { hasClockMarkers, pickClockChars } from "./fcTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
@@ -481,17 +480,9 @@ export function markerValueFindings(
       c0Message,
     );
   }
-  // An exhausted ^FC set and a field whose data leaves no ^FE character both ship markers as literal text. Mirror planTemplateHeader's clock scan.
   const inScan = (c: string) => classifyField(c, deps.variables).kind !== "single";
   // Chips-only payloads arm no ^FE, so they do not warn.
   const armsFe = (c: string) => hasTemplateMarkers(resolveControlMarkers(c));
-  const clockPayloads: string[] = [];
-  for (const leaf of leaves) {
-    const c = getObjectStringContent(leaf);
-    if (c === undefined || !inScan(c)) continue;
-    if (hasClockMarkers(c)) clockPayloads.push(emittedTemplatePayload(leaf, c, deps.variables));
-  }
-  const clocksDead = clockPayloads.length > 0 && pickClockChars(clockPayloads) === null;
   if (slots) {
     const cellsOf = (v: Variable) => (boundColumnIndex(v, deps.dataset, deps.columnMapping) === -1 ? undefined : subsOf(v).raw.slice(1));
     const records = deps.dataset?.rows.length ?? 0;
@@ -504,7 +495,7 @@ export function markerValueFindings(
   for (const leaf of leaves) {
     const c = getObjectStringContent(leaf);
     if (c === undefined || !inScan(c)) continue;
-    if ((slots && armsFe(c) && embedsUnarmed(leaf, deps.variables)) || (clocksDead && hasClockMarkers(c))) {
+    if ((slots && armsFe(c) && embedsUnarmed(leaf, deps.variables)) || clocksUnarmed(leaf, deps.variables)) {
       out.push(finding(leaf, "markerArmFailed"));
     }
   }

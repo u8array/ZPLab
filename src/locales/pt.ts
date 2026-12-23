@@ -2047,7 +2047,7 @@ const pt = {
     textCollides: 'O texto deste campo seria lido como parte de um marcador de posição.',
     fieldHex: 'Este campo contém ^, ~ ou um caractere de controle, e o escape deles reescreveria o marcador de posição.',
     clockWithVariable: 'Este campo contém um relógio ao lado de uma variável, e a impressora leria o valor do host como campos de relógio.',
-    clockUnarmed: 'Os campos de relógio desta página e a máscara não deixam nenhum caractere livre para marcar um relógio, por isso o relógio seria impresso como texto.',
+    clockUnarmed: 'Os dados deste campo e a máscara não deixam nenhum caractere livre para marcar um relógio, por isso o relógio seria impresso como texto.',
     separateLabels: 'Cada etiqueta da fila lê o seu próprio registo, que um marcador de posição não consegue nomear.',
     recallPage: 'Esta página recupera um formato armazenado e não tem campos próprios.',
     storedFormat: 'Esta página armazena o seu formato na impressora, e uma exportação com marcadores de posição não suporta formatos armazenados.',

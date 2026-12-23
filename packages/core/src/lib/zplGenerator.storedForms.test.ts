@@ -378,13 +378,12 @@ describe("a mixed field whose data leaves no character free for ^FE", () => {
   });
 });
 
-describe("a mixed field that reads a clock", () => {
-  it("marks its embed with a character its clock cannot take, beside a field that leaves the page none", () => {
+describe("a field that reads a clock", () => {
+  it("marks its embed with a character the clock it reads leaves, alone and beside a field that leaves the page none", () => {
     const tertiary = leaf("clk", "text", "«clock3:Y» «tag»", {}, 410);
-    const zpl = generateMultiPageZPL(label, [{ objects: [tertiary, leaf("m", "text", "#@|%&?! «tag»", {}, 600)] }], [filled]);
-    expect(zpl).toContain(`${TEXT_FIELD}^FC%,{,#^FE%^FD#Y %1%^FS\n`);
-    const besideUnarmed = generateMultiPageZPL(label, [{ objects: [tertiary, leaf("m", "text", `${CROWDED} «tag»`, {}, 600)] }], [filled]);
-    expect(besideUnarmed).toContain(`${TEXT_FIELD}^FC%,{,#^FE%^FD#Y %1%^FS\n`);
+    for (const beside of [[], [leaf("m", "text", "#@|%&?! «tag»", {}, 600)], [leaf("m", "text", `${CROWDED} «tag»`, {}, 600)]]) {
+      expect(generateMultiPageZPL(label, [{ objects: [tertiary, ...beside] }], [filled])).toContain(`${TEXT_FIELD}^FC%,{,#^FE@^FD#Y @1@^FS\n`);
+    }
   });
 
   it("comes back byte for byte beside a field whose data leaves no character free", () => {
@@ -398,7 +397,7 @@ describe("a mixed field that reads a clock", () => {
     expect(zpl).toContain(`${TEXT_FIELD}^FE;^FD#@|%&?!$*+={[()]}«clock3:Y»;1;^FS\n`);
   });
 
-  it("takes a character the page gave no clock where its data leaves only candidates of its clocks", () => {
+  it("takes the one character its data and the clocks it reads leave free", () => {
     const rest = FIELD_EMBED_CHARS.filter((c) => !"#@%".includes(c)).join("");
     const objects = [leaf("clk", "text", `«clock3:M» «tag» «clock:Y» ${rest}`, {}, 410), leaf("m", "text", "#@% «tag»", {}, 600)];
     const first = generateMultiPageZPL(label, [{ objects }], [filled]);
@@ -407,12 +406,60 @@ describe("a mixed field that reads a clock", () => {
     expect(generateMultiPageZPL({ ...label, ...back.labelConfig }, back.pages.map((page) => ({ ...page, overlay: undefined })), back.variables)).toBe(first);
   });
 
-  it("takes the character of the page and keeps its clock", () => {
+  it("picks the characters of its clocks from its own data, beside a field whose clock takes another character", () => {
     const crowded = leaf("clk", "text", ")]};/.'\"` 5%d «clock:Y» «tag»", {}, 410);
-    const alone = generateMultiPageZPL(label, [{ objects: [crowded] }], [filled]);
-    expect(alone).toContain(`${TEXT_FIELD}^FC$,{,#^FE#^FD)]};/.'"\` 5%d $Y #1#^FS\n`);
-    const beside = generateMultiPageZPL(label, [{ objects: [crowded, leaf("m", "text", "«clock:m»", {}, 600)] }], [filled]);
-    expect(beside).toContain("^FO20,605^A0N,30,0^FC$,{,#^FD$m^FS\n");
+    const zpl = generateMultiPageZPL(label, [{ objects: [crowded, leaf("m", "text", "«clock:m»", {}, 600)] }], [filled]);
+    expect(zpl).toContain(`${TEXT_FIELD}^FC$,{,#^FE#^FD)]};/.'"\` 5%d $Y #1#^FS\n`);
+    expect(zpl).toContain("^FO20,605^A0N,30,0^FC%,{,#^FD%m^FS\n");
+  });
+
+  it("arms its clock beside a field whose data leaves a clock no character", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [leaf("d", "text", "{<[(? «clock2:H»", {}, 410), leaf("m", "text", "«clock2:M»", {}, 600)] }], []);
+    expect(zpl).toContain(`${TEXT_FIELD}^FD{<[(? «clock2:H»^FS\n^FO20,605^A0N,30,0^FC%,{,#^FD{M^FS\n`);
+  });
+
+  const OFFSET = { ...label, secondaryClockOffset: { days: 1 } };
+  const DEAD = leaf("d", "text", "{<[(? «clock2:H»", {}, 410);
+
+  it("sets the offset of a clock where a field of the page arms a clock", () => {
+    expect(generateMultiPageZPL(OFFSET, [{ objects: [DEAD, leaf("m", "text", "«clock2:M»", {}, 600)] }], [])).toContain("^SO2,0,1,0,0,0,0\n");
+  });
+
+  it("sets no offset where no field of the page arms a clock", () => {
+    expect(generateMultiPageZPL(OFFSET, [{ objects: [DEAD] }], [])).not.toContain("^SO2");
+  });
+
+  it("leaves its embed unarmed where the clocks it reads take the last characters its data leaves free", () => {
+    const rest = FIELD_EMBED_CHARS.filter((c) => !"%{#".includes(c)).join("");
+    const field = leaf("clk", "text", `${rest} «clock:Y» «clock2:H» «clock3:M» «tag»`, {}, 410);
+    expect(generateMultiPageZPL(label, [{ objects: [field] }], [filled])).toContain(`${TEXT_FIELD}^FC%,{,#^FD${rest} %Y {H #M «tag»^FS\n`);
+    expect(generateMultiPageZPL(label, [{ objects: [{ ...field, embedChar: "<" }] }], [filled])).toContain(`${TEXT_FIELD}^FC%,{,#^FE<^FD${rest} %Y {H #M <1<^FS\n`);
+  });
+
+  it("takes the colon for its embed where its clocks are armed", () => {
+    const rest = FIELD_EMBED_CHARS.filter((c) => !"%{#:".includes(c)).join("");
+    const field = leaf("clk", "text", `${rest} «clock:Y» «clock2:H» «clock3:M» «tag»`, {}, 410);
+    expect(generateMultiPageZPL(label, [{ objects: [field] }], [filled])).toContain(`${TEXT_FIELD}^FC%,{,#^FE:^FD${rest} %Y {H #M :1:^FS\n`);
+  });
+
+  it("picks the character of a clock against the data a GS1 DataMatrix writes", () => {
+    const zpl = generateMultiPageZPL(label, [{ objects: [leaf("dm", "datamatrix", "(10)A{<[?«clock2:H»", { gs1: true })] }], []);
+    expect(zpl).toContain("^FC%,(,#^FD_110A{<[?(H^FS");
+    const back = importZplText(zpl, 8, label);
+    expect(generateMultiPageZPL({ ...label, ...back.labelConfig }, back.pages.map((page) => ({ ...page, overlay: undefined })), back.variables)).toBe(zpl);
+  });
+
+  it("marks its embed with a character its data holds nowhere, where a chip stands between two halves of the name of a variable", () => {
+    const named = { id: "n", name: "x\u001d#", fnNumber: 2, defaultValue: "N" };
+    const zpl = generateMultiPageZPL(label, [{ objects: [leaf("q", "qrcode", "«x«ctrl:GS»#» «tag» «clock3:M»")] }], [filled, named]);
+    expect(zpl).toContain("^FH_^FC%,{,@^FE|^FDQA,«x_1D#» |1| @M^FS");
+  });
+
+  it("comes back byte for byte where two fields mark their clocks with a character each of their own", () => {
+    const first = generateMultiPageZPL(label, [{ objects: [leaf("a", "text", "5% «clock:Y»", {}, 410), leaf("b", "text", "«clock:m» «clock2:H»", {}, 600)] }], []);
+    expect(first).toContain(`${TEXT_FIELD}^FC$,{,#^FD5% $Y^FS\n^FO20,605^A0N,30,0^FC%,{,#^FD%m {H^FS\n`);
+    const back = importZplText(first, 8, label);
+    expect(generateMultiPageZPL({ ...label, ...back.labelConfig }, back.pages.map((page) => ({ ...page, overlay: undefined })), back.variables)).toBe(first);
   });
 });
 
@@ -528,27 +575,26 @@ describe("an imported field that arms ^FE with a character this writer never pic
     expect(slotsIn(recall)).toEqual([1]);
   });
 
+  const DIGIT = `^FO20,20^A0N,30,0^FE5^FD${CROWDED} 515^FS`;
+
   it("reads the value of a slot as its bytes hold it where a Code 128 shares the slot with a field the writer cannot arm", () => {
-    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD${CROWDED} <1< {Y^FS`;
-    const design = opened(["^XA", clocked, `${CODE128}^FN1^FDA>0B^FS`, "^XZ"].join("\n"));
+    const design = opened(["^XA", DIGIT, `${CODE128}^FN1^FDA>0B^FS`, "^XZ"].join("\n"));
     expect(design.variables.map((variable) => variable.defaultValue)).toEqual(["A>0B"]);
     expect(generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables)).toContain(`${CODE128}^FN1^FDA>0B^FS`);
   });
 
   it("fills a slot it shares with a Code 128 as its bytes hold the value, where the writer cannot arm the field", () => {
-    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD%Y ${CROWDED} <1<^FS`;
-    const design = opened(["^XA", "^DFE:LBL.ZPL", `${CODE128}^FN1^FDA>B^FS`, clocked, "^XZ"].join("\n"));
+    const design = opened(["^XA", "^DFE:LBL.ZPL", `${CODE128}^FN1^FDA>B^FS`, DIGIT, "^XZ"].join("\n"));
     const [format = "", recall = ""] = storedAndRecalled(design, design.page);
-    expect(format).toContain(clocked);
+    expect(format).toContain(DIGIT);
     expect(recall).toContain("^FN1^FDA>B^FS");
   });
 
   it("embeds no slot the Code 128 beside it holds in its own form, where the writer cannot arm the field", () => {
-    const clocked = `^FO20,20^A0N,30,0^FC%,{,#^FE<^FD%Y ${CROWDED} <1<^FS`;
-    const design = opened(["^XA", `${CODE128}^FN1^FDA>B^FS`, clocked, "^XZ"].join("\n"));
+    const design = opened(["^XA", `${CODE128}^FN1^FDA>B^FS`, DIGIT, "^XZ"].join("\n"));
     const [format = ""] = storedAndRecalled(design, withStoredFormatPath(design.page, "E:LBL.ZPL"));
     expect(format).toContain(`${CODE128}^FN2001^FDA>0B^FS`);
-    expect(format).not.toContain("<1<");
+    expect(format).not.toContain("515");
   });
 
   it.each<[string, (file: string) => string]>([
@@ -618,12 +664,6 @@ describe("an imported field that arms ^FE with a character this writer never pic
     const design = opened(`^XA^FO20,20^A0N,30,0^FE${c}^FDID ${c}1${c} x^FS^XZ`);
     expect(design.page.objects[0]).toMatchObject({ props: { content: "ID «field_1» x" }, embedChar: c });
     expect(generateMultiPageZPL(design.label, [{ ...design.page, overlay: undefined }], design.variables)).toContain("^FE#^FDID #1# x^FS");
-  });
-
-  it("reads the value of a slot as its bytes hold it where a Code 128 shares the slot with a field that arms with a digit", () => {
-    const digit = `^FO20,20^A0N,30,0^FE5^FD${CROWDED} 515^FS`;
-    const design = opened(["^XA", digit, `${CODE128}^FN1^FDA>0B^FS`, "^XZ"].join("\n"));
-    expect(design.variables.map((variable) => variable.defaultValue)).toEqual(["A>0B"]);
   });
 
   it.each<[string, (design: ReturnType<typeof opened>) => string]>([

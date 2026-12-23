@@ -2047,7 +2047,7 @@ const no = {
     textCollides: 'Teksten i dette feltet ville bli lest som en del av en plassholder.',
     fieldHex: 'Dette feltet inneholder ^, ~ eller et kontrolltegn, og maskering av dem ville skrive om plassholderen.',
     clockWithVariable: 'Dette feltet inneholder en klokke ved siden av en variabel, og skriveren ville lese verdien fra verten som klokkefelt.',
-    clockUnarmed: 'Klokkefeltene på denne siden og mønsteret lar ikke noe tegn stå fritt til å markere en klokke, så klokken ville bli skrevet ut som tekst.',
+    clockUnarmed: 'Dataene i dette feltet og mønsteret lar ikke noe tegn stå fritt til å markere en klokke, så klokken ville bli skrevet ut som tekst.',
     separateLabels: 'Hver etikett i raden leser sin egen post, som en plassholder ikke kan navngi.',
     recallPage: 'Denne siden henter et lagret format og har ingen egne felt.',
     storedFormat: 'Denne siden lagrer formatet sitt på skriveren, og en plassholdereksport støtter ikke lagrede formater.',
