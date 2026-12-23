@@ -1212,6 +1212,7 @@ const de = {
     lossDroppedHostCommand: 'Das Design behält diesen Host-Befehl nicht, deshalb stellt ein neu erzeugter Block ihn nicht mehr.',
     lossFnPrompt: 'Diese Feldnummer trägt einen Abfragetext, den der Befehl nicht annimmt. Ein Abfragetext steht in Anführungszeichen und hat höchstens 255 Zeichen. Er enthält nur Buchstaben von A bis Z, die Ziffern 1 bis 9 und Leerzeichen. Das Design übernimmt den Abfragetext nicht.',
     lossFnPromptDiffers: 'Diese Feldnummer trägt auf einem Etikett verschiedene Abfragetexte. Die Variable behält nur einen davon.',
+    lossFnValueAsWritten: 'Das Design behält einen Wert dieser Feldnummer wie geschrieben. Wenn ZPL aus dem Design neu erzeugt wird, kann das Feld anders drucken. Wert vor der Verwendung prüfen.',
     browserLimitPrinterOnlyTitle: 'Reiner Druckerbefehl: wird auf dem Drucker ausgeführt und im Design nicht angezeigt',
     browserLimitUndecodableTitle: 'Daten nicht übernommen: ZPLab wertet den Inhalt dieses Befehls nicht aus',
     browserLimitMalformedTitle: 'Fehlerhafter Befehl: Ein Parameter fehlt oder ist ungültig',

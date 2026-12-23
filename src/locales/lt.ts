@@ -1212,6 +1212,7 @@ const lt = {
     lossDroppedHostCommand: 'Dizainas šios pagrindinio kompiuterio komandos neišsaugo, todėl iš naujo sukurtas blokas jos nebepateikia.',
     lossFnPrompt: 'Šis lauko numeris turi raginimą, kurio komanda nepriima. Raginimas rašomas dvigubose kabutėse ir turi iki 255 simbolių. Jame yra tik raidės nuo A iki Z, skaitmenys nuo 1 iki 9 ir tarpai. Dizainas raginimo neišsaugo.',
     lossFnPromptDiffers: 'Šis lauko numeris vienoje etiketėje turi skirtingus raginimus. Kintamasis išsaugo tik vieną iš jų.',
+    lossFnValueAsWritten: 'Dizainas išsaugo šio lauko numerio reikšmę taip, kaip parašyta. Kai ZPL iš dizaino sugeneruojamas iš naujo, laukas gali būti išspausdintas kitaip. Prieš naudodami patikrinkite reikšmę.',
     browserLimitPrinterOnlyTitle: 'Tik spausdintuvui skirta komanda: vykdoma spausdintuve ir dizaine nerodoma',
     browserLimitUndecodableTitle: 'Duomenys neimportuoti: ZPLab neiššifruoja šios komandos turinio',
     browserLimitMalformedTitle: 'Netaisyklinga komanda: trūksta parametro arba jis netinkamas',

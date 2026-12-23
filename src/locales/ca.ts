@@ -1206,6 +1206,7 @@ const ca = {
     lossDroppedHostCommand: 'El disseny no conserva aquesta ordre de host, per això un bloc regenerat ja no la demana.',
     lossFnPrompt: 'Aquest número de camp porta un text de petició que l’ordre no admet. Un text de petició va entre cometes dobles i té fins a 255 caràcters. Només conté lletres de la A a la Z, les xifres de l’1 al 9 i espais. El disseny no conserva el text de petició.',
     lossFnPromptDiffers: 'Aquest número de camp porta textos de petició diferents en una mateixa etiqueta. La variable només en conserva un.',
+    lossFnValueAsWritten: 'El disseny conserva un valor d’aquest número de camp tal com està escrit. Quan es regenera el ZPL a partir del disseny, el camp es pot imprimir de manera diferent. Comprova el valor abans de fer-lo servir.',
     browserLimitPrinterOnlyTitle: 'Ordre només per a la impressora: s’executa a la impressora i no es mostra al disseny',
     browserLimitUndecodableTitle: 'Dades no importades: ZPLab no descodifica el contingut d’aquesta ordre',
     browserLimitMalformedTitle: 'Ordre mal formada: falta un paràmetre o no és vàlid',

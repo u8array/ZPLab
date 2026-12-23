@@ -54,6 +54,7 @@ const LOSS_KEY: Record<ImportLossCause, keyof ReportStrings> = {
   droppedHostCommand: 'lossDroppedHostCommand',
   fnPrompt: 'lossFnPrompt',
   fnPromptDiffers: 'lossFnPromptDiffers',
+  fnValueAsWritten: 'lossFnValueAsWritten',
 };
 
 /** Loss description of a partial: the finding's own cause, else the catalog row's. */

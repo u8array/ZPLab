@@ -109,16 +109,20 @@ const FORM_SLOT_FOLDED = "a form slot folded onto its variable";
 
 type SlotValueReader = (slot: number, value: string) => string | undefined;
 
-const AS_PARSED: SlotValueReader = (_slot, value) => value;
-
 /** The one value among `readings`. Undefined where they differ. */
 function agreed(readings: Iterable<string>): string | undefined {
   const [value, ...others] = new Set(readings);
   return others.length === 0 ? value : undefined;
 }
 
-/** Reads a slot value of the block as a named format in the layout of forms writes its bytes. The parser reads a slot as the shared layout writes it. */
-function valuesInForms(block: ParsedPage): SlotValueReader {
+/** The slot values of a block as a named format writes them in the layout of forms. The parser reads a slot as the shared layout writes it. */
+interface ValuesInForms {
+  read: SlotValueReader;
+  /** By each slot `read` reads in another form than the shared one: whether `kept` is the value the slot holds as `value`, and that layout writes it as other bytes. */
+  rewrites: ReadonlyMap<number, (value: string, kept: string) => boolean>;
+}
+
+function valuesInForms(block: ParsedPage): ValuesInForms {
   const { shared, inForms } = slotLayouts({ objects: block.objects, variables: block.variables }, (row) => ({ objects: row.objects, readers: getAllLeaves(row.objects) }));
   // A slot that fields read in more than one form holds bytes that each form reads as another value. The import reads no value from it.
   const derived = inForms.row.variables.slice(block.variables.length);
@@ -126,9 +130,19 @@ function valuesInForms(block: ParsedPage): SlotValueReader {
   // A slot the block wrote under the number of a derived slot would take that slot's form.
   const taken = new Set(derived.map((v) => v.fnNumber));
   const forms = new Map(block.variables.filter((v) => !split.has(v) && !taken.has(v.fnNumber)).map((v) => [v.fnNumber, { written: shared.slot(v), target: inForms.slot(v) }]));
-  return (slot, value) => {
-    const form = forms.get(slot);
-    return form && valueInForm(form.written, form.target, value);
+  const rewrites = new Map([...forms].flatMap(([slot, { written, target }]) => {
+    const rewritten = (value: string, kept: string): boolean => {
+      const data = written.write(value);
+      return written.write(kept) === data && target.write(kept) !== data;
+    };
+    return written.key === target.key ? [] : [[slot, rewritten] as const];
+  }));
+  return {
+    read: (slot, value) => {
+      const form = forms.get(slot);
+      return form && valueInForm(form.written, form.target, value);
+    },
+    rewrites,
   };
 }
 
@@ -553,21 +567,40 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
 
   // A row of separate labels places a field by the default of its variable, so another default could move the field to another label.
   const separate = perPrint > 1 || r.pages.some((page) => recordsOf(page) > 1);
-  const readers = new Map(separate ? [] : plans.flatMap(({ index, formed }) => (formed ? [[index, valuesInForms(formed)] as const] : [])));
-  const templateValue = readers.get(fold?.templateIndex ?? -1);
+  const inForms = new Map(plans.flatMap(({ index, formed }) => (formed ? [[index, valuesInForms(formed)] as const] : [])));
+  const templateIndex = fold?.templateIndex ?? -1;
+  const templateForms = inForms.get(templateIndex);
+  const templateValue = separate ? undefined : templateForms?.read;
+  const asWritten = new Set<string>();
+  const asWrittenKey = (index: number, kept: Variable): string => `${index}|${kept.id}`;
+  // A variable holds a slot on each label of a row and a value in each recall.
+  const noteAsWritten = (index: number, { sourceFn, kept }: ImportedSlot): void => {
+    const key = asWrittenKey(index, kept);
+    if (asWritten.has(key)) return;
+    asWritten.add(key);
+    findings.push({ kind: "partial", command: `^FN${sourceFn}`, pageIndex: outIndex(index), loss: "fnValueAsWritten" });
+  };
   // A variable has one default for the whole document, so every page that reads it must agree.
   const defaultsRead = new Map<Variable, Set<string>>();
-  for (const { index, page, slots, borrowed } of readers.size > 0 ? plans : []) {
-    const slotValue = readers.get(index) ?? AS_PARSED;
+  const defaultsToCheck: { index: number; slot: ImportedSlot; own: string; rewrites: (value: string, kept: string) => boolean }[] = [];
+  for (const { index, page, slots, borrowed } of inForms.size > 0 ? plans : []) {
+    const forms = inForms.get(index);
     const written = new Map(page.variables.map((v) => [v.fnNumber, v.defaultValue]));
-    for (const { sourceFn, kept } of slots) {
-      const raw = (borrowed.has(kept) ? undefined : written.get(sourceFn)) ?? kept.defaultValue;
-      if (raw === "") continue;
-      const value = slotValue(sourceFn, raw) ?? raw;
+    for (const slot of slots) {
+      const { sourceFn, kept } = slot;
+      const own = written.get(sourceFn);
+      const rewrites = forms?.rewrites.get(sourceFn);
+      if (rewrites && own) defaultsToCheck.push({ index, slot, own, rewrites });
+      const raw = (borrowed.has(kept) ? undefined : own) ?? kept.defaultValue;
+      if (separate || raw === "") continue;
+      const value = forms?.read(sourceFn, raw) ?? raw;
       defaultsRead.set(kept, (defaultsRead.get(kept) ?? new Set()).add(value));
     }
   }
   for (const [variable, values] of defaultsRead) variable.defaultValue = agreed(values) ?? variable.defaultValue;
+  for (const { index, slot, own, rewrites } of defaultsToCheck) {
+    if (rewrites(own, slot.kept.defaultValue)) noteAsWritten(index, slot);
+  }
 
   // Nothing changes the parse before this loop.
   const objectsOf = r.pages.map((page) => page.objects);
@@ -664,6 +697,13 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   const slotsOf = new Map<Variable, ImportedSlot[]>();
   for (const slot of templateSlots) slotsOf.set(slot.kept, [...(slotsOf.get(slot.kept) ?? []), slot]);
   const templateVars = [...slotsOf.keys()];
+  const reformedOf = new Map(templateVars.flatMap((kept) => {
+    const reformed = asWritten.has(asWrittenKey(templateIndex, kept)) ? [] : (slotsOf.get(kept) ?? []).flatMap((slot) => {
+      const rewrites = templateForms?.rewrites.get(slot.sourceFn);
+      return rewrites ? [{ slot, rewrites }] : [];
+    });
+    return reformed.length > 0 ? [[kept, reformed] as const] : [];
+  }));
   const foldedRows = fold?.rows.filter((row) => folded.has(row.pageIndex)) ?? [];
   // A recall of the design's row of separate labels carries one record for every label.
   const recordsOfRecall = (values: ReadonlyMap<number, string>): string[][] =>
@@ -678,14 +718,22 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
         const filled = values.get(slot.sourceFn);
         // A slot the block left out prints the template's own ^FD, as on the printer.
         if (filled === undefined) return kept.defaultValue;
-        if (!templateValue) return filled;
         // The slots of a variable on one label hold one value.
         // A value read from them counts only where every slot of the variable on that label that holds a value in the row reads it.
-        const readings = own.flatMap((s) => {
+        const readings = templateValue && own.flatMap((s) => {
           const held = s.labelIndex === slot.labelIndex ? values.get(s.sourceFn) : undefined;
           return held === undefined ? [] : [templateValue(s.sourceFn, held) ?? held];
         });
-        return agreed(readings) ?? filled;
+        const cell = (readings && agreed(readings)) ?? filled;
+        const raising = reformedOf.get(kept)?.find(({ slot: s, rewrites }) => {
+          const held = s.labelIndex === slot.labelIndex ? values.get(s.sourceFn) : undefined;
+          return held !== undefined && rewrites(held, cell);
+        });
+        if (raising) {
+          noteAsWritten(templateIndex, raising.slot);
+          reformedOf.delete(kept);
+        }
+        return cell;
       }),
     );
   const batchRows = foldedRows.flatMap((row) => recordsOfRecall(row.values));

@@ -1212,6 +1212,7 @@ const zhHans = {
     lossDroppedHostCommand: '设计不会保留此主机命令，因此重新生成的块不再发出它。',
     lossFnPrompt: '此字段编号带有命令不接受的提示文本。提示文本位于双引号内，最多 255 个字符。它只包含 A 到 Z 的字母、1 到 9 的数字和空格。设计不保留该提示文本。',
     lossFnPromptDiffers: '此字段编号在同一标签中带有不同的提示文本。变量只保留其中一个。',
+    lossFnValueAsWritten: '设计按原样保留此字段编号的一个值。从设计重新生成 ZPL 时，该字段可能会以不同方式打印。使用前请检查该值。',
     browserLimitPrinterOnlyTitle: '仅限打印机的命令：在打印机上执行，不在设计中显示',
     browserLimitUndecodableTitle: '数据未导入：ZPLab 不解码此命令的内容',
     browserLimitMalformedTitle: '格式错误的命令：缺少参数或参数无效',

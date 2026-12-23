@@ -1212,6 +1212,7 @@ const fr = {
     lossDroppedHostCommand: 'Le design ne conserve pas cette commande hôte, un bloc régénéré ne la pose donc plus.',
     lossFnPrompt: "Ce numéro de champ porte une invite que la commande n'accepte pas. Une invite est placée entre guillemets doubles et compte jusqu'à 255 caractères. Elle ne contient que des lettres de A à Z, les chiffres de 1 à 9 et des espaces. Le design ne conserve pas l'invite.",
     lossFnPromptDiffers: "Ce numéro de champ porte des invites différentes sur une même étiquette. La variable n'en conserve qu'une.",
+    lossFnValueAsWritten: "Le design conserve une valeur de ce numéro de champ telle qu'elle est écrite. Quand le ZPL est régénéré à partir du design, le champ peut être imprimé autrement. Vérifiez la valeur avant de l'utiliser.",
     browserLimitPrinterOnlyTitle: "Commande réservée à l'imprimante : s'exécute sur l'imprimante et n'apparaît pas dans le design",
     browserLimitUndecodableTitle: 'Données non importées : ZPLab ne décode pas le contenu de cette commande',
     browserLimitMalformedTitle: 'Commande mal formée : un paramètre manque ou est invalide',

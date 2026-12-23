@@ -1212,6 +1212,7 @@ const en = {
     lossDroppedHostCommand: 'The design does not keep this host command, so a regenerated block no longer asks it.',
     lossFnPrompt: 'This field number carries a prompt the command does not take. A prompt stands in double quotes and has up to 255 characters. It contains only letters from A to Z, the digits 1 to 9 and spaces. The design does not keep the prompt.',
     lossFnPromptDiffers: 'This field number carries different prompts on one label. The variable keeps only one of them.',
+    lossFnValueAsWritten: 'The design keeps a value of this field number as written. When ZPL is regenerated from the design, the field can print differently. Verify the value before use.',
     browserLimitPrinterOnlyTitle: 'Printer-only command: runs on the printer and is not shown in the design',
     browserLimitUndecodableTitle: "Data not imported: ZPLab does not decode this command's contents",
     browserLimitMalformedTitle: 'Malformed command: a parameter is missing or invalid',
