@@ -122,8 +122,8 @@ function Gs1Builder({ objectId }: { objectId: string }) {
                 </span>
                 {/* ZPL field data as the generator emits it: markers become
                     ^FE embeds (#n#) and ^FC clock tokens, shown with the
-                    DEFAULT delimiter chars; export picks alternates only on a
-                    payload collision, where the output panel is authoritative. */}
+                    DEFAULT delimiter chars; export can pick others, so the
+                    output panel is authoritative. */}
                 <code className="text-[11px] font-mono text-muted break-all bg-surface-2/60 rounded px-2 py-1">
                   {markersToTokens(
                     markersToEmbeds(segmentsToElementString(segments), variables, "#").payload,

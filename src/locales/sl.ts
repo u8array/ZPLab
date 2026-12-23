@@ -2047,7 +2047,7 @@ const sl = {
     textCollides: 'Besedilo tega polja bi se bralo kot del oznake mesta.',
     fieldHex: 'To polje vsebuje ^, ~ ali krmilni znak, njihovo maskiranje pa bi prepisalo oznako mesta.',
     clockWithVariable: 'To polje vsebuje uro poleg spremenljivke, tiskalnik pa bi vrednost gostitelja bral kot polja ure.',
-    clockUnarmed: 'Polja ure te strani in vzorec ne pustijo prostega znaka za označitev ure, zato bi se ura natisnila kot besedilo.',
+    clockUnarmed: 'Podatki tega polja in vzorec ne pustijo prostega znaka za označitev ure, zato bi se ura natisnila kot besedilo.',
     separateLabels: 'Vsaka etiketa vrste prebere svoj zapis, ki ga oznaka mesta ne more poimenovati.',
     recallPage: 'Ta stran prikliče shranjeno obliko in nima lastnih polj.',
     storedFormat: 'Ta stran shrani svojo obliko v tiskalnik, izvoz z oznakami mest pa shranjenih oblik ne podpira.',

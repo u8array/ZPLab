@@ -2047,7 +2047,7 @@ const it = {
     textCollides: 'Il testo di questo campo verrebbe letto come parte di un segnaposto.',
     fieldHex: 'Questo campo contiene ^, ~ o un carattere di controllo, e il loro escape riscriverebbe il segnaposto.',
     clockWithVariable: "Questo campo contiene un orologio accanto a una variabile, e la stampante leggerebbe il valore dell'host come campi dell'orologio.",
-    clockUnarmed: "I campi dell'orologio di questa pagina e la maschera non lasciano libero nessun carattere per contrassegnare un orologio, quindi l'orologio verrebbe stampato come testo.",
+    clockUnarmed: "I dati di questo campo e la maschera non lasciano libero nessun carattere per contrassegnare un orologio, quindi l'orologio verrebbe stampato come testo.",
     separateLabels: 'Ogni etichetta della fila legge il proprio record, che un segnaposto non può nominare.',
     recallPage: 'Questa pagina richiama un formato memorizzato e non ha campi propri.',
     storedFormat: "Questa pagina memorizza il suo formato sulla stampante, e un'esportazione con segnaposto non supporta i formati memorizzati.",

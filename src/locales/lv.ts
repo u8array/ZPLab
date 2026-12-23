@@ -2047,7 +2047,7 @@ const lv = {
     textCollides: 'Šī lauka teksts tiktu nolasīts kā viettura daļa.',
     fieldHex: 'Šajā laukā ir ^, ~ vai vadības rakstzīme, un to ekranēšana pārrakstītu vietturi.',
     clockWithVariable: 'Šajā laukā blakus mainīgajam ir pulkstenis, un printeris resursdatora vērtību nolasītu kā pulksteņa laukus.',
-    clockUnarmed: 'Šīs lapas pulksteņa lauki un šablons neatstāj brīvu rakstzīmi pulksteņa atzīmēšanai, tāpēc pulkstenis tiktu izdrukāts kā teksts.',
+    clockUnarmed: 'Šī lauka dati un šablons neatstāj brīvu rakstzīmi pulksteņa atzīmēšanai, tāpēc pulkstenis tiktu izdrukāts kā teksts.',
     separateLabels: 'Katra rindas etiķete lasa savu ierakstu, ko vietturis nevar nosaukt.',
     recallPage: 'Šī lapa izsauc saglabātu formātu un nesatur savus laukus.',
     storedFormat: 'Šī lapa saglabā savu formātu printerī, un eksports ar vietturiem neatbalsta saglabātos formātus.',

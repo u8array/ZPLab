@@ -2047,7 +2047,7 @@ const pl = {
     textCollides: 'Tekst tego pola zostałby odczytany jako część symbolu zastępczego.',
     fieldHex: 'To pole zawiera ^, ~ lub znak sterujący, a ich maskowanie przepisałoby symbol zastępczy.',
     clockWithVariable: 'To pole zawiera zegar obok zmiennej, a drukarka odczytałaby wartość z hosta jako pola zegara.',
-    clockUnarmed: 'Pola zegara tej strony i wzorzec nie zostawiają wolnego znaku do oznaczenia zegara, dlatego zegar wydrukowałby się jako tekst.',
+    clockUnarmed: 'Dane tego pola i wzorzec nie zostawiają wolnego znaku do oznaczenia zegara, dlatego zegar wydrukowałby się jako tekst.',
     separateLabels: 'Każda etykieta rzędu odczytuje własny rekord, którego symbol zastępczy nie może wskazać.',
     recallPage: 'Ta strona przywołuje zapisany format i nie ma własnych pól.',
     storedFormat: 'Ta strona zapisuje swój format w drukarce, a eksport z symbolami zastępczymi nie obsługuje zapisanych formatów.',

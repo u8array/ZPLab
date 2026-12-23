@@ -1,12 +1,12 @@
 import type { LabelObjectBase } from "../types/LabelObject";
 import type { FieldData, ZplEmitContext } from "../types/ZplEmit";
 import { isLoneMarker, markerRe, type Variable } from "../types/Variable";
-import { embedPattern, extractTemplateRefs, hasTemplateMarkers, leavesEmbedCharFree, markersToEmbeds, mayLackEmbedChar, ownEmbedChar } from "../lib/fnTemplate";
+import { clocksThenChips, embedPattern, extractTemplateRefs, hasTemplateMarkers, leavesEmbedCharFree, markersToEmbeds, mayLackEmbedChar, ownEmbedChar } from "../lib/fnTemplate";
 import { keepableEmbedChar } from "../types/embedChar";
 import { hostPlaceholderFd, patternEdgeCount, type HostPlaceholderFieldRefusal, type HostPlaceholderPattern } from "../lib/hostPlaceholder";
 import { err, ok, type Result } from "../lib/result";
-import { hasClockMarkers, markersToTokens } from "../lib/fcTemplate";
-import { hasControlMarkers, resolveControlMarkers } from "../types/controlKey";
+import { hasClockMarkers, pickClockChars, type ClockChars } from "../lib/fcTemplate";
+import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "../lib/variableField";
 import { modelToZplAnchor } from "../lib/labelGeometry/textPositionTransforms";
 import { blockAnchorExtentDots } from "../lib/zebraTextLayout";
@@ -303,25 +303,36 @@ export function fillsOneSlot(content: string, ctx?: ZplEmitContext): boolean {
 
 const unchanged = (s: string): string => s;
 
+/** The ^FC characters a field arms its clocks with, null where it reads no clock or its data holds every candidate of one of the three.
+ *  In a placeholder export a character out of the pattern would read as a half of a placeholder. */
+function fieldClockChars(data: FieldData, pattern?: HostPlaceholderPattern): ClockChars | null {
+  if (!hasClockMarkers(data.content)) return null;
+  return pickClockChars(pattern ? [fieldPayload(data), pattern.before, pattern.after] : [fieldPayload(data)]);
+}
+
+export function lacksClockChars(data: FieldData, pattern?: HostPlaceholderPattern): boolean {
+  return hasClockMarkers(data.content) && fieldClockChars(data, pattern) === null;
+}
+
 /** The character a field arms ^FE with: the one its source used, else the one of its page, else the one the writer picks by itself for its data. */
-function fieldEmbedChar(content: string, data: FieldData, variables: readonly Variable[], ofPage?: string, clockChars?: ZplEmitContext["clockChars"]): string | undefined {
+function fieldEmbedChar(content: string, data: FieldData, variables: readonly Variable[], clocks: ClockChars | null, ofPage?: string): string | undefined {
   const known = knownNames(variables);
-  if (keptCharHolds(content, data, variables, known)) return data.embedChar;
+  // A clock token ahead of an embed pairs its character with the embed and breaks it, as measured on the ZD230, so the tokens count as data.
+  if (keptCharHolds(content, data, variables, known, clocks)) return data.embedChar;
   // The page judged the data ahead of the block encoding, which can write the character.
-  return ofPage !== undefined && !content.includes(ofPage) ? ofPage : ownEmbedChar(content, known, data.resolveCtrl === true, clockChars);
+  const ofPageFree = ofPage !== undefined && leavesEmbedCharFree(ofPage, content, known, data.resolveCtrl === true, clocks);
+  return ofPageFree ? ofPage : ownEmbedChar(content, known, data.resolveCtrl === true, clocks);
 }
 
 /** Whether a field arms ^FE again with the character its source used. Its data has to leave the character free, and its transform may add none and break no embed. */
-function keptCharHolds(content: string, data: FieldData, variables: readonly Variable[], known: (name: string) => boolean): boolean {
+function keptCharHolds(content: string, data: FieldData, variables: readonly Variable[], known: (name: string) => boolean, clocks: ClockChars | null): boolean {
   const kept = data.embedChar;
-  // The page picks its clock characters without knowing the kept character, and can give a clock of the field the same.
-  if (kept === undefined || hasClockMarkers(content)) return false;
-  if (!keepableEmbedChar(kept) || !leavesEmbedCharFree(kept, content, known, data.resolveCtrl === true)) return false;
+  if (kept === undefined || !keepableEmbedChar(kept) || !leavesEmbedCharFree(kept, content, known, data.resolveCtrl === true, clocks)) return false;
   if (!data.transform) return true;
   const embeds = embedPattern(kept);
-  const { payload } = markersToEmbeds(content, variables, kept);
-  const written = data.transform(data.resolveCtrl ? resolveControlMarkers(payload) : payload);
-  return written.match(embeds)?.length === payload.match(embeds)?.length && !written.replace(embeds, '').includes(kept);
+  const read = clocksThenChips(markersToEmbeds(content, variables, kept).payload, clocks, data.resolveCtrl === true);
+  const written = data.transform(read);
+  return written.match(embeds)?.length === read.match(embeds)?.length && !written.replace(embeds, '').includes(kept);
 }
 
 function knownNames(variables: readonly Variable[]): (name: string) => boolean {
@@ -329,14 +340,15 @@ function knownNames(variables: readonly Variable[]): (name: string) => boolean {
   return (name) => names.has(name);
 }
 
-type ArmingContext = Pick<ZplEmitContext, "variables" | "embedChar" | "clockChars" | "placeholderExport">;
+type ArmingContext = Pick<ZplEmitContext, "variables" | "embedChar" | "placeholderExport">;
 
 /** The arming and the payload of a field that fills no slot of its own. */
 function armedPayload(content: string, data: FieldData, ctx?: ArmingContext): { arm: string; payload: string; embedChar?: string } {
   // Firmware scopes both armings to the ^FD they precede (spec p.189/191; ZD230-verified).
   let payload = content;
   let arm = '';
-  const embedChar = ctx?.variables && !ctx.placeholderExport && hasTemplateMarkers(payload) ? fieldEmbedChar(payload, data, ctx.variables, ctx.embedChar, ctx.clockChars) : undefined;
+  const clocks = fieldClockChars(data, ctx?.placeholderExport?.pattern);
+  const embedChar = ctx?.variables && !ctx.placeholderExport && hasTemplateMarkers(payload) ? fieldEmbedChar(payload, data, ctx.variables, clocks, ctx.embedChar) : undefined;
   if (ctx?.variables && embedChar !== undefined) {
     // Arm ^FE only when a marker actually became an embed: hasTemplateMarkers
     // also matches non-variable «...» spans (e.g. clock markers), which
@@ -345,13 +357,9 @@ function armedPayload(content: string, data: FieldData, ctx?: ArmingContext): { 
     if (referencedFnNumbers.size > 0) arm = `^FE${embedChar}`;
     payload = next;
   }
-  if (ctx?.clockChars && hasClockMarkers(payload)) {
-    payload = markersToTokens(payload, ctx.clockChars);
-    arm = `^FC${ctx.clockChars.date},${ctx.clockChars.time},${ctx.clockChars.tertiary}${arm}`;
-  }
+  if (clocks !== null) arm = `^FC${clocks.date},${clocks.time},${clocks.tertiary}${arm}`;
   // Byte before transform, as at withChipPass.
-  if (data.resolveCtrl && hasControlMarkers(payload)) payload = resolveControlMarkers(payload);
-  return { arm, payload: (data.transform ?? unchanged)(payload), embedChar };
+  return { arm, payload: (data.transform ?? unchanged)(clocksThenChips(payload, clocks, data.resolveCtrl === true)), embedChar };
 }
 
 /** The data of a mixed field with its ^FE embeds in place and the character that marks them. */
@@ -363,8 +371,9 @@ export function embeddedFieldData(data: FieldData, variables: readonly Variable[
 /** Whether the data of a field leaves no character free for ^FE. */
 export function lacksEmbedChar(data: FieldData, variables: readonly Variable[]): boolean {
   const content = (data.encode ?? unchanged)(data.content);
-  if (!mayLackEmbedChar(content)) return false;
-  return extractTemplateRefs(content).some(knownNames(variables)) && fieldEmbedChar(content, data, variables) === undefined;
+  // A clock the field reads takes a character too, so the data of a clock field can leave one free.
+  if (!hasClockMarkers(content) && !mayLackEmbedChar(content)) return false;
+  return extractTemplateRefs(content).some(knownNames(variables)) && fieldEmbedChar(content, data, variables, fieldClockChars(data)) === undefined;
 }
 
 /** The payload of a field before a marker is replaced. */
@@ -419,8 +428,7 @@ export function hostPlaceholderField(
   }
   const plain = armedPayload(content, data, ctx);
   const refusals: HostPlaceholderFieldRefusal[] = [];
-  // The clock fields of the page and the pattern can use up every clock character, and the clock would then print as text.
-  if (!ctx.clockChars && hasClockMarkers(content)) refusals.push({ kind: "clockUnarmed" });
+  if (lacksClockChars(data, pattern)) refusals.push({ kind: "clockUnarmed" });
   // No placeholder stands in this field, so a half of the pattern in its data would read as one.
   if (patternEdgeCount(fhEscaped(plain.payload) ?? plain.payload, pattern) > 0) refusals.push({ kind: "textCollides" });
   return refusals.length > 0 ? err(refusals) : ok({ zpl: fdField(plain.payload, plain.arm), patternEdges: 0 });

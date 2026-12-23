@@ -2047,7 +2047,7 @@ const da = {
     textCollides: 'Teksten i dette felt ville blive læst som en del af en pladsholder.',
     fieldHex: 'Dette felt indeholder ^, ~ eller et kontroltegn, og maskering af dem ville omskrive pladsholderen.',
     clockWithVariable: 'Dette felt indeholder et ur ved siden af en variabel, og printeren ville læse værdien fra værten som urfelter.',
-    clockUnarmed: 'Urfelterne på denne side og mønstret efterlader intet frit tegn til at markere et ur, så uret ville blive udskrevet som tekst.',
+    clockUnarmed: 'Dataene i dette felt og mønstret efterlader intet frit tegn til at markere et ur, så uret ville blive udskrevet som tekst.',
     separateLabels: 'Hver etiket i rækken læser sin egen post, som en pladsholder ikke kan navngive.',
     recallPage: 'Denne side kalder et gemt format og har ingen egne felter.',
     storedFormat: 'Denne side gemmer sit format på printeren, og en pladsholdereksport understøtter ikke gemte formater.',

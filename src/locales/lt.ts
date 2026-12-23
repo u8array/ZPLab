@@ -2047,7 +2047,7 @@ const lt = {
     textCollides: 'Šio lauko tekstas būtų perskaitytas kaip vietos rezervavimo ženklo dalis.',
     fieldHex: 'Šiame lauke yra ^, ~ arba valdymo simbolis, o jų maskavimas perrašytų vietos rezervavimo ženklą.',
     clockWithVariable: 'Šiame lauke šalia kintamojo yra laikrodis, o spausdintuvas pagrindinės sistemos reikšmę perskaitytų kaip laikrodžio laukus.',
-    clockUnarmed: 'Šio puslapio laikrodžio laukai ir modelis nepalieka laisvo simbolio laikrodžiui pažymėti, todėl laikrodis būtų išspausdintas kaip tekstas.',
+    clockUnarmed: 'Šio lauko duomenys ir modelis nepalieka laisvo simbolio laikrodžiui pažymėti, todėl laikrodis būtų išspausdintas kaip tekstas.',
     separateLabels: 'Kiekviena eilės etiketė skaito savo įrašą, kurio vietos rezervavimo ženklas negali įvardyti.',
     recallPage: 'Šis puslapis iškviečia išsaugotą formatą ir neturi savo laukų.',
     storedFormat: 'Šis puslapis išsaugo savo formatą spausdintuve, o eksportas su vietos rezervavimo ženklais nepalaiko išsaugotų formatų.',

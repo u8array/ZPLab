@@ -3,7 +3,7 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { embedsUnarmed, emittedTemplatePayload, getEntry, takesSlot, writesField } from '../registry';
+import { clocksUnarmed, embedsUnarmed, emittedTemplatePayload, getEntry, takesSlot, writesField } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
@@ -14,7 +14,7 @@ import {
   hasTemplateMarkers,
   pickEmbedChar,
 } from './fnTemplate';
-import { hasClockMarkers, pickClockChars } from './fcTemplate';
+import { hasClockMarkers } from './fcTemplate';
 import { boundColumnIndex, getObjectStringContent, resolveVariableValue, type ActiveRow } from './variableBinding';
 import { classifyField, fieldVariableRefs, singleBinds } from './variableField';
 import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdgeCount, type HostPlaceholderPattern } from './hostPlaceholder';
@@ -182,7 +182,7 @@ export function planTemplateHeader(
   const plainSharedFns = slotPlan ? new Set([...buckets.plainShared].filter((fn) => !finished(fn))) : buckets.plainShared;
 
   const templatePayloads: string[] = [];
-  const clockPayloads: string[] = [];
+  let armsClock = false;
   // Referenced Variable per fn, so the header declares exactly what this
   // page's templates use.
   const templateVarsByFn = new Map<number, Variable>();
@@ -199,8 +199,6 @@ export function planTemplateHeader(
       singleBindFns.add(cls.variable.fnNumber);
       continue;
     }
-    // Scan the payload as it will be EMITTED: the plain-^BC escape injects
-    // '0'/'<'/'=' after this scan, and '<'/'=' are ^FC candidate chars.
     const scan = emittedTemplatePayload(leaf, c, variables);
     // Chips-only payloads arm no ^FE (they emit as invocations/bytes), so
     // their literals must not constrain the embed-char pick.
@@ -214,7 +212,7 @@ export function planTemplateHeader(
         }
       }
     }
-    if (hasClockMarkers(c)) clockPayloads.push(scan);
+    armsClock ||= hasClockMarkers(c) && !clocksUnarmed(leaf, variables, hostPattern);
   }
   // FN-definition lines and their defaults never arm ^FE (firmware honours it
   // only for the next ^FD), so only the armed template payloads need the scan.
@@ -244,20 +242,13 @@ export function planTemplateHeader(
     if (pickedEmbedChar !== null) emitCtx.embedChar = pickedEmbedChar;
   }
 
-  if (clockPayloads.length > 0) {
-    // A clock character out of the pattern would read as a half of a placeholder.
-    const picked = pickClockChars(hostPattern ? [...clockPayloads, hostPattern.before, hostPattern.after] : clockPayloads);
-    if (picked) {
-      // ^SO precedes the per-field ^FC armings so the offsets are set when
-      // the firmware activates the secondary/tertiary clock chars. ^SO is
-      // session-scoped; emitting on every label that uses these channels
-      // overwrites any stale state from a prior label.
-      const so2 = formatSetOffset(2, label.secondaryClockOffset);
-      const so3 = formatSetOffset(3, label.tertiaryClockOffset);
-      if (so2) headerLines.push(so2);
-      if (so3) headerLines.push(so3);
-      emitCtx.clockChars = picked;
-    }
+  if (armsClock) {
+    // ^SO precedes the per-field ^FC armings so the offsets are set when the firmware activates the clock chars.
+    // ^SO stays set on the printer, so a label that arms a clock writes it again.
+    const so2 = formatSetOffset(2, label.secondaryClockOffset);
+    const so3 = formatSetOffset(3, label.tertiaryClockOffset);
+    if (so2) headerLines.push(so2);
+    if (so3) headerLines.push(so3);
   }
 
   return { headerLines, emitCtx };
@@ -962,7 +953,7 @@ function emitPageBlock(
     return regen();
   }
 
-  // One shared emit context so a picked ^FE/^FC covers dirty and new fields alike.
+  // One shared emit context so a picked ^FE covers dirty and new leaves alike.
   const dirtyShifted = shiftIntoFrame(dirtyLeaves, overlay.frame, label, variables);
   const newShifted = shiftIntoFrame(newLeaves, overlay.frame, label, variables);
   const { headerLines, emitCtx } = planTemplateHeader(

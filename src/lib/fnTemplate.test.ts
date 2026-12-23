@@ -137,32 +137,33 @@ describe("ownEmbedChar", () => {
   const known = (name: string) => name === "a#b";
 
   it("gives a field the first character its own data leaves free", () => {
-    expect(ownEmbedChar("plain «a#b»", known, false)).toBe("#");
-    expect(ownEmbedChar("#@|%&?! «a#b»", known, false)).toBe("$");
+    expect(ownEmbedChar("plain «a#b»", known, false, null)).toBe("#");
+    expect(ownEmbedChar("#@|%&?! «a#b»", known, false, null)).toBe("$");
   });
   it("counts the name of an unknown marker as text and the name of a known one not", () => {
-    expect(ownEmbedChar("«a#b»", known, false)).toBe("#");
-    expect(ownEmbedChar("«x#y»", known, false)).toBe("@");
+    expect(ownEmbedChar("«a#b»", known, false, null)).toBe("#");
+    expect(ownEmbedChar("«x#y»", known, false, null)).toBe("@");
   });
   it("skips the text of a chip only where the field resolves it", () => {
     const allButColon = CROWDED.replace(":", "");
-    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, true)).toBe(":");
-    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, false)).toBeUndefined();
+    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, true, null)).toBe(":");
+    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, false, null)).toBeUndefined();
   });
-  it("gives a field with a clock a character no clock it reads can take, and one of those only where its data holds every other", () => {
-    expect(ownEmbedChar("«clock:Y» «a#b»", known, false)).toBe("#");
-    expect(ownEmbedChar("«clock3:Y» «a#b»", known, false)).toBe("%");
-    expect(ownEmbedChar("«clock:Y» «clock2:Y» «clock3:Y» «a#b»", known, false)).toBe(")");
-    expect(ownEmbedChar(")]};/.'\"` «clock:Y» «clock2:Y» «clock3:Y» «a#b»", known, false)).toBe("#");
+  it("counts the token of a clock the field arms and the text of its marker where it arms none", () => {
+    expect(ownEmbedChar("«clock3:M» «a#b»", known, false, { date: "%", time: "{", tertiary: "#" })).toBe("@");
+    expect(ownEmbedChar(`${CROWDED.replace(":", "")} «clock:Y»«a#b»`, known, false, { date: "$", time: "{", tertiary: "#" })).toBe(":");
+    expect(ownEmbedChar(`${CROWDED.replace(":", "")} «clock:Y»«a#b»`, known, false, null)).toBeUndefined();
   });
-  it("takes a character the page gave no clock where only candidates of the clocks it reads are free, and the first free one where every free character is given", () => {
-    const crowded = ")]};/.'\"` «clock:Y» «clock2:Y» «clock3:Y» «a#b»";
-    expect(ownEmbedChar(crowded, known, false, { date: "%", time: "{", tertiary: "#" })).toBe("@");
-    expect(ownEmbedChar(crowded, known, false, { date: "$", time: "<", tertiary: "@" })).toBe("#");
-    expect(ownEmbedChar(`${CROWDED.replace("#", "")} «clock3:Y» «a#b»`, known, false, { date: "%", time: "{", tertiary: "#" })).toBe("#");
+  it("puts the token of a clock in behind the variables", () => {
+    const named = (name: string): boolean => name === "a#b" || name === "%Y";
+    expect(ownEmbedChar("#@| ««clock:Y»» «a#b»", named, false, { date: "%", time: "{", tertiary: "#" })).toBe("&");
+  });
+  it("resolves a chip behind the variables, so a chip completes the marker of none", () => {
+    const named = (name: string): boolean => name === "a#b" || name === "x\u001d#";
+    expect(ownEmbedChar("«x«ctrl:GS»#» «a#b»", named, true, null)).toBe("@");
   });
   it("finds none where the data holds every character", () => {
-    expect(ownEmbedChar(`${CROWDED} «a#b»`, known, false)).toBeUndefined();
+    expect(ownEmbedChar(`${CROWDED} «a#b»`, known, false, null)).toBeUndefined();
   });
   it("sends only content that may hold every character to the full check", () => {
     expect(mayLackEmbedChar(CROWDED)).toBe(true);

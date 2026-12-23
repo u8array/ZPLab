@@ -2129,7 +2129,7 @@ const de = {
     textCollides: 'Der Text dieses Felds würde als Teil eines Platzhalters gelesen.',
     fieldHex: 'Dieses Feld enthält ^, ~ oder ein Steuerzeichen, und deren Maskierung würde den Platzhalter umschreiben.',
     clockWithVariable: 'Dieses Feld enthält eine Uhr neben einer Variable, und der Drucker würde den Wert des Hosts als Uhrfelder lesen.',
-    clockUnarmed: 'Die Uhrfelder dieser Seite und das Muster lassen kein Zeichen frei, um eine Uhr zu kennzeichnen, die Uhr würde deshalb als Text gedruckt.',
+    clockUnarmed: 'Die Daten dieses Felds und das Muster lassen kein Zeichen frei, um eine Uhr zu kennzeichnen, die Uhr würde deshalb als Text gedruckt.',
     separateLabels: 'Jedes Etikett der Reihe liest seinen eigenen Datensatz, den ein Platzhalter nicht benennen kann.',
     recallPage: 'Diese Seite ruft ein gespeichertes Format ab und trägt keine eigenen Felder.',
     storedFormat: 'Diese Seite speichert ihr Format auf dem Drucker, und ein Platzhalter-Export unterstützt keine gespeicherten Formate.',

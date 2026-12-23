@@ -2047,7 +2047,7 @@ const fi = {
     textCollides: 'Tämän kentän teksti luettaisiin osaksi paikkamerkkiä.',
     fieldHex: 'Tämä kenttä sisältää merkin ^, ~ tai ohjausmerkin, ja niiden suojaus kirjoittaisi paikkamerkin uudelleen.',
     clockWithVariable: 'Tämä kenttä sisältää kellon muuttujan vieressä, ja tulostin lukisi isännän arvon kellokenttinä.',
-    clockUnarmed: 'Tämän sivun kellokentät ja kuvio eivät jätä vapaata merkkiä kellon merkitsemiseen, joten kello tulostuisi tekstinä.',
+    clockUnarmed: 'Tämän kentän tiedot ja kuvio eivät jätä vapaata merkkiä kellon merkitsemiseen, joten kello tulostuisi tekstinä.',
     separateLabels: 'Rivin jokainen etiketti lukee oman tietueensa, jota paikkamerkki ei voi nimetä.',
     recallPage: 'Tämä sivu kutsuu tallennettua muotoa eikä sisällä omia kenttiä.',
     storedFormat: 'Tämä sivu tallentaa muotonsa tulostimelle, eikä paikkamerkkivienti tue tallennettuja muotoja.',

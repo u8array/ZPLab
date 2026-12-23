@@ -2047,7 +2047,7 @@ const nl = {
     textCollides: 'De tekst van dit veld zou als deel van een plaatshouder worden gelezen.',
     fieldHex: 'Dit veld bevat ^, ~ of een stuurteken, en het escapen ervan zou de plaatshouder herschrijven.',
     clockWithVariable: 'Dit veld bevat een klok naast een variabele, en de printer zou de waarde van de host als klokvelden lezen.',
-    clockUnarmed: 'De klokvelden van deze pagina en het patroon laten geen teken vrij om een klok aan te duiden, dus de klok zou als tekst worden afgedrukt.',
+    clockUnarmed: 'De gegevens van dit veld en het patroon laten geen teken vrij om een klok aan te duiden, dus de klok zou als tekst worden afgedrukt.',
     separateLabels: 'Elk etiket van de rij leest zijn eigen record, dat een plaatshouder niet kan benoemen.',
     recallPage: 'Deze pagina roept een opgeslagen indeling op en heeft geen eigen velden.',
     storedFormat: 'Deze pagina slaat zijn indeling op de printer op, en een export met plaatshouders ondersteunt geen opgeslagen indelingen.',

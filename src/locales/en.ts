@@ -2129,7 +2129,7 @@ const en = {
     textCollides: 'The text of this field would read as part of a placeholder.',
     fieldHex: 'This field holds ^, ~ or a control character, and escaping them would rewrite the placeholder.',
     clockWithVariable: 'This field holds a clock next to a variable, and the printer would read the host value as clock fields.',
-    clockUnarmed: 'The clock fields of this page and the pattern leave no character free to mark a clock, so the clock would print as text.',
+    clockUnarmed: 'The data of this field and the pattern leave no character free to mark a clock, so the clock would print as text.',
     separateLabels: 'Each label of the row reads its own record, which a placeholder cannot name.',
     recallPage: 'This page recalls a stored format and carries no fields of its own.',
     storedFormat: 'This page stores its format on the printer, and a placeholder export does not support stored formats.',

@@ -2047,7 +2047,7 @@ const sk = {
     textCollides: 'Text tohto poľa by sa čítal ako súčasť zástupného symbolu.',
     fieldHex: 'Toto pole obsahuje ^, ~ alebo riadiaci znak a ich maskovanie by zástupný symbol prepísalo.',
     clockWithVariable: 'Toto pole obsahuje hodiny vedľa premennej a tlačiareň by hodnotu z hostiteľa čítala ako polia hodín.',
-    clockUnarmed: 'Polia hodín tejto stránky a vzor nenechávajú voľný znak na označenie hodín, preto by sa hodiny vytlačili ako text.',
+    clockUnarmed: 'Údaje tohto poľa a vzor nenechávajú voľný znak na označenie hodín, preto by sa hodiny vytlačili ako text.',
     separateLabels: 'Každá etiketa radu číta svoj vlastný záznam, ktorý zástupný symbol nemôže pomenovať.',
     recallPage: 'Táto stránka vyvoláva uložený formát a nemá žiadne vlastné polia.',
     storedFormat: 'Táto stránka ukladá svoj formát v tlačiarni a export so zástupnými symbolmi nepodporuje uložené formáty.',

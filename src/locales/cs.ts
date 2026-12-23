@@ -2047,7 +2047,7 @@ const cs = {
     textCollides: 'Text tohoto pole by se četl jako součást zástupného symbolu.',
     fieldHex: 'Toto pole obsahuje ^, ~ nebo řídicí znak a jejich maskování by zástupný symbol přepsalo.',
     clockWithVariable: 'Toto pole obsahuje hodiny vedle proměnné a tiskárna by hodnotu z hostitele četla jako pole hodin.',
-    clockUnarmed: 'Pole hodin této stránky a vzor nenechávají volný znak k označení hodin, proto by se hodiny vytiskly jako text.',
+    clockUnarmed: 'Data tohoto pole a vzor nenechávají volný znak k označení hodin, proto by se hodiny vytiskly jako text.',
     separateLabels: 'Každá etiketa řady čte svůj vlastní záznam, který zástupný symbol nemůže pojmenovat.',
     recallPage: 'Tato stránka vyvolává uložený formát a nemá žádná vlastní pole.',
     storedFormat: 'Tato stránka ukládá svůj formát v tiskárně a export se zástupnými symboly uložené formáty nepodporuje.',

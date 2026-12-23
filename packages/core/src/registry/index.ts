@@ -1,11 +1,13 @@
 import { code128Mode, planCode128Fd } from '../lib/code128Plan';
 import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
+import { hasClockMarkers } from '../lib/fcTemplate';
+import type { HostPlaceholderPattern } from '../lib/hostPlaceholder';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
 import type { ClockResolveCtx, CtrlParity } from '../lib/markerResolve';
-import { lacksEmbedChar, withChipPass } from './zplHelpers';
+import { lacksClockChars, lacksEmbedChar, withChipPass } from './zplHelpers';
 import type { LabelConfig } from '../types/LabelConfig';
 import type { Variable } from '../types/Variable';
 import { rotatedQrGraphic } from '../lib/qrGraphic';
@@ -157,7 +159,7 @@ export function usesPlainCode128Escape(
   return entry?.ctrlNeedsOwnEscape === true && code128Mode(props) === "N";
 }
 
-/** A template's payload as its field emits it, for the embed and clock picks. They must see every character the wire grammar adds. */
+/** A template's payload as its field emits it, for the embed pick of a page. The pick must see every character the wire grammar adds. */
 export function emittedTemplatePayload(leaf: { type: string; props?: object }, content: string, variables: readonly Variable[]): string {
   if (usesPlainCode128Escape(getEntry(leaf.type), leaf.props)) return planCode128Fd(content, 'template').fd;
   return leaf.type === 'gs1databar' ? databarTemplateFd({ ...(leaf.props as Gs1DatabarProps), content }, variables) : content;
@@ -210,6 +212,14 @@ export function embedsUnarmed(leaf: LeafObject, variables: readonly Variable[]):
 
 /** The value findings ask every leaf several times, and each answer recomputes the field data of the leaf. */
 const unarmedOf = new WeakMap<LeafObject, { variables: readonly Variable[]; unarmed: boolean }>();
+
+/** Whether the data of a field leaves a clock no ^FC character, so its clock markers print as typed. */
+export function clocksUnarmed(leaf: LeafObject, variables: readonly Variable[], pattern?: HostPlaceholderPattern): boolean {
+  const content = (leaf.props as { content?: unknown }).content;
+  if (typeof content !== "string" || !hasClockMarkers(content)) return false;
+  const data = getEntry(leaf.type)?.fieldData(leaf as never, { label: {} as LabelConfig, variables });
+  return data !== undefined && lacksClockChars(data, pattern);
+}
 
 /** Whether the leaf writes its content as field data. A counter sends its seed with ^SN or ^SF, and a rotated QR code is drawn as a graphic. */
 export function writesField(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {

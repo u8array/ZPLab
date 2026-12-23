@@ -194,13 +194,6 @@ const DATE_CANDIDATES = ["%", "$", "*", "+", "="] as const;
 const TIME_CANDIDATES = ["{", "<", "[", "(", "?"] as const;
 const TERT_CANDIDATES = ["#", "@", "|", "&", "!"] as const;
 
-const CANDIDATES_OF: Record<ClockChannel, readonly string[]> = { 1: DATE_CANDIDATES, 2: TIME_CANDIDATES, 3: TERT_CANDIDATES };
-
-/** Every character the page can give a clock that `content` reads. */
-export function clockCharCandidates(content: string): ReadonlySet<string> {
-  return new Set(extractClockTokens(content).flatMap(({ channel }) => CANDIDATES_OF[channel]));
-}
-
 function pickOne(candidates: readonly string[], payloads: readonly string[]): string | null {
   for (const c of candidates) {
     if (payloads.every((p) => !p.includes(c))) return c;
