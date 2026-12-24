@@ -549,7 +549,7 @@ describe("what a placeholder export says about the values the host fills in", ()
   it("leaves the warnings of the normal export unchanged", () => {
     const warnings = (file: unknown) => ok(exportZpl(file)).warnings.filter((w) => w.kind === "markerValueUnsafe").map((w) => w.detail);
     expect(warnings(design([block("f", "«lot»", "tb")], lot("a<b")))).toEqual([]);
-    expect(warnings(design([block("f", "x «lot»", "tb")], lot("a<b")))).toEqual(['"<" in lot breaks the ^TB block']);
+    expect(warnings(design([block("f", "x «lot»", "tb"), textObject("t", "«lot»")], lot("a<b")))).toEqual(['"<" in lot breaks the ^TB block']);
     expect(warnings(design([code128("b", "«lot»"), textObject("t", "«lot»")], lot("A>5")))).toEqual(['">", "^" or "~" in lot corrupts the symbol (shared ^FN slot emits unescaped)']);
   });
 });

@@ -164,6 +164,13 @@ describe("the slots of a later label, imported into a design without that row", 
     expect(kinds(imported.report.findings)).toEqual([`rowSlotRenumbered ^FN${fn} → ^FN1`]);
   });
 
+  it("gives a slot no row reaches another number than the design slot a later label takes before it", () => {
+    // The gap of the open design is wider than its liner, so the design prints one label while the page holds two.
+    const narrow: LabelConfig = { widthMm: 10, heightMm: 150, dpmm: 8, labelsAcross: { count: 2, gapMm: 20, separate: true } };
+    const imported = importZplText("^XA^PW800^LL1200\n^FO500,20^A0N,30,30^FN101^FDx^FS\n^FO20,20^A0N,30,30^FN200^FDy^FS\n^XZ", 8, narrow);
+    expect(imported.variables.map((v) => [v.fnNumber, v.defaultValue])).toEqual([[1, "x"], [2, "y"]]);
+  });
+
   it("refuses a slot past the range of ^FN", () => {
     const imported = importZplText("^XA\n^FO20,30^A0N,30,30^FN10000^FDx^FS\n^XZ", 8);
     expect(imported.variables).toEqual([]);

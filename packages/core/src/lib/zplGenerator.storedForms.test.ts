@@ -903,6 +903,12 @@ describe("an imported page whose slot layout changed since the import", () => {
     expect(exported(readInForms, inForms(shared(readInForms.page)))).toBe(declaring("a<<>b"));
   });
 
+  it("declares a value the import kept as written in the form of its block text once the page takes its first name", () => {
+    const design = opened(`^XA\n^FO32000,32000^FN1^FDa<b^FS\n${MIXED_BLOCK}\n^XZ\n`);
+    expect(design.variables.map((v) => v.defaultValue)).toEqual(["a<b"]);
+    expect(exported(design, withStoredFormatPath(design.page, "E:LBL.ZPL"))).toContain(`^FO32000,32000^FN1^FDa<<>b^FS\n${MIXED_BLOCK}`);
+  });
+
   it("replays a slot the format declares without data, whatever default another page gives", () => {
     for (const declaration of ["^FN1^FS", "^FN1^FD^FS"]) {
       const open = `^XA

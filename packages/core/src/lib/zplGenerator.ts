@@ -3,12 +3,12 @@ import { CONTROL_BYTES_RE } from './binaryText';
 import { unsafeRawFieldSpans } from './zplParser/helpers';
 import { hostCommandTokens, isFieldHostCommand, splitHostCommands, type HostCommandPlacement } from './hostCommands';
 import { rewriteRawFieldSpans } from './zplParser/decoders/gfa';
-import { clocksUnarmed, embedsUnarmed, emittedTemplatePayload, getEntry, takesSlot, writesField } from '../registry';
+import { clocksUnarmed, embedsUnarmed, emittedTemplatePayload, getEntry, RAW_FD_FORM, takesSlot, writesField } from '../registry';
 import { fdField, fnDeclaration, hostPlaceholderField, stripZplCommandChars } from '../registry/zplHelpers';
 import { printerAnchoredX } from './printerAnchor';
 import { stripZplParamChars } from './zplParams';
 import { storageKey, storageRefMatchesPath } from './storagePath';
-import { batchComposes, formatDelivery, formsTakeOwnSlots, keepsNamedFormat, namedFormatPath, recallOnlyPath } from './storedFormat';
+import { batchComposes, formatDelivery, formsTakeOwnSlots, keepsNamedFormat, namedFormatPath, ownDataFollowsReaders, recallOnlyPath, recallSupplies } from './storedFormat';
 import {
   extractTemplateRefs,
   hasTemplateMarkers,
@@ -20,7 +20,7 @@ import { classifyField, fieldVariableRefs, singleBinds } from './variableField';
 import { HOST_PLACEHOLDER_FIELD_REFUSALS, HOST_PLACEHOLDER_REFUSALS, patternEdgeCount, type HostPlaceholderPattern } from './hostPlaceholder';
 import { err, ok, type Result } from './result';
 import { fnConsumerBuckets } from './gs1ModeDFns';
-import { NO_SLOT_WRITES, slotFormOf, slotLayouts, variablesReformedByOwnSlots, withFormSlots, type SlotLayout } from './slotForms';
+import { NO_SLOT_WRITES, ownDataWrites, slotFormOf, slotLayout, slotLayouts, variablesReformedByOwnSlots, withFormSlots, type SlotLayout } from './slotForms';
 import { composedForBlock, composedForRecall, type ComposedSlots, type RecallComposed } from './composedFields';
 import { resolveControlMarkers } from '../types/controlKey';
 import { clockCtxFromLabel } from './markerResolve';
@@ -403,7 +403,7 @@ function emitDocument(
     const recallPath = recallOnlyPath(pageLabel);
     const formed = recallPath === undefined && keepsNamedFormat(pageLabel) ? formedRow(pageLabel, row) : undefined;
     const written = formed?.row ?? row;
-    const slotPlan = formed?.plan;
+    const slotPlan = formed?.plan ?? ownDataPlan(pageLabel, row);
     const regenPage = () => generateZplBlock(pageLabel, written, undefined, policy.omit, shippedFonts, hostPattern, slotPlan);
     if (recallPath !== undefined) {
       // The printer holds the format, so the job keeps only the uploads it still ships and fills every slot.
@@ -933,7 +933,8 @@ function emitPageBlock(
   });
   if (fullRegen) return regen();
 
-  const offSlot = slotPlan ? offRowSlots(label, overlay, page.objects, variables) : new Set<string>();
+  // Only a format under the name of the page gives a leaf another slot than its source bytes name.
+  const offSlot = slotPlan?.named ? offRowSlots(label, overlay, page.objects, variables) : new Set<string>();
   const staleSlot = (id: string): boolean => offSlot.has(id) || reformed?.leaves.has(id) === true;
   const dirtyLeaves = exportable.filter(
     (l) => segmentIds.has(l.id) && (l.dirty || binarySegIds.has(l.id) || staleSlot(l.id)),
@@ -1121,11 +1122,19 @@ const rowAsWritten = (label: PageLabel) => (row: PrintedRow): { objects: LabelOb
 
 const slotReaders = (label: PageLabel, row: PrintedRow): LeafObject[] => rowAsWritten(label)(row).readers;
 
+/** The leaves of a row its writer emits. The label home or the label top drops a leaf whose origin it moves off the label. */
+export const emittedLeaves = (label: PageLabel, row: PrintedRow): LeafObject[] => exportableLeaves(shiftedByLabelHome(label, row.objects, row.variables));
+
 /** The row a block that stores a format writes, in the slot layout of that format. */
 function formedRow(label: PageLabel, row: PrintedRow, readers: readonly LeafObject[] = slotReaders(label, row)): { row: PrintedRow; plan: SlotPlan } {
   const named = keepsNamedFormat(label);
   const formed = formsTakeOwnSlots(label) ? withFormSlots(row, readers, named) : { row, writes: NO_SLOT_WRITES };
   return { row: formed.row, plan: { writes: formed.writes, named } };
+}
+
+/** The plan of a block no recall fills. */
+function ownDataPlan(label: PageLabel, row: PrintedRow): SlotPlan {
+  return { writes: ownDataFollowsReaders(label, recordsPerPrint(label) > 1) ? ownDataWrites(row, slotReaders(label, row)) : NO_SLOT_WRITES, named: false };
 }
 
 /** The row with each prompt on the first label whose field takes a slot. */
@@ -1167,7 +1176,6 @@ function planRecalls(
   // The row holds the copies of a repeating object, so they donate like any leaf.
   const { objects, variables } = row;
   const identity = (s: string) => s;
-  const recallOnly = recallOnlyPath(label) !== undefined;
   // Only leaves that emit an ^FN in the stored template may donate their
   // transform: an excluded or home-dropped leaf or a rotated QR shipped as
   // ^GFA would stamp a foreign encoding onto the surviving co-consumer.
@@ -1184,7 +1192,7 @@ function planRecalls(
       continue;
     }
     const colIdx = boundColumnIndex(v, dataset, columnMapping);
-    if (colIdx === -1 && !recallOnly) continue;
+    if (!recallSupplies(label, colIdx !== -1)) continue;
     // The recall writes a value as the field of the stored format reads it.
     entries.push({ fn: v.fnNumber, valueOf: (print) => resolveVariableValue(v, print), transform: formOf(v).write });
   }
@@ -1288,24 +1296,37 @@ const formatRow = (label: PageLabel, emitted: PrintedRow, composed?: RecallCompo
 export type PageJob = 'inline' | 'batch';
 
 export interface WrittenRow {
-  row: PrintedRow;
-  /** The block that writes the row: an inline block, the format a recall fills, or the short last print of a batch. */
-  block: 'inline' | 'format' | 'short';
+  /** The block that writes the row: an inline block, the format a recall from outside the job fills, the format the recalls of a batch fill, or the short last print of a batch. */
+  block: 'inline' | 'stored' | 'format' | 'short';
+  layout: SlotLayout;
+  /** The slots whose field holds its finished data. */
+  finished: ReadonlySet<number>;
 }
+
+const NO_FINISHED: ReadonlySet<number> = new Set();
 
 /** The rows the page writes its slots from in `job`. Every job where none is named. `reach` is how many labels the short last print fills, all of them where unset. */
 export function writtenRows(label: PageLabel, printed: PrintedRow, job?: PageJob, reach?: number): WrittenRow[] {
   const row = askedWhereEmitted(label, printed);
   const named = keepsNamedFormat(label);
   const rows: WrittenRow[] = [];
-  if (!named && job !== 'batch') rows.push({ row, block: 'inline' });
+  // A field that holds its finished data writes it as it is.
+  const layoutOf = (of: PrintedRow, writes: SlotPlan['writes'], finished: ReadonlySet<number>): SlotLayout =>
+    slotLayout(of, rowAsWritten(label)(of), finished.size === 0 ? writes : new Map([...writes, ...[...finished].map((slot) => [slot, RAW_FD_FORM] as const)]));
+  if (!named && job !== 'batch') rows.push({ block: 'inline', layout: layoutOf(row, ownDataPlan(label, row).writes, NO_FINISHED), finished: NO_FINISHED });
   if (!named && job === 'inline') return rows;
   const composed = batchComposed(label, row);
-  rows.push({ row: formatRow(label, row, composed).row, block: 'format' });
+  const format = formatRow(label, row, composed);
+  const finished = new Set(composed?.data.keys());
+  const layout = layoutOf(format.row, format.plan.writes, finished);
+  if (named && job !== 'batch') rows.push({ block: 'stored', layout, finished });
+  if (job !== 'inline') rows.push({ block: 'format', layout, finished });
   // A batch writes a row its records do not fill as a block that stores no format.
   if (job !== 'inline' && recordsPerPrint(label) > 1) {
     const short = reach === undefined ? row : reachedRow(row, label, reach);
-    rows.push({ row: composedForBlock(...composingOf(label, short), composed?.slots ?? NO_COMPOSED_SLOTS).row, block: 'short' });
+    const block = composedForBlock(...composingOf(label, short), composed?.slots ?? NO_COMPOSED_SLOTS);
+    const held = new Set([...block.plain, ...block.writes.keys()]);
+    rows.push({ block: 'short', layout: layoutOf(block.row, NO_SLOT_WRITES, held), finished: held });
   }
   return rows;
 }
@@ -1379,7 +1400,8 @@ function shiftObjectsByHome(
  *  home/top shift (dropping negative origins) and the template/clock emit
  *  context, but emits no ^XA / label config / ^XZ. */
 export function planFieldEmission(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[] = []): { headerLines: string[]; bodies: EmittedBody[] } {
-  return planRowEmission(label, emittedRow(objects, { label, variables }));
+  const row = emittedRow(objects, { label, variables });
+  return planRowEmission(label, row, undefined, undefined, ownDataPlan(label, row));
 }
 
 function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>, hostPattern?: HostPlaceholderPattern, slotPlan?: SlotPlan): { headerLines: string[]; bodies: EmittedBody[] } {
@@ -1428,7 +1450,8 @@ export function generateZPL(
   // Public single-block entry: callers own the page scope (generateMultiPageZPL
   // folds ^JM itself, the app passes currentPageLabel), so the brand starts here.
   const pageLabel = designAsPageLabel(label);
-  return generateZplBlock(pageLabel, emittedRow(objects, { label: pageLabel, variables })).block;
+  const row = emittedRow(objects, { label: pageLabel, variables });
+  return generateZplBlock(pageLabel, row, undefined, undefined, undefined, undefined, ownDataPlan(pageLabel, row)).block;
 }
 
 /** Model emit plus the format head it wrote. The head is exact by construction
