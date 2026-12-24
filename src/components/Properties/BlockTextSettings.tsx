@@ -5,15 +5,10 @@ import { NumberInput } from "./NumberInput";
 import { UnitNumberInput } from "./UnitNumberInput";
 import { JustifyButtons } from "./JustifyButtons";
 import { BlockDragModeToggle } from "./BlockDragModeToggle";
-import type { TextProps } from "@zplab/core/registry/text";
+import { wrappedBlockLines, type TextProps } from "@zplab/core/registry/text";
 import { resolveDeviceFontId } from "@zplab/core/lib/customFonts";
 import { useLabelStore } from "../../store/labelStore";
-import {
-  blockGlyphCellDots,
-  blockLineWidthDots,
-  isBlockTooNarrow,
-  wrapBlockLines,
-} from "@zplab/core/lib/zebraTextLayout";
+import { blockGlyphCellDots, isBlockTooNarrow } from "@zplab/core/lib/zebraTextLayout";
 
 interface Props {
   props: TextProps;
@@ -34,11 +29,7 @@ export function BlockTextSettings({ props: p, onChange }: Props) {
   // a line on scaled fonts, but this is an informational hint.
   const label = useLabelStore((s) => s.label);
   const deviceFontId = resolveDeviceFontId(p.fontId, p.printerFontName, label);
-  const contentLines = wrapBlockLines(
-    p.content,
-    p.blockWidth ?? 0,
-    (line) => blockLineWidthDots(line, p.fontHeight, p.fontWidth, deviceFontId),
-  ).length;
+  const contentLines = wrappedBlockLines(p, deviceFontId).length;
   const maxLines = p.blockLines ?? 1;
   const truncates = contentLines > maxLines;
   const advance = Math.ceil(blockGlyphCellDots(p.fontHeight, p.fontWidth, deviceFontId));

@@ -28,7 +28,7 @@ import { setMeasuredBounds, clearMeasuredBounds } from "../../lib/measuredBounds
 import { DEFAULT_GS_SYMBOL_META, GS_SYMBOLS, symbolCodeOf } from "@zplab/core/registry/symbol";
 import { GS_SYMBOL_PATHS, GS_VECTOR_CODES, type GsVectorCode } from "../../registry/gsSymbolPaths";
 import { isPrintedBlank, blockBoundsDots, blockJustifyWordPositions, blockLineStartDots, blockLineStepDots, EMPTY_TEXT_PLACEHOLDER_GLYPHS, isBlankText, tbBoundsDots, tbLineStepDots, wrapBlockLines, zebraAlignOffsetDots, zebraHangingIndentOffsetDots, zebraJustifyGapDots, zebraLineWidthDots, type ZplRotation } from "@zplab/core/lib/zebraTextLayout";
-import { resolveTextMode } from "@zplab/core/registry/text";
+import { charGapDots, fieldDirection, lineGapDots, resolveTextMode } from "@zplab/core/registry/text";
 import { effectiveFontHeightDots } from "@zplab/core/lib/labelGeometry/deviceFonts";
 import { isAxisSwapped } from "@zplab/core/registry/rotation";
 import { asEmitted, ctrlParityFor, type LeafObject } from "@zplab/core/registry";
@@ -217,12 +217,18 @@ function TextFieldContent({
   // Mirrors computeTextRenderMetrics: letter spacing is part of the rendered
   // advance, so wrap/align/overset must measure it too (font G carries a
   // large calibrated spacing).
+  const between = (s: string) => Math.max(0, s.length - 1);
+  // The Font 0 table holds no ^FP gap, and Konva's letter spacing draws none behind the last character of a line.
+  const gapPx = dotsToPx(charGapDots(obj.props), scale, dpmm);
+  const lineGapPx = (s: string) => dotsToPx(lineGapDots(obj.props, s, deviceFontId), scale, dpmm);
+  const gapBehindPx = (s: string) => (mode === "tb" ? lineGapPx(s) - gapPx * between(s) : 0);
   const measureLinePx = (s: string) =>
     isDefaultFont0
-      ? dotsToPx(zebraLineWidthDots(s, fontHeight, fontWidth), scale, dpmm)
+      ? dotsToPx(zebraLineWidthDots(s, fontHeight, fontWidth), scale, dpmm) + lineGapPx(s)
       : (measureInkWidthPx(s, base.fontSize, base.fontFamily, base.fontStyle) +
-          (base.letterSpacing ?? 0) * Math.max(0, s.length - 1)) *
-        (base.scaleX ?? 1);
+          (base.letterSpacing ?? 0) * between(s)) *
+          (base.scaleX ?? 1) +
+        gapBehindPx(s);
   // Labelary keeps printing below the too-narrow threshold (per-char wrap),
   // so a narrow block renders like it prints; the warning is preflight's job.
   if (isBlankText(content)) {
@@ -254,10 +260,7 @@ function TextFieldContent({
   // block height (Labelary truncates mid-glyph, so clip rather than drop whole
   // lines). At 90deg rotations the block rect stays axis-aligned.
   if (mode === "tb") {
-    // ^TB has no hard break; emit collapses newlines to spaces, so the canvas
-    // must too or it would show line breaks that won't print.
-    const tbText = content.replace(/\n/g, " ");
-    const tbLines = wrapBlockLines(tbText, dotsToPx(blockWidth, scale, dpmm), measureLinePx);
+    const tbLines = wrapBlockLines(content, dotsToPx(blockWidth, scale, dpmm), measureLinePx);
     const tbStep = tbLineStepDots(fontHeight, deviceFontId);
     const clip = tbBoundsDots(blockWidth, blockHeight ?? fontHeight, obj.props.rotation);
     // Lines sit exactly like ^FB (first line at the block top with Konva's cap
@@ -630,13 +633,9 @@ function KonvaObjectInner({
       B: 270,
     };
 
-    // Labelary ignores ^FP gap in V mode; mirror that on canvas while
-    // still round-tripping the value through ZPL emit.
-    const fpDirection = obj.type === "text" ? obj.props.fpDirection : undefined;
-    const fpCharGap = obj.type === "text" ? obj.props.fpCharGap ?? 0 : 0;
+    const fpDirection = obj.type === "text" ? fieldDirection(obj.props) : undefined;
     const fpContent = applyFpToContent(content, fpDirection);
-    const fpLetterSpacingPx =
-      fpDirection !== "V" && fpCharGap > 0 ? dotsToPx(fpCharGap, scale, dpmm) : 0;
+    const fpLetterSpacingPx = obj.type === "text" ? dotsToPx(charGapDots(obj.props), scale, dpmm) : 0;
     let fpShiftXPx = 0;
     if (fpDirection === "R" && content.length > 1) {
       const anchorPadDots = obj.props.fontHeight * FPR_ANCHOR_LEFT_PADDING_RATIO;
@@ -687,7 +686,8 @@ function KonvaObjectInner({
             stroke: isSelected && !reverseText ? colors.selection : undefined,
             strokeWidth: isSelected && !reverseText ? 1 : 0,
             name: isSelected && !reverseText ? CAPTURE_SELECTION : undefined,
-            letterSpacing: fpLetterSpacingPx + deviceLetterSpacingPx,
+            // Konva scales letter spacing with the glyphs. The printer keeps the ^FP gap in dots at any font width (ZD230-measured).
+            letterSpacing: fpLetterSpacingPx / fontScaleX + deviceLetterSpacingPx,
             offsetXPx: fpShiftXPx + deviceXOffPx,
             offsetYPx: deviceYOffPx,
           }}

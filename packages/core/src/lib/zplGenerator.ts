@@ -989,7 +989,7 @@ function emitPageBlock(
     offset += text.length;
   };
   // The block's own separator for every injected line, or a CRLF page exports mixed;
-  // re-joining generated bodies is safe since fields encode line breaks as \&.
+  // re-joining generated bodies is safe since no field holds a raw line break.
   const sep = overlay.segments.some((s) => s.text.includes('\r\n')) ? '\r\n' : '\n';
   let headerEmitted = false;
   const emitHeaderOnce = () => {

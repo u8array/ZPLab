@@ -252,7 +252,10 @@ export function zebraLineWidthDots(
   return total;
 }
 
-/** Canvas-only ^FB wrap: honour hard `\n` breaks, then greedy word-wrap each
+/** The index behind the character that starts at `at`. A character outside the BMP takes two code units. */
+const characterEnd = (text: string, at: number): number => at + ((text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1);
+
+/** The wrap of a ^FB or ^TB text: honour hard `\n` breaks, then greedy word-wrap each
  *  segment to the block width, char-breaking overlong words. `lineWidthDots`
  *  must measure in the SAME dots the block width uses (caller passes a
  *  rendered-glyph measure) so the wrap matches the preview on scaled / device
@@ -283,9 +286,9 @@ export function wrapBlockLines(
       // A lone word wider than the block breaks at the character, with no
       // hyphen: the Zebra spec describes an auto-hyphen but Labelary breaks
       // clean, and Labelary is the fidelity target. Do not "fix" this.
-      while (!fits(line) && line.length > 1) {
-        let n = 1;
-        while (n < line.length && fits(line.slice(0, n + 1))) n++;
+      while (!fits(line) && characterEnd(line, 0) < line.length) {
+        let n = characterEnd(line, 0);
+        while (n < line.length && fits(line.slice(0, characterEnd(line, n)))) n = characterEnd(line, n);
         out.push(line.slice(0, n));
         line = line.slice(n);
       }

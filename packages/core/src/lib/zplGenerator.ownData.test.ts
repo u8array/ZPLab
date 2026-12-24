@@ -30,6 +30,13 @@ describe("a slot only mixed block texts read, in a block no recall fills", () =>
     expect(held(document([lines], {}, [{ ...note, defaultValue: "Main St 1\nSpringfield" }]))).toEqual(["2 Main St 1\\&Springfield"]);
   });
 
+  it("holds a line break of the value as the hex byte a ^TB block writes, in the batch too", () => {
+    const address = "Main St 1\nSpringfield";
+    expect(document([block], {}, [{ ...note, defaultValue: address }])).toContain("^FN2^FH_^FDMain St 1_0ASpringfield^FS");
+    const batch = generateBatchZpl(pageLabelConfig(label, {}), [block], [note], { headers: ["note"], rows: [[address]] }, { bindings: { n: "note" } });
+    expect(batch).toContain("^FN8001^FH_^FDID Main St 1_0ASpringfield^FS");
+  });
+
   it("holds the data the batch sends inside the composed field", () => {
     expect(document([block])).toContain("^FN2^FDa<<>b^FS");
     expect(document([block])).toContain("^FE#^FDID #2#^FS");

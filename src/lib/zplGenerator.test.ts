@@ -1002,6 +1002,43 @@ describe('generateZPL — ^TB text block', () => {
     expect(generateZPL(BASE_LABEL, reparsed.objects, reparsed.variables)).toBe(zpl);
   });
 
+  it('writes a line break of a ^TB text as the hex byte `_0A` and reads it back', () => {
+    const obj: LabelObject = {
+      id: 't', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: 'one\n\nthree', fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 120 },
+    };
+    const zpl = generateZPL(BASE_LABEL, [obj]);
+    expect(zpl).toContain('^TBN,300,120^FH_^FDone_0A_0Athree^FS');
+    const reparsed = parseSingle(zpl, 8);
+    expect(props(reparsed.objects[0]).content).toBe('one\n\nthree');
+    expect(generateZPL(BASE_LABEL, reparsed.objects)).toBe(zpl);
+  });
+
+  it('writes a line break in the value of a ^TB field that holds its slot alone', () => {
+    const variable = { id: 'v1', name: 'n', fnNumber: 4, defaultValue: 'a<b\nc' };
+    const obj: LabelObject = {
+      id: 't', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: '«n»', fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 60 },
+    };
+    const zpl = generateZPL(BASE_LABEL, [obj], [variable]);
+    expect(zpl).toContain('^FN4^FH_^FDa<<>b_0Ac^FS');
+    const reparsed = parseSingle(zpl, 8);
+    expect(defined(reparsed.variables[0]).defaultValue).toBe('a<b\nc');
+    expect(generateZPL(BASE_LABEL, reparsed.objects, reparsed.variables)).toBe(zpl);
+    const batch = generateBatchZpl(BASE_LABEL as PageLabel, [obj], [variable], { headers: ['n'], rows: [['x\ny']] }, { bindings: { v1: 'n' } });
+    expect(batch).toContain('^FN4^FH_^FDx_0Ay^FS');
+  });
+
+  it.each([['the shared layout', {}], ['the layout of forms', { storedFormatSlots: 'forms' as const }]])('writes it under a name ^XF recalls, in %s', (_layout, slots) => {
+    const variable = { id: 'v1', name: 'n', fnNumber: 4, defaultValue: 'x\ny' };
+    const block = { fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 60 } as const;
+    const alone: LabelObject = { id: 't', type: 'text', x: 0, y: 0, rotation: 0, props: { ...block, content: '«n»' } };
+    const mixed: LabelObject = { id: 'm', type: 'text', x: 0, y: 100, rotation: 0, props: { ...block, content: 'To «n»' } };
+    const page = { storedFormatPath: 'E:LBL.ZPL', ...slots };
+    expect(generateMultiPageZPL(BASE_LABEL, [{ objects: [alone], ...page }], [variable])).toContain('^FN4^FH_^FDx_0Ay^FS');
+    expect(generateMultiPageZPL(BASE_LABEL, [{ objects: [mixed], ...page }], [variable])).toContain('^FN4^FH_^FDx_0Ay^FS');
+  });
+
   // Byte-stability guard for the variableId->content refactor (plan stages 1-4):
   // single-bind emits an inline ^FN, a template field uses ^FE embeds, and the
   // header declares only the template-only fns (single-bind fn1 is deduped out).

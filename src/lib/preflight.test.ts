@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computePreflight, markerValueFindings, suppressPristineEmpty, type PreflightFinding } from "@zplab/core/lib/preflight";
 import { getEntry } from "@zplab/core/registry";
+import { lineGapDots } from "@zplab/core/registry/text";
 import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import type { ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import type { LabelObject } from "@zplab/core/types/Group";
@@ -392,6 +393,53 @@ describe("per-type producers (registry preflight capability)", () => {
   it("text: ^TB content taller than the block height flags textOverset", () => {
     const tb = textLeaf({ content: "AAA", fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 10, textMode: "tb" });
     expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  it("text: a line break that stacks ^TB content past the block height flags textOverset", () => {
+    const tb = textLeaf({ content: "AAA\nBBB", fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 40, textMode: "tb" });
+    expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  it("text: an empty last line of ^TB content flags nothing, an empty first line flags textOverset", () => {
+    const tb = (content: string) => textLeaf({ content, fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb" });
+    expect(getEntry("text")!.preflight!(tb("AAA\n"), pctx)).toEqual([]);
+    expect(getEntry("text")!.preflight!(tb("\nAAA"), pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  it("text: a last line of ^TB content that prints nothing flags nothing", () => {
+    const tb = (content: string) => textLeaf({ content, fontHeight: 21, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb", fontId: "H" });
+    expect(getEntry("text")!.preflight!(tb("A\nabc"), pctx)).toEqual([]);
+    expect(getEntry("text")!.preflight!(tb("abc\nA"), pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.preflight!(tb("A\nB"), pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  describe("text: the ^FP gap in the wrap of a block", () => {
+    const flags = (props: object) =>
+      getEntry("text")!.preflight!(textLeaf({ content: "AA AA", fontHeight: 30, fontWidth: 0, blockWidth: 100, blockHeight: 30, textMode: "tb", ...props }), pctx);
+
+    it("wraps a ^TB block by the gap between its characters, under every field direction", () => {
+      expect(flags({})).toEqual([]);
+      for (const fpDirection of [undefined, "V", "R"]) expect(flags({ fpCharGap: 30, fpDirection })).toEqual([{ kind: "textOverset" }]);
+    });
+
+    it("counts the gap behind the last character of a line", () => {
+      expect(flags({ blockWidth: 120, fpCharGap: 10 })).toEqual([{ kind: "textOverset" }]);
+      expect(flags({ blockWidth: 130, fpCharGap: 10 })).toEqual([]);
+    });
+
+    it("takes a gap below zero as none", () => {
+      expect(flags({ blockWidth: 70, fpCharGap: -10 })).toEqual([{ kind: "textOverset" }]);
+    });
+
+    it("counts no gap into a line of a ^FB block", () => {
+      expect(flags({ textMode: undefined, blockHeight: undefined, blockLines: 1, fpCharGap: 30 })).toEqual([]);
+    });
+
+    it("counts a character once, whatever it takes in code units, and none the font does not print", () => {
+      const tb = { textMode: "tb" as const, blockWidth: 100, fpCharGap: 10 };
+      expect(lineGapDots(tb, "😀")).toBe(10);
+      expect(lineGapDots(tb, "Ab", "H")).toBe(10);
+    });
   });
 
   it("text: ^TB overset judges device fonts by the snapped pitch", () => {

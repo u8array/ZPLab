@@ -793,6 +793,15 @@ describe("a slot value on a page no recall fills", () => {
     expect(written(imported)).toBe(document);
   });
 
+  it("reads a line break of the value a ^TB block declares", () => {
+    const document = generateMultiPageZPL(label, [{ objects: [block] }], [{ ...note, defaultValue: "one\ntwo" }]);
+    expect(document).toContain("^FN2^FH_^FDone_0Atwo^FS");
+    const imported = importZplText(document, 8);
+    expect(slots(imported)).toEqual([[2, "one\ntwo"]]);
+    expect(asWritten(imported)).toEqual([]);
+    expect(written(imported)).toBe(document);
+  });
+
   it("reads a line break from the ^FB escape another writer declared and writes the same bytes anew", () => {
     const imported = importZplText(page("^FO32000,32000^FN2^FDone\\&two^FS", FB_FIELD), 8);
     expect(slots(imported)).toEqual([[2, "one\ntwo"]]);

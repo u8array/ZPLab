@@ -354,10 +354,10 @@ describe("what a placeholder export says about the values the host fills in", ()
     expect(valueWarnings(design([code128("b", content)], lot("a^b\tc")))).toEqual([escaped("b", '"^"'), keptOut("b", "U+0009")]);
   });
 
-  it("names the line break of a text block as written another way", () => {
+  it("names the line break of a text block as one to keep out", () => {
     const file = design([block("f", "«lot»", "tb")], lot("a\nb"));
-    expect(ok(exportZpl(file)).zpl).toContain("^FDa b^FS");
-    expect(valueWarnings(file)).toEqual([escaped("f", "U+000A")]);
+    expect(ok(exportZpl(file)).zpl).toContain("^FH_^FDa_0Ab^FS");
+    expect(valueWarnings(file)).toEqual([keptOut("f", "U+000A")]);
   });
 
   it("names every character that must stay out, each once and five at most", () => {
