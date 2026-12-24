@@ -12,7 +12,8 @@ import { baseVariableOf, type Variable } from "@zplab/core/types/Variable";
 import { printedRow } from "@zplab/core/lib/repeatCopies";
 import { labelsReached } from "@zplab/core/lib/labelsAcross";
 import { selectBatchInputs, type LabelState } from "../store/labelStore";
-import { sendsZpl, writesEveryRecord, type OutputRoute } from "./outputChoice";
+import type { PreviewProvider } from "../store/slices/uiSlice";
+import { imageOf, sendsZpl, writesEveryRecord, type OutputRoute } from "./outputChoice";
 
 /** An asked variable holding the value it prints, and the findings on that value. */
 export interface PrintField {
@@ -29,7 +30,7 @@ export type PrintEncoder = (resolved: LeafObject, dpmm: number) => string | null
 type Document = Pick<LabelState, "label" | "pages" | "currentPageIndex" | "variables" | "dataset" | "columnMapping">;
 
 /** The fields the route asks for, each with the findings on its value. */
-export function printFields(doc: Document, printed: readonly Variable[], route: OutputRoute, currentPageOnly: boolean, encode: PrintEncoder): PrintField[] {
+export function printFields(doc: Document, printed: readonly Variable[], route: OutputRoute, renderer: PreviewProvider, currentPageOnly: boolean, encode: PrintEncoder): PrintField[] {
   const { label, pages, variables, dataset, columnMapping } = doc;
   const written = currentPageOnly ? pages.slice(doc.currentPageIndex, doc.currentPageIndex + 1) : pages;
   // The design's variables decide which slots are asked.
@@ -55,11 +56,11 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
     const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, row.variables).some((v) => askedIds.has(baseVariableOf(v).id))).map((leaf) => leaf.id));
     for (const leaf of leaves) for (const v of fieldVariableRefs(leaf, row.variables)) read.add(baseVariableOf(v).id);
     const job = writesEveryRecord(route) && batch ? "batch" : "inline";
-    const findings = valueFindings(leaves, leaves, leaves, { label: pageLabel, job, variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping }, (leaf, resolved) => ({
+    const findings = valueFindings(leaves, leaves, leaves, { label: pageLabel, job, variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping, image: imageOf(route, renderer) }, (leaf, resolved) => ({
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));
-    // A rendered output draws the resolved text, so the embedSlotEmpty finding does not apply.
+    // An output that sends no ZPL draws the resolved text, so the embedSlotEmpty finding does not apply.
     const raised = sendsZpl(route) ? findings : findings.filter((f) => f.kind !== "embedSlotEmpty");
     for (const [id, own] of findingsByVariable(raised, leaves, row.variables)) {
       const seen = found.get(id) ?? [];

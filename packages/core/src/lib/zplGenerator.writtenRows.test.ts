@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ObjectRegistry, takesSlot, type LeafObject, type LeafType } from "../registry";
 import { exportableLeaves, pageLabelConfig } from "../types/Group";
 import type { LabelConfig } from "../types/LabelConfig";
-import { isWritableSlot, type DesignVariable } from "../types/Variable";
+import { composedSlot, isWritableSlot, plainFieldNumber, type DesignVariable } from "../types/Variable";
 import { extractTemplateRefs } from "./fnTemplate";
 import { printedRow, type PrintedRow } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
@@ -69,7 +69,7 @@ const blocksOf = (zpl: string): string[] => zpl.split("^XZ").filter((block) => b
 
 function rowsOf(label: LabelConfig, page: PageFields, objects: LeafObject[], variables: DesignVariable[], job: PageJob): PrintedRow[] {
   const pageLabel = pageLabelConfig(label, page);
-  return writtenRows(pageLabel, printedRow(objects, { label: pageLabel, variables }), job).map(({ row }) => row);
+  return writtenRows(pageLabel, printedRow(objects, { label: pageLabel, variables }), job).map(({ layout }) => layout.row);
 }
 
 const cases = Object.entries(DESIGNS).flatMap(([design, { objects, variables }]) =>
@@ -86,5 +86,46 @@ describe("the rows a warning reads name the slots the bytes of the job name", ()
     const [format, ...shortRows] = rowsOf(label, page, objects, variables, "batch");
     expect(format && namedByRow(format)).toEqual(namedByBytes(blocks.slice(0, blocks.length - short.length).join("")));
     expect(shortRows.map((row) => namedByRow(row).filter(isWritableSlot))).toEqual(short.map(namedByBytes));
+  });
+});
+
+describe("the blocks a job writes", () => {
+  const one = LABELS["one label"] as LabelConfig;
+  const separate = LABELS["two labels across with a record each"] as LabelConfig;
+  const written = (label: LabelConfig, page: PageFields, objects: LeafObject[], job?: PageJob) => {
+    const pageLabel = pageLabelConfig(label, page);
+    return writtenRows(pageLabel, printedRow(objects, { label: pageLabel, variables: [tag] }), job);
+  };
+  const blocks = (label: LabelConfig, page: PageFields, job?: PageJob): string[] => written(label, page, [txt, qr], job).map(({ block }) => block);
+
+  it("writes a page without a name inline and as the format its batch fills", () => {
+    expect(blocks(one, {}, "inline")).toEqual(["inline"]);
+    expect(blocks(one, {}, "batch")).toEqual(["format"]);
+    expect(blocks(one, {})).toEqual(["inline", "format"]);
+  });
+
+  it("writes a page under a name as the format a recall from outside fills and as the format its batch fills", () => {
+    const named = { storedFormatPath: "E:LBL.ZPL" };
+    expect(blocks(one, named, "inline")).toEqual(["stored"]);
+    expect(blocks(one, named, "batch")).toEqual(["format"]);
+    expect(blocks(one, named)).toEqual(["stored", "format"]);
+  });
+
+  it("adds the short last print to the batch of a row of separate labels", () => {
+    expect(blocks(separate, {}, "inline")).toEqual(["inline"]);
+    expect(blocks(separate, {}, "batch")).toEqual(["format", "short"]);
+  });
+
+  it("names the slots whose field holds its finished data", () => {
+    const block = leaf("block", "text", "No «tag»", 20, { textMode: "tb", blockWidth: 200 });
+    const rows = written(separate, {}, [block], "batch");
+    expect(rows.map(({ block: kind, finished }) => [kind, [...finished]])).toEqual([["format", [composedSlot(1, 0)]], ["short", [plainFieldNumber(1)]]]);
+    for (const { layout, finished } of rows) {
+      const [held] = exportableLeaves(layout.row.objects);
+      const holding = layout.row.variables.filter((v) => finished.has(v.fnNumber));
+      expect(holding.map((v) => v.defaultValue)).toEqual(["No A1"]);
+      expect(held && holding.map((v) => [layout.lone(held, v.fnNumber).write("a<b"), layout.slot(v).write("a<b")])).toEqual([["a<b", "a<b"]]);
+    }
+    expect(written(one, {}, [block], "inline").map(({ finished }) => [...finished])).toEqual([[]]);
   });
 });

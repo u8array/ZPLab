@@ -1,5 +1,5 @@
 import { barcodeEncodeFindingsCore, type EncodeEnv, type EncodeVerdict } from "./barcodeEncodePreflight";
-import { gs1HostDefaultFindings, markerValueFindings, type PreflightFinding } from "./preflight";
+import { gs1HostDefaultFindings, markerValueFindings, type OutputImage, type PreflightFinding } from "./preflight";
 import type { LeafObject } from "../registry";
 import type { PageLabel } from "../types/LabelConfig";
 import type { PageJob } from "./zplGenerator";
@@ -13,6 +13,8 @@ export interface ValueEnv extends EncodeEnv {
   columnMapping: ColumnMapping | null;
   /** The export writes no ^FN slot and no ^FE. */
   slotless?: boolean;
+  /** The output is an image of the label, and no printer gets ZPL with slots to fill. */
+  image?: OutputImage;
 }
 
 /** The findings a value can raise, from the marker values and the encode of the printed value.
@@ -30,7 +32,7 @@ export function valueFindings(
   // The encode error already names a default value the encoder refuses.
   const refused = new Set(encoded.filter((f) => f.kind === "renderFailed").map((f) => f.objectId));
   return [
-    ...markerValueFindings(markerLeaves, { label: env.label, job: env.job, variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping, slotless: env.slotless }),
+    ...markerValueFindings(markerLeaves, { label: env.label, job: env.job, variables: env.variables, dataset: env.dataset, columnMapping: env.columnMapping, slotless: env.slotless, image: env.image }),
     ...(env.slotless ? gs1HostDefaultFindings(markerLeaves, env.variables).filter((f) => !refused.has(f.objectId)) : []),
     ...encoded,
   ];

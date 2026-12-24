@@ -11,7 +11,7 @@ import { completeVariables } from "./designInput";
 import { planCode128Fd } from "./code128Plan";
 import { escapeGs1FdValue } from "./gs1";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
-import { slotFormOf, valueInForm, withFormSlots } from "./slotForms";
+import { ownDataLayouts, ownDataWrites, slotFormOf, valueInForm, withFormSlots } from "./slotForms";
 import { classifyField } from "./variableField";
 import { generateBatchZpl } from "./zplGenerator";
 
@@ -362,5 +362,32 @@ describe("a value read in the form that writes its bytes", () => {
 
   it("reads no value where the form reads no bytes", () => {
     expect(valueInForm(blockText, RAW, "a<b")).toBeUndefined();
+  });
+});
+
+describe("the slots of a block no recall fills", () => {
+  const block = leafOf("tb", "text", "x«tag»", { textMode: "tb", blockWidth: 300, blockHeight: 60 });
+  const lone = leafOf("lone", "text", "«tag»", { textMode: "tb", blockWidth: 300, blockHeight: 60 });
+  const lines = leafOf("fb", "text", "x«tag»", { blockWidth: 300, blockLines: 2 });
+  const layouts = (readers: LeafObject[]) => ownDataLayouts({ objects: readers, variables: [tag] }, { objects: readers, readers });
+  const written = (readers: LeafObject[]): Record<number, string> =>
+    Object.fromEntries([...ownDataWrites({ objects: readers, variables: [tag] }, readers)].map(([slot, form]) => [slot, form.write("a<b")]));
+
+  it("take the form of the block texts where no other form reads the variable", () => {
+    expect(written([block])).toEqual({ 1: "a<<>b" });
+    expect(written([block, { ...block, id: "tb2" }, lone])).toEqual({ 1: "a<<>b" });
+  });
+
+  it("take no form where two forms read the variable, and no form takes a slot of its own", () => {
+    for (const readers of [[block, txt], [block, lines], [qr, txt]]) {
+      expect(written(readers)).toEqual({});
+      expect(layouts(readers).ownData.row.variables).toEqual([tag]);
+    }
+  });
+
+  it("keep the shared layout unless they take a form", () => {
+    expect(layouts([block]).shared.slot(tag).write("a<b")).toBe("a<b");
+    expect(layouts([block]).ownData.slot(tag).write("a<b")).toBe("a<<>b");
+    expect(layouts([block, txt]).ownData.slot(tag).write("a<b")).toBe("a<b");
   });
 });

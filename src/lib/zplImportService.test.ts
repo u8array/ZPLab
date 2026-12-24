@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { documentHasContent, importZplText, routeSetupCommands } from '@zplab/core/lib/zplImportService';
+import { documentHasContent, importIntoDesign, importZplText, routeSetupCommands } from '@zplab/core/lib/zplImportService';
+import { storedFormSlots } from '@zplab/core/lib/sourceApplyCarry';
+import { ObjectRegistry, type LeafObject, type LeafType } from '@zplab/core/registry';
 import { mergeSetupEntries } from '@zplab/core/lib/setupEntries';
 import { generateSetupScript } from './zplSetupScript';
 import { generateBatchZpl, generateMultiPageZPL, generateZPL } from '@zplab/core/lib/zplGenerator';
 import { parseZPL } from '@zplab/core/lib/zplParser';
-import { pageLabelConfig } from '@zplab/core/types/Group';
+import { getAllLeaves, pageLabelConfig } from '@zplab/core/types/Group';
 import { documentReplies } from '@zplab/core/lib/documentReplies';
 import { hasFontBytes, loadFontBytesSync } from '@zplab/core/lib/fontCache';
 import { describeFinding, formatReportAsText } from './importReport';
@@ -1658,6 +1660,21 @@ describe('stored format names in the parser and the reply walk', () => {
   it('recalls a format under a bare name or .ZPL, not under another extension', () => {
     for (const xf of ['R:A.GRF', 'R:A.XYZ']) expect(read('R:A.ZPL', xf)).toEqual({ stored: 'R:A.ZPL', replayed: false, held: false });
     expect(read('R:A', 'R:A')).toEqual({ stored: 'R:A.ZPL', replayed: true, held: true });
+  });
+});
+
+describe('a stored format in the layout of forms whose variable a rotated QR code reads too', () => {
+  it('folds the ^FB slot back onto its variable and keeps the layout of forms when the source of the page is applied', () => {
+    const label: LabelConfig = { widthMm: 100, heightMm: 150, dpmm: 8 };
+    const leaf = (id: string, type: LeafType, extra: object, y: number): LeafObject =>
+      ({ id, type, x: 20, y, rotation: 0, positionType: 'FO', props: { ...ObjectRegistry[type].defaultProps, content: '«field_1»', ...extra } }) as LeafObject;
+    const objects = [leaf('plain', 'text', {}, 20), leaf('block', 'text', { textMode: 'fb', blockWidth: 300 }, 100), leaf('code', 'qrcode', { rotation: 'R' }, 400)];
+    const page = { objects, storedFormatPath: 'E:TAG.ZPL', storedFormatSlots: 'forms' as const };
+    const variables = [{ id: 'v', name: 'field_1', fnNumber: 1, defaultValue: 'A1' }];
+    const applied = importIntoDesign(generateMultiPageZPL(label, [page], variables), label, storedFormSlots({ label, pages: [page], variables }));
+    expect(getAllLeaves(applied.pages[0]?.objects ?? []).map((o) => o.type)).toEqual(['text', 'text', 'qrcode']);
+    expect(applied.variables.map((v) => [v.fnNumber, v.defaultValue])).toEqual([[1, 'A1']]);
+    expect(applied.pages[0]?.storedFormatSlots).toBe('forms');
   });
 });
 

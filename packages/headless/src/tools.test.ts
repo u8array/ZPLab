@@ -2020,14 +2020,16 @@ describe("a stored format on the wire", () => {
   });
 });
 
-describe("the encoding conflict export_zpl reports is the one of the job it writes", () => {
+describe("the encoding warnings export_zpl reports are those of the job it writes", () => {
   const batch = { headers: ["asset"], rows: [["R1"], ["R2"]] };
   const fileOf = (objects: Parameters<typeof createDraft>[0]["objects"], defaultValue: string) => {
     const draft = ok(createDraft({ widthMm: 100, heightMm: 150, dpmm: 8, objects }));
     return { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
   };
-  const conflicting = (report: { warnings?: { objectId: string; detail?: string }[] }): string[] =>
-    (report.warnings ?? []).filter((w) => w.detail?.includes("encode it differently")).map((w) => w.objectId);
+  const told = (detail: string) => (report: { warnings?: { objectId: string; detail?: string }[] }): string[] =>
+    (report.warnings ?? []).filter((w) => w.detail?.includes(detail)).map((w) => w.objectId);
+  const conflicting = told("encode it differently");
+  const brokenFb = told("breaks the ^FB block");
 
   it("names a mixed field beside a QR code for the inline export and not for the batch that composes it", () => {
     const file = fileOf([{ type: "text", id: "mixed", x: 40, y: 40, props: { content: "x«tag»y" } }, { type: "qrcode", id: "qr", x: 40, y: 200, props: { content: "«tag»" } }], "A1");
@@ -2038,7 +2040,7 @@ describe("the encoding conflict export_zpl reports is the one of the job it writ
     expect(conflicting(ok(validateDraft(file)))).toEqual(["mixed", "qr"]);
   });
 
-  it("names the fields that share a slot beyond the bands for the batch and not for the inline export", () => {
+  it("names the ^FB field on a slot beyond the bands for the batch that prints the value, and for no job that does not", () => {
     const forms = [
       { type: "text", id: "txt", x: 40, y: 40, props: { content: "«tag»" } },
       { type: "qrcode", id: "qr", x: 40, y: 100, props: { content: "«tag»" } },
@@ -2046,10 +2048,11 @@ describe("the encoding conflict export_zpl reports is the one of the job it writ
       { type: "aztec", id: "aztec", x: 40, y: 500, props: { content: "«tag»" } },
       { type: "gs1databar", id: "bar", x: 40, y: 800, props: { content: "«tag»", symbology: 6 } },
     ];
-    const file = fileOf(forms, "a\nb");
-    expect(conflicting(ok(exportZpl(file)))).toEqual([]);
-    expect(conflicting(ok(exportZpl(file, { batch })))).toEqual(["txt", "fb"]);
-    expect(conflicting(ok(validateDraft(file)))).toEqual(["txt", "fb"]);
+    const file = fileOf(forms, "a\\b");
+    expect(brokenFb(ok(exportZpl(file)))).toEqual([]);
+    expect(brokenFb(ok(exportZpl(file, { batch })))).toEqual([]);
+    expect(brokenFb(ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["a\\b"], ["R2"]] } })))).toEqual(["fb"]);
+    expect(brokenFb(ok(validateDraft(file)))).toEqual([]);
   });
 });
 

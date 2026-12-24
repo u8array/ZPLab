@@ -821,21 +821,24 @@ describe("markerValueFindings (typed-content marker values)", () => {
     expect(clean).toEqual([]);
   });
 
-  it("flags block-control chars in template values of ^TB/^FB text fields", () => {
+  it("flags block-control chars in the values a ^TB/^FB text field reads where another field holds the slot with the value unchanged", () => {
     const txt = (id: string, content: string, extra: object): LeafObject =>
       ({ id, type: "text", x: 0, y: 0, rotation: 0,
          props: { content, fontHeight: 30, fontWidth: 0, rotation: "N", ...extra } } as LabelObject as LeafObject);
     const tbDirty = [{ id: "v", name: "note", fnNumber: 1, defaultValue: "a<b" }];
     const fbDirty = [{ id: "v", name: "note", fnNumber: 1, defaultValue: "a\\b" }];
     const deps0 = (variables: typeof tbDirty) => ({ label, variables, dataset: null, columnMapping: null });
-    expect(markerValueFindings([txt("a", "x«note»y", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([
+    // A plain text holds the slot as typed.
+    const holder = txt("p", "«note»", {});
+    expect(markerValueFindings([txt("a", "x«note»y", { textMode: "tb", blockWidth: 200 }), holder], deps0(tbDirty))).toEqual([
       { objectId: "a", kind: "markerValueUnsafe", severity: "warning", detail: '"<" in note breaks the ^TB block' },
     ]);
-    expect(markerValueFindings([txt("b", "x«note»y", { textMode: "fb", blockWidth: 200 })], deps0(fbDirty))).toEqual([
+    expect(markerValueFindings([txt("b", "x«note»y", { textMode: "fb", blockWidth: 200 }), holder], deps0(fbDirty))).toEqual([
       { objectId: "b", kind: "markerValueUnsafe", severity: "warning", detail: '"\\" in note breaks the ^FB block' },
     ]);
-    // Plain (non-block) text and single-bind block fields stay quiet: single-
-    // bind values are escaped at emit (encodeDefault / fdForm).
+    // A block that reads its slot alone gets the value in its own form.
+    expect(markerValueFindings([txt("e", "x«note»y", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([]);
+    // A plain text reads no `<` as its own, and a block alone on its slot writes its value through fdForm.
     expect(markerValueFindings([txt("c", "x«note»y", {})], deps0(tbDirty))).toEqual([]);
     expect(markerValueFindings([txt("d", "«note»", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([]);
   });

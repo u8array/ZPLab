@@ -18,23 +18,26 @@ const txt = leaf("txt", "text", "«tag»", 20);
 const qr = leaf("qr", "qrcode", "«tag»", 100);
 const mixed = leaf("mixed", "text", "x«tag»y", 400);
 const fiveForms = [txt, qr, leaf("fb", "text", "«tag»", 300, { blockWidth: 200 }), leaf("aztec", "aztec", "«tag»", 500), leaf("bar", "gs1databar", "«tag»", 800, { symbology: 6 })];
-// ^FB breaks the line differently, so a ^FB field and a plain text field on one slot disagree.
-const broken = [{ ...tag, defaultValue: "a\nb" }];
+// ^FB writes a backslash twice, so a ^FB field and a plain text field on one slot disagree.
+const broken = [{ ...tag, defaultValue: "a\\b" }];
 const FORMS: PageFields = { storedFormatPath: "E:LBL.ZPL", storedFormatSlots: "forms" };
 const SHARED: PageFields = { storedFormatPath: "E:LBL.ZPL" };
 const WARNING = "tag is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot";
+const BREAKS_FB = '"\\" in tag breaks the ^FB block';
 
-function warned(objects: LeafObject[], page: PageFields = {}, variables: DesignVariable[] = [tag], job?: PageJob): string[] {
-  const env = { label: pageLabelConfig(label, page), job, variables, active: null, dataset, columnMapping };
-  return valueFindings(objects, objects, objects, env, () => ({ error: null, approximated: false })).flatMap((f) => (f.detail === WARNING ? [f.objectId] : []));
-}
+const told = (detail: string) => (objects: LeafObject[], page: PageFields = {}, variables: DesignVariable[] = [tag], job?: PageJob, rows = dataset.rows): string[] => {
+  const env = { label: pageLabelConfig(label, page), job, variables, active: null, dataset: { ...dataset, rows }, columnMapping };
+  return valueFindings(objects, objects, objects, env, () => ({ error: null, approximated: false })).flatMap((f) => (f.detail === detail ? [f.objectId] : []));
+};
+const warned = told(WARNING);
+const brokenFb = told(BREAKS_FB);
 
 const slotsOf = (zpl: string): string[] => [...(zpl.split("^XZ")[0] ?? "").matchAll(/\^FN(\d+)/g)].map((m) => m[1] ?? "");
 
 const batch = (objects: LeafObject[], page: PageFields = {}, variables: DesignVariable[] = [tag]): string =>
   generateBatchZpl(pageLabelConfig(label, page), objects, variables, dataset, columnMapping);
 
-describe("the warning about fields that encode a slot differently follows the slots a job writes", () => {
+describe("the warnings about the encoding of a slot follow the slots a job writes", () => {
   it("stays away from a text field and a QR code whose batch stores under its own path", () => {
     expect(slotsOf(batch([txt, qr]))).toEqual(["1", "2001"]);
     expect(warned([txt, qr])).toEqual([]);
@@ -46,23 +49,27 @@ describe("the warning about fields that encode a slot differently follows the sl
     expect(warned([mixed, qr], FORMS)).toEqual([]);
   });
 
-  it("names both fields where a format under the name of the page shares one slot", () => {
+  it("names the QR code where a format under the name of the page shares one slot", () => {
     expect(slotsOf(batch([txt, qr], SHARED))).toEqual(["1", "1"]);
-    expect(warned([txt, qr], SHARED)).toEqual(["txt", "qr"]);
+    expect(warned([txt, qr], SHARED)).toEqual(["qr"]);
   });
 
-  it("names both fields of a variable with a prompt, which keeps one slot under the name of the page", () => {
+  it("names the QR code of a variable with a prompt, which keeps one slot under the name of the page", () => {
     const asked = [{ ...tag, prompt: "Tag" }];
     expect(slotsOf(batch([txt, qr], FORMS, asked))).toEqual(["1", "1"]);
-    expect(warned([txt, qr], FORMS, asked)).toEqual(["txt", "qr"]);
+    expect(warned([txt, qr], FORMS, asked)).toEqual(["qr"]);
   });
 
-  it.each<[string, PageFields]>([["under the name of the page", FORMS], ["under its own path", {}]])("names the fields that share the slot beyond the bands of a format %s", (_where, page) => {
-    const sharing = fiveForms.filter((_, i) => slotsOf(batch(fiveForms, page, broken))[i] === "1").map((o) => o.id);
+  it.each<[string, PageFields]>([["under the name of the page", FORMS], ["under its own path", {}]])("names the ^FB field on the slot beyond the bands of a format %s", (_where, page) => {
+    const sharing = fiveForms.filter((_, i) => slotsOf(batch(fiveForms, page))[i] === "1").map((o) => o.id);
     expect(sharing).toEqual(["txt", "fb"]);
-    expect(warned(fiveForms, page, broken)).toEqual(sharing);
+    expect(brokenFb(fiveForms, page, [tag], undefined, [["a\\b"], ["R2"]])).toEqual(["fb"]);
   });
 
+  it("tells both text fields on the slot beyond the bands where a line break ends their text", () => {
+    const ends = told("U+000A in tag ends the text early");
+    expect(ends(fiveForms, FORMS, [{ ...tag, defaultValue: "a\nb" }])).toEqual(["txt", "fb"]);
+  });
   it("stays away from fields that each send their own data inline", () => {
     const zpl = generateMultiPageZPL(label, [{ objects: [txt, qr] }], [tag]);
     expect(zpl).toContain("^FN1^FDA1^FS");
@@ -86,27 +93,30 @@ describe("the warning counts the job its caller writes, and every job where the 
     expect(warned([mixed, qr])).toEqual(["mixed", "qr"]);
   });
 
-  it("names the fields that share a slot beyond the bands in the batch and stays away from the inline block", () => {
-    expect(warned(fiveForms, {}, broken, "inline")).toEqual([]);
-    expect(warned(fiveForms, {}, broken, "batch")).toEqual(["txt", "fb"]);
-    expect(warned(fiveForms, {}, broken)).toEqual(["txt", "fb"]);
+  it("names the ^FB field on a slot beyond the bands for a record the batch prints, and for no default it does not print", () => {
+    expect(brokenFb(fiveForms, {}, broken, "inline")).toEqual([]);
+    expect(brokenFb(fiveForms, {}, broken, "batch")).toEqual([]);
+    expect(brokenFb(fiveForms, {}, broken)).toEqual([]);
+    expect(brokenFb(fiveForms, {}, [tag], "batch", [["a\\b"], ["R2"]])).toEqual(["fb"]);
+    expect(brokenFb(fiveForms, {}, [tag], undefined, [["a\\b"], ["R2"]])).toEqual(["fb"]);
   });
 
   it.each<PageJob>(["inline", "batch"])("counts the one format of a page under its name in the %s job", (job) => {
-    expect(warned([txt, qr], SHARED, [tag], job)).toEqual(["txt", "qr"]);
+    expect(warned([txt, qr], SHARED, [tag], job)).toEqual(["qr"]);
   });
 
   it("names the mixed fields a short last print of the batch leaves on the slot a QR code writes", () => {
     // ^HV names the slot of the variable, so its fields keep ^FE.
     const across = pageLabelConfig({ widthMm: 100, heightMm: 300, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } }, { ...FORMS, hostCommands: ["^HV1,8,,,"] });
     const beside = [qr, ...Array.from({ length: 2 }, (_, i) => leaf(`m${i}`, "text", `k${i} «tag»`, 400 + i * 10))];
-    const short = generateBatchZpl(across, beside, [tag], { ...dataset, rows: [["R1"], ["R2"], ["R3"]] }, columnMapping).split("^XZ").at(-2) ?? "";
+    const three = { ...dataset, rows: [["R1"], ["R2"], ["R3"]] };
+    const short = generateBatchZpl(across, beside, [tag], three, columnMapping).split("^XZ").at(-2) ?? "";
     expect(short).toContain("^FN1^FDQA,R3^FS");
     const reading = beside.filter((o) => short.includes(`^FDk${o.id.slice(1)} #1#^FS`)).map((o) => o.id);
     expect(reading).toEqual(["m0", "m1"]);
     const row = printedRow(beside, { label: across, variables: [tag] });
     const found = (job?: PageJob): string[] =>
-      valueFindings(exportableLeaves(row.objects), exportableLeaves(row.objects), exportableLeaves(row.objects), { label: across, job, variables: row.variables, active: null, dataset, columnMapping }, () => ({ error: null, approximated: false }))
+      valueFindings(exportableLeaves(row.objects), exportableLeaves(row.objects), exportableLeaves(row.objects), { label: across, job, variables: row.variables, active: null, dataset: three, columnMapping }, () => ({ error: null, approximated: false }))
         .flatMap((f) => (f.detail === WARNING ? [f.objectId] : []));
     expect(found("batch")).toEqual(["qr", ...reading]);
     expect(found()).toEqual(["qr", ...reading]);

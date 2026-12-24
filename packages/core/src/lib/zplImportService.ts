@@ -18,14 +18,15 @@ import { isSetupDownload, isSetupPath, SETUP_UPLOAD_MAX_CHARS, type PrinterProfi
 import { exportableLeaves, getAllLeaves, pageLabelConfig, type LabelObject, type Page, isGroup } from "../types/Group";
 import { baseVariableOf, composedSlotOf, formSlot, formSlotOf, isLoneMarker, isUsableSlot, nameOnSlot, nextFreeFnNumber, rowSlotOf, slotOnLabel, uniqueVariableName, type ColumnMapping, type Variable } from "../types/Variable";
 import { recordsPerPrint } from "./labelsAcross";
-import { homeLabelIndex } from "./repeatCopies";
+import { homeLabelIndex, type PrintedRow } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
-import { slotLayouts, valueInForm, withFormSlots } from "./slotForms";
-import { contestedFormatKeys, keepsNamedFormat } from "./storedFormat";
+import { isRotatedQr } from "./qrGraphic";
+import { ownDataLayouts, slotLayouts, valueInForm, withFormSlots, type RowAsWritten, type SlotLayout } from "./slotForms";
+import { contestedFormatKeys, keepsNamedFormat, ownDataFollowsReaders } from "./storedFormat";
 import { storageKey } from "./storagePath";
 import { renameLeafMarkers, substituteTemplateMarkersMap } from "./templateObjects";
 import type { DatasetInput } from "../types/DataSource";
-import { BARCODE_1D_TYPES, loneBindForm, type LeafObject } from "../registry";
+import { BARCODE_1D_TYPES, loneBindForm, takesSlot, type LeafObject } from "../registry";
 import { setupGraphicFits, storedGraphicShips, uploadKey, type ImageProps } from "../registry/image";
 import { verifiedZJustifyCombo } from "../registry/zplHelpers";
 import { footprintDots } from "./printerAnchor";
@@ -98,6 +99,14 @@ interface RowSlot {
   labelIndex: number;
 }
 
+/** Where a slot of a page ends: a mate or borrowed slot shares `kept` of an earlier page, an own slot gets a variable on its design slot or on `free`, a literal slot gets none. */
+type Placement = { kind: "mate"; kept: Variable } | { kind: "borrowed"; kept: Variable } | { kind: "own"; free?: number } | { kind: "literal" };
+
+interface PlacedSlot extends RowSlot {
+  read: string;
+  place: Placement;
+}
+
 /** The slot of a later label on the design's row of `perPrint` labels, null for any other slot.
  *  A composed slot stands for the slot its field has on the first label. */
 const onRowOf = (fnNumber: number, perPrint: number): ReturnType<typeof rowSlotOf> => {
@@ -115,21 +124,20 @@ function agreed(readings: Iterable<string>): string | undefined {
   return others.length === 0 ? value : undefined;
 }
 
-/** The slot values of a block as a named format writes them in the layout of forms. The parser reads a slot as the shared layout writes it. */
-interface ValuesInForms {
+/** The slot values of a block in the slot layout its page writes. The parser reads a slot as the shared layout writes it. */
+interface ValuesInLayout {
   read: SlotValueReader;
   /** By each slot `read` reads in another form than the shared one: whether `kept` is the value the slot holds as `value`, and that layout writes it as other bytes. */
   rewrites: ReadonlyMap<number, (value: string, kept: string) => boolean>;
 }
 
-function valuesInForms(block: ParsedPage): ValuesInForms {
-  const { shared, inForms } = slotLayouts({ objects: block.objects, variables: block.variables }, (row) => ({ objects: row.objects, readers: getAllLeaves(row.objects) }));
+function valuesInLayout(block: ParsedPage, shared: SlotLayout, layout: SlotLayout): ValuesInLayout {
   // A slot that fields read in more than one form holds bytes that each form reads as another value. The import reads no value from it.
-  const derived = inForms.row.variables.slice(block.variables.length);
+  const derived = layout.row.variables.slice(block.variables.length);
   const split = new Set(derived.map(baseVariableOf));
   // A slot the block wrote under the number of a derived slot would take that slot's form.
   const taken = new Set(derived.map((v) => v.fnNumber));
-  const forms = new Map(block.variables.filter((v) => !split.has(v) && !taken.has(v.fnNumber)).map((v) => [v.fnNumber, { written: shared.slot(v), target: inForms.slot(v) }]));
+  const forms = new Map(block.variables.filter((v) => !split.has(v) && !taken.has(v.fnNumber)).map((v) => [v.fnNumber, { written: shared.slot(v), target: layout.slot(v) }]));
   const rewrites = new Map([...forms].flatMap(([slot, { written, target }]) => {
     const rewritten = (value: string, kept: string): boolean => {
       const data = written.write(value);
@@ -144,6 +152,23 @@ function valuesInForms(block: ParsedPage): ValuesInForms {
     },
     rewrites,
   };
+}
+
+const rowOf = (block: ParsedPage): PrintedRow => ({ objects: block.objects, variables: block.variables });
+// The parser gives a QR code a rotation only from the graphic its source drew, so such a code reads no slot, whatever its value encodes to.
+const asParsed = (row: PrintedRow): RowAsWritten => ({ objects: row.objects, readers: getAllLeaves(row.objects).filter((leaf) => !isRotatedQr(leaf) && takesSlot(leaf, row.variables)) });
+
+/** The slot values of a named format in the layout of forms. */
+function valuesInForms(block: ParsedPage): ValuesInLayout {
+  const { shared, inForms } = slotLayouts(rowOf(block), asParsed);
+  return valuesInLayout(block, shared, inForms);
+}
+
+/** The slot values of a block no recall fills, undefined where that block writes every slot as the shared layout does. */
+function ownDataValues(block: ParsedPage): ValuesInLayout | undefined {
+  const { shared, ownData } = ownDataLayouts(rowOf(block), asParsed(rowOf(block)));
+  const values = valuesInLayout(block, shared, ownData);
+  return values.rewrites.size > 0 ? values : undefined;
 }
 
 const namesRead = (leaf: LabelObject): string[] => extractTemplateRefs(getObjectStringContent(leaf) ?? "");
@@ -204,8 +229,8 @@ function slotsTheWriterGives(block: ParsedPage, bands: ReadonlyMap<number, numbe
     const variable = onSlot(variableSlot);
     if (written && variable) asVariable.set(written.name, variable.name);
   }
-  const folded = leaves.map((leaf) => renameLeafMarkers(leaf, asVariable));
-  const { row } = withFormSlots({ objects: folded, variables: block.variables.filter((v) => !bands.has(v.fnNumber)) }, folded, named);
+  const folded: PrintedRow = { objects: leaves.map((leaf) => renameLeafMarkers(leaf, asVariable)), variables: block.variables.filter((v) => !bands.has(v.fnNumber)) };
+  const { row } = withFormSlots(folded, asParsed(folded).readers, named);
   const reads = (leaf: LabelObject | undefined, variables: readonly Variable[], slot: number): boolean =>
     leaf !== undefined && namesRead(leaf).some((name) => variables.find((v) => v.name === name)?.fnNumber === slot);
   return new Set([...asked].filter((slot) => leaves.every((leaf, k) => reads(leaf, block.variables, slot) === reads(row.objects[k], row.variables, slot))));
@@ -306,7 +331,8 @@ interface PagePlan {
   slots: readonly ImportedSlot[];
   /** A slot that borrows a variable reads the default of that variable. */
   borrowed: ReadonlySet<Variable>;
-  formed?: ParsedPage;
+  /** The reader of the page's slot values in the layout the page writes, unset where that is the shared layout. */
+  values?: ValuesInLayout;
   /** Unset for a bare page that exports nothing. */
   emitted?: Omit<Page, "objects">;
 }
@@ -345,10 +371,15 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   const pages: Page[] = [];
   const pageSources: PageSource[] = [];
   const findings: ImportFinding[] = [];
-  // Variables are document-level. Pages merge by design slot only when the ^FD defaults agree and the prompts do not conflict. ^FN is scoped per ^XA format.
+  // Variables are document-level. Pages merge by design slot only when their ^FD defaults read as one text and the prompts do not conflict. ^FN is scoped per ^XA format.
   const variables: Variable[] = [];
   let zNormalized = false;
   const variablesByDesignFn = new Map<number, Variable[]>();
+  // The text of a kept default whose page reads its bytes as another text.
+  const asRead = new Map<Variable, string>();
+  const readingOf = (kept: Variable): string => asRead.get(kept) ?? kept.defaultValue;
+  // A row of separate labels places a field by the default of its variable, so another default could move the field to another label.
+  const separate = perPrint > 1 || r.pages.some((page) => recordsOf(page) > 1);
   // Renumbering avoids every design slot the source writes, as overlays replay the original bytes.
   const usedFns = new Set([...r.sourceFnNumbers].map((fn) => onRowOf(fn, perPrint)?.fnNumber ?? fn));
   const fold = foldRecallPages(r.pages);
@@ -425,21 +456,63 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     const literal = new Map<string, string>();
     // A variable borrowed from another page keeps the default and prompt of that page.
     const borrowed = new Set<Variable>();
-    const keepSlot = ({ written, designFn, labelIndex }: RowSlot): void => {
-      const { fnNumber: sourceFn, name: writtenName } = written;
-      const name = nameOnSlot(writtenName, sourceFn, designFn);
-      const v = { ...written, fnNumber: designFn, name };
+    const ownValues = page.variables.length > 0 && ownDataFollowsReaders(page, separate) ? ownDataValues(page) : undefined;
+    /** Whether the form slots fold onto their variables. `columns` are the slots of the page that get a variable of it. */
+    const foldWith = (columns: readonly RowSlot[]): boolean => {
+      const own = new Set(columns.map(({ designFn }) => designFn));
+      const written = [...columns, ...design.folded.filter(({ designFn }) => own.has(designFn)), ...design.inForm].map((slot) => slot.written.fnNumber);
+      return design.inForm.every(({ designFn }) => own.has(designFn)) && asRows(new Set(written));
+    };
+    const judged = recalls[0]?.block ?? page;
+    const everySlot = new Set(judged.variables.map((v) => v.fnNumber));
+    const layoutOn = new Map<boolean, boolean>();
+    /** Whether the page is in the layout of forms where its form slots fold as `formsFold` says. */
+    const inFormsOn = (formsFold: boolean): boolean => {
+      if (!layoutOn.has(formsFold)) {
+        // A slot two forms read disproves the layout the design knew.
+        const foldedBands = new Map(formsFold ? [...forms].map(([written, variable]) => [written.fnNumber, variable.fnNumber] as const) : []);
+        const keepsLayout = known !== undefined && slotsTheWriterGives(judged, foldedBands, keepsNamedFormat(page), everySlot).size === everySlot.size;
+        layoutOn.set(formsFold, page.storedFormatPath !== undefined && ((formsFold && design.inForm.length > 0) || keepsLayout));
+      }
+      return layoutOn.get(formsFold) === true;
+    };
+    const isColumn = ({ place }: PlacedSlot): boolean => place.kind === "mate" || place.kind === "own" || (place.kind === "borrowed" && i !== fold?.templateIndex);
+    /** The slot with the text `reader` reads from it and the place it ends at among the slots in `taken`. The number a slot takes joins `taken`. */
+    const placeSlot = (slot: RowSlot, reader: ValuesInLayout | undefined, taken: number[]): PlacedSlot => {
+      const { written, designFn } = slot;
+      const read = reader?.read(written.fnNumber, written.defaultValue) ?? written.defaultValue;
+      const at = (place: Placement): PlacedSlot => ({ ...slot, read, place });
       const slotMates = variablesByDesignFn.get(designFn) ?? [];
       // An empty default is a bare slot declaration, not a divergent value, as the parser's in-page backfill reads it.
       // A template's slots are batch columns, so they share no variable with another page while a slot is free.
       const mate = i === fold?.templateIndex ? undefined : slotMates.find(
         (m) =>
           !templateVariableIds.has(m.id) &&
-          (m.defaultValue === v.defaultValue || m.defaultValue === "" || v.defaultValue === "") &&
-          (m.prompt === v.prompt || m.prompt === undefined || v.prompt === undefined),
+          (readingOf(m) === read || m.defaultValue === "" || written.defaultValue === "") &&
+          (m.prompt === written.prompt || m.prompt === undefined || written.prompt === undefined),
       );
-      if (mate) {
-        if (mate.defaultValue === "" && v.defaultValue !== "") mate.defaultValue = v.defaultValue;
+      if (mate) return at({ kind: "mate", kept: mate });
+      if (slotMates.length === 0 && isUsableSlot(designFn)) {
+        taken.push(designFn);
+        return at({ kind: "own" });
+      }
+      const free = nextFreeFnNumber(taken);
+      // All 99 slots taken: merge into the first slot mate, else print the value as written.
+      if (free === null) return at(slotMates[0] ? { kind: "borrowed", kept: slotMates[0] } : { kind: "literal" });
+      taken.push(free);
+      return at({ kind: "own", free });
+    };
+    const keepSlot = (slot: PlacedSlot): void => {
+      const { written, designFn, labelIndex, read, place } = slot;
+      const { fnNumber: sourceFn, name: writtenName } = written;
+      const name = nameOnSlot(writtenName, sourceFn, designFn);
+      const v = { ...written, fnNumber: designFn, name };
+      if (place.kind === "mate") {
+        const mate = place.kept;
+        if (mate.defaultValue === "" && v.defaultValue !== "") {
+          mate.defaultValue = v.defaultValue;
+          if (read !== v.defaultValue) asRead.set(mate, read);
+        }
         if (mate.prompt === undefined && v.prompt !== undefined) mate.prompt = v.prompt;
         if (writtenName !== mate.name) nameRemap.set(writtenName, mate.name);
         keptHere.push({ sourceFn, kept: mate, labelIndex });
@@ -447,43 +520,51 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
         if (mate.fnNumber !== designFn) movedSlots.set(sourceFn, slotOnLabel(mate.fnNumber, labelIndex));
         return;
       }
-      let fnNumber = designFn;
-      // A slot the design cannot use and that does not fold is a variable of its own.
-      const aboveDesignSlots = !isUsableSlot(designFn);
-      if (slotMates.length > 0 || aboveDesignSlots) {
-        const free = nextFreeFnNumber([...usedFns]);
-        if (free === null) {
-          // All 99 slots taken: merge into the first slot mate, else print the value as written.
-          const first = slotMates[0];
-          if (first) {
-            keptByDesignFn.set(designFn, first);
-            if (first.fnNumber !== designFn) movedSlots.set(sourceFn, slotOnLabel(first.fnNumber, labelIndex));
-            borrowed.add(first);
-            (i === fold?.templateIndex ? borrowing : keptHere).push({ sourceFn, kept: first, labelIndex });
-            if (writtenName !== first.name) nameRemap.set(writtenName, first.name);
-            findings.push({ kind: "fnDefaultDropped", command: `^FN${sourceFn}`, pageIndex: outIndex(i) });
-          } else {
-            literal.set(writtenName, v.defaultValue);
-            findings.push({ kind: "partial", command: `^FN${sourceFn}`, pageIndex: outIndex(i), loss: "fnSlotsTaken" });
-          }
-          return;
-        }
-        fnNumber = free;
-        const to = slotOnLabel(free, labelIndex);
+      if (place.kind === "borrowed") {
+        const first = place.kept;
+        keptByDesignFn.set(designFn, first);
+        if (first.fnNumber !== designFn) movedSlots.set(sourceFn, slotOnLabel(first.fnNumber, labelIndex));
+        borrowed.add(first);
+        (isColumn(slot) ? keptHere : borrowing).push({ sourceFn, kept: first, labelIndex });
+        if (writtenName !== first.name) nameRemap.set(writtenName, first.name);
+        findings.push({ kind: "fnDefaultDropped", command: `^FN${sourceFn}`, pageIndex: outIndex(i) });
+        return;
+      }
+      if (place.kind === "literal") {
+        literal.set(writtenName, v.defaultValue);
+        findings.push({ kind: "partial", command: `^FN${sourceFn}`, pageIndex: outIndex(i), loss: "fnSlotsTaken" });
+        return;
+      }
+      const fnNumber = place.free ?? designFn;
+      if (place.free !== undefined) {
+        const to = slotOnLabel(place.free, labelIndex);
         movedSlots.set(sourceFn, to);
-        const kind = holdsComposedData(page, recalls.map(({ block }) => block), written) ? "composedSlot" : aboveDesignSlots ? "rowSlotRenumbered" : "fnRenumbered";
+        const kind = holdsComposedData(page, recalls.map(({ block }) => block), written) ? "composedSlot" : isUsableSlot(designFn) ? "fnRenumbered" : "rowSlotRenumbered";
         findings.push({ kind, command: `^FN${sourceFn} → ^FN${to}`, pageIndex: outIndex(i) });
       }
       const uniqueName = uniqueVariableName(v.name, variables);
       if (uniqueName !== writtenName) nameRemap.set(writtenName, uniqueName);
       const kept: Variable = { ...v, name: uniqueName, fnNumber };
       variables.push(kept);
+      if (read !== v.defaultValue) asRead.set(kept, read);
       keptHere.push({ sourceFn, kept, labelIndex });
       keptByDesignFn.set(designFn, kept);
       usedFns.add(fnNumber);
-      variablesByDesignFn.set(designFn, [...slotMates, kept]);
+      variablesByDesignFn.set(designFn, [...(variablesByDesignFn.get(designFn) ?? []), kept]);
     };
-    design.slots.forEach(keepSlot);
+    const placedThrough = (reader: ValuesInLayout | undefined) => {
+      const taken = [...usedFns];
+      const slots = design.slots.map((slot) => placeSlot(slot, reader, taken));
+      const formsFold = foldWith(slots.filter(isColumn));
+      return { reader, slots, formsFold, inForms: inFormsOn(formsFold) };
+    };
+    // A page out of the layout of forms with a column for every slot stays out of it wherever its slots end.
+    const formsValues = keepsNamedFormat(page) && inFormsOn(foldWith(design.slots)) ? valuesInForms(judged) : undefined;
+    // The import reads no value from a row of separate labels, so its pages compare their bytes.
+    const throughForms = formsValues && !separate ? placedThrough(formsValues) : undefined;
+    // A format that leaves the layout of forms where its slots are read through it compares its bytes.
+    const placed = throughForms?.inForms ? throughForms : placedThrough(ownValues);
+    placed.slots.forEach(keepSlot);
     for (const { written, designFn, labelIndex } of design.folded) {
       const kept = keptByDesignFn.get(designFn);
       if (!kept) continue;
@@ -505,14 +586,8 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
       const kept = keptByDesignFn.get(slot.designFn);
       return kept && keptHere.some((own) => own.kept === kept) ? [{ ...slot, kept }] : [];
     });
-    const columns = new Set([...keptHere.map((slot) => slot.sourceFn), ...columned.map(({ written }) => written.fnNumber)]);
-    const formsFold = columned.length === design.inForm.length && asRows(columns);
-    if (!formsFold) for (const { written } of design.inForm) keepSlot({ written, designFn: written.fnNumber, labelIndex: 0 });
-    // A slot two forms read disproves the layout the design knew.
-    const judged = recalls[0]?.block ?? page;
-    const everySlot = new Set(judged.variables.map((v) => v.fnNumber));
-    const foldedBands = new Map(formsFold ? [...forms].map(([written, variable]) => [written.fnNumber, variable.fnNumber] as const) : []);
-    const keepsLayout = known !== undefined && slotsTheWriterGives(judged, foldedBands, keepsNamedFormat(page), everySlot).size === everySlot.size;
+    const { formsFold, inForms } = placed;
+    if (!formsFold) for (const { written } of design.inForm) keepSlot(placeSlot({ written, designFn: written.fnNumber, labelIndex: 0 }, placed.reader, [...usedFns]));
     let overlay = page.overlay;
     let pageFindings = page.findings;
     for (const { written, kept, labelIndex, designFn } of formsFold ? columned : []) {
@@ -545,16 +620,16 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     // A bare host command replays, so this one bare case keeps its overlay, wrapped only where a command needs the format.
     const questions = pageHostCommands(page);
     const bareQuery = page.bare === true && r.unbalanced === null && overlay !== undefined && questions !== undefined;
-    const inForms = storedFormatPath !== undefined && ((formsFold && columned.length > 0) || keepsLayout);
     const plan: PagePlan = { index: i, page, literal, nameRemap, slots: [...keptHere, ...borrowing], borrowed };
     // A document writes a format in that layout only under a name that ^XF recalls.
-    if (inForms && keepsNamedFormat(page)) plan.formed = judged;
+    const namedInForms = inForms && keepsNamedFormat(page);
+    plan.values = namedInForms ? formsValues : ownValues;
     if (!page.bare || pageHasContent(page)) {
       const wrapped = bareQuery && overlay !== undefined && needsOpenFormat(overlayText(overlay)) ? wrapBareOverlay(overlay) : overlay;
       const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, (slot) => movedSlots.get(slot)) };
       const layout = inForms ? { storedFormatSlots: 'forms' as const } : {};
       const own = { jmDensity, storedFormatPath, ...layout, ...asked };
-      const replayed = wrapped && { ...wrapped, ...(movedSlots.size > 0 ? { movedSlots: [...movedSlots] } : {}), ...(plan.formed ? { slotsInForms: true as const } : {}) };
+      const replayed = wrapped && { ...wrapped, ...(movedSlots.size > 0 ? { movedSlots: [...movedSlots] } : {}), ...(namedInForms ? { slotsInForms: true as const } : {}) };
       plan.emitted = page.bare && !bareQuery ? own : { ...own, overlay: replayed };
     }
     plans.push(plan);
@@ -565,12 +640,10 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
     }
   });
 
-  // A row of separate labels places a field by the default of its variable, so another default could move the field to another label.
-  const separate = perPrint > 1 || r.pages.some((page) => recordsOf(page) > 1);
-  const inForms = new Map(plans.flatMap(({ index, formed }) => (formed ? [[index, valuesInForms(formed)] as const] : [])));
+  const valuesOf = new Map(plans.flatMap(({ index, values }) => (values ? [[index, values] as const] : [])));
   const templateIndex = fold?.templateIndex ?? -1;
-  const templateForms = inForms.get(templateIndex);
-  const templateValue = separate ? undefined : templateForms?.read;
+  const templateValues = valuesOf.get(templateIndex);
+  const templateValue = separate ? undefined : templateValues?.read;
   const asWritten = new Set<string>();
   const asWrittenKey = (index: number, kept: Variable): string => `${index}|${kept.id}`;
   // A variable holds a slot on each label of a row and a value in each recall.
@@ -583,17 +656,17 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   // A variable has one default for the whole document, so every page that reads it must agree.
   const defaultsRead = new Map<Variable, Set<string>>();
   const defaultsToCheck: { index: number; slot: ImportedSlot; own: string; rewrites: (value: string, kept: string) => boolean }[] = [];
-  for (const { index, page, slots, borrowed } of inForms.size > 0 ? plans : []) {
-    const forms = inForms.get(index);
+  for (const { index, page, slots, borrowed } of valuesOf.size > 0 ? plans : []) {
+    const values = valuesOf.get(index);
     const written = new Map(page.variables.map((v) => [v.fnNumber, v.defaultValue]));
     for (const slot of slots) {
       const { sourceFn, kept } = slot;
       const own = written.get(sourceFn);
-      const rewrites = forms?.rewrites.get(sourceFn);
+      const rewrites = values?.rewrites.get(sourceFn);
       if (rewrites && own) defaultsToCheck.push({ index, slot, own, rewrites });
       const raw = (borrowed.has(kept) ? undefined : own) ?? kept.defaultValue;
       if (separate || raw === "") continue;
-      const value = forms?.read(sourceFn, raw) ?? raw;
+      const value = values?.read(sourceFn, raw) ?? raw;
       defaultsRead.set(kept, (defaultsRead.get(kept) ?? new Set()).add(value));
     }
   }
@@ -699,7 +772,7 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   const templateVars = [...slotsOf.keys()];
   const reformedOf = new Map(templateVars.flatMap((kept) => {
     const reformed = asWritten.has(asWrittenKey(templateIndex, kept)) ? [] : (slotsOf.get(kept) ?? []).flatMap((slot) => {
-      const rewrites = templateForms?.rewrites.get(slot.sourceFn);
+      const rewrites = templateValues?.rewrites.get(slot.sourceFn);
       return rewrites ? [{ slot, rewrites }] : [];
     });
     return reformed.length > 0 ? [[kept, reformed] as const] : [];

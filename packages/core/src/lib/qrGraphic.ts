@@ -112,15 +112,17 @@ export function qrRotatedGfaCached(
   return value;
 }
 
+/** Whether the object is a QR code with a rotation, which ^BQ cannot print. */
+export const isRotatedQr = (obj: { type: string; props: object }): boolean => obj.type === "qrcode" && (obj.props as QrGraphicInput).rotation !== "N";
+
 /** The graphic a rotated QR code emits as, or null when the content is empty or does not encode. */
 export function rotatedQrGraphic(
   obj: { type: string; props: object },
   variables: readonly Variable[],
   clock?: ClockResolveCtx,
 ): { gfa: string; sizeDots: number } | null {
-  if (obj.type !== "qrcode") return null;
+  if (!isRotatedQr(obj)) return null;
   const p = obj.props as QrGraphicInput;
-  if (p.rotation === "N") return null;
   const resolved = resolveContentPreview(p.content, variables, clock);
   return resolved ? qrRotatedGfaCached(p, { ...p, content: resolved }) : null;
 }

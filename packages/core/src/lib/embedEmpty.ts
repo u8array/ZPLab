@@ -5,16 +5,8 @@ import { baseVariableOf, type PrintedVariable } from "../types/Variable";
 import type { PrintedRow } from "./repeatCopies";
 import { getObjectStringContent } from "./variableBinding";
 import { classifyField } from "./variableField";
-import { writtenRows, type PageJob, type WrittenRow } from "./zplGenerator";
-
-interface EmbedValues {
-  /** The cells a batch sends for the variable, one for each print that reaches its label. Undefined where no column fills it. */
-  cellsOf: (variable: PrintedVariable) => readonly string[] | undefined;
-  /** How many prints of the batch fill every label. */
-  fullPrints: number;
-  /** How many labels the last print of the batch fills, where it fills only some, else 0. */
-  shortLabels: number;
-}
+import { valuesByBlock, type SentValues } from "./sentValues";
+import { writtenRows, type PageJob } from "./zplGenerator";
 
 /** The variables a field of the row reads through ^FE. */
 function embedded(row: PrintedRow): { leaf: LeafObject; refs: PrintedVariable[] }[] {
@@ -31,22 +23,17 @@ export function emptyEmbedRefs(
   label: PageLabel,
   leaves: readonly LeafObject[],
   variables: readonly PrintedVariable[],
-  { cellsOf, fullPrints, shortLabels }: EmbedValues,
+  values: SentValues,
   job: PageJob | undefined,
 ): Map<string, Set<string>> {
+  const { cellsOf, shortLabels } = values;
   const empty = new Map<string, Set<string>>();
   const objects = [...leaves];
   // A job only renames what a field reads, so a row whose fields read no empty value has none in any job.
   const everEmpty = (v: PrintedVariable) => v.defaultValue === "" || (cellsOf(v)?.includes("") ?? false);
   if (![...new Set(embedded({ objects, variables }).flatMap(({ refs }) => refs))].some(everEmpty)) return empty;
-  const batchSends = (v: PrintedVariable, from: number, to?: number): readonly string[] => cellsOf(v)?.slice(from, to) ?? [v.defaultValue];
-  const valuesIn: Record<WrittenRow["block"], (v: PrintedVariable) => readonly string[]> = {
-    inline: (v) => [v.defaultValue],
-    // A format recalled outside a batch sends the defaults.
-    format: (v) => [...(job === "batch" ? [] : [v.defaultValue]), ...(job === "inline" || fullPrints === 0 ? [] : batchSends(v, 0, fullPrints))],
-    short: (v) => (shortLabels > 0 ? batchSends(v, fullPrints) : []),
-  };
-  for (const { row, block } of writtenRows(label, { objects, variables }, job, shortLabels || undefined)) {
+  const valuesIn = valuesByBlock(values);
+  for (const { layout: { row }, block } of writtenRows(label, { objects, variables }, job, shortLabels || undefined)) {
     const sendsEmpty = new Map<PrintedVariable, boolean>();
     for (const { leaf, refs } of embedded(row)) {
       for (const v of refs) {

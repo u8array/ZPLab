@@ -74,6 +74,12 @@ function readsByVariable(variables: readonly PrintedVariable[], readers: readonl
 
 const loneKeysOf = (reads: readonly SlotRead[]): Set<string> => new Set(reads.flatMap((read) => read.lone?.key ?? []));
 
+/** Each read of one variable with the form its field writes or reads the slot in. */
+function formsRead(reads: readonly SlotRead[]): { leaf: LeafObject; lone: boolean; form: FdForm }[] {
+  const loneKeys = loneKeysOf(reads);
+  return reads.map((read) => ({ leaf: read.leaf, lone: read.lone !== undefined, form: read.lone ?? embedReadForm(read.leaf, loneKeys) }));
+}
+
 function firstLoneBinds(variables: readonly PrintedVariable[], readers: readonly LeafObject[]): Map<PrintedVariable, LeafObject> {
   const boundOf = singleBinds(variables);
   const lone = new Map<PrintedVariable, LeafObject>();
@@ -108,15 +114,38 @@ export interface RowAsWritten {
   readers: readonly LeafObject[];
 }
 
+/** The slot layout of a row whose block writes the slots in `writes` in their planned form. */
+export function slotLayout(row: PrintedRow, { objects, readers }: RowAsWritten, writes: SlotWrites): SlotLayout {
+  const buckets = fnConsumerBuckets(objects, row.variables);
+  return { row, readers, slot: slotFormOf(writes, row.variables, readers, buckets), lone: (leaf, fn) => writes.get(fn) ?? sharedLoneForm(leaf, fn, buckets) };
+}
+
+/** Each read of a slot in the layout, with the form its field reads the slot in. */
+export function layoutReads({ row, readers }: SlotLayout): { leaf: LeafObject; variable: PrintedVariable; lone: boolean; form: FdForm }[] {
+  return [...readsByVariable(row.variables, readers)].flatMap(([variable, reads]) => formsRead(reads).map((read) => ({ ...read, variable })));
+}
+
 /** A row of a named format in both slot layouts. */
 export function slotLayouts(row: PrintedRow, writtenOf: (row: PrintedRow) => RowAsWritten): { shared: SlotLayout; inForms: SlotLayout } {
-  const layout = (of: PrintedRow, { objects, readers }: RowAsWritten, writes: SlotWrites): SlotLayout => {
-    const buckets = fnConsumerBuckets(objects, of.variables);
-    return { row: of, readers, slot: slotFormOf(writes, of.variables, readers, buckets), lone: (leaf, fn) => writes.get(fn) ?? sharedLoneForm(leaf, fn, buckets) };
-  };
   const written = writtenOf(row);
   const formed = withFormSlots(row, written.readers, true);
-  return { shared: layout(row, written, NO_SLOT_WRITES), inForms: layout(formed.row, writtenOf(formed.row), formed.writes) };
+  return { shared: slotLayout(row, written, NO_SLOT_WRITES), inForms: slotLayout(formed.row, writtenOf(formed.row), formed.writes) };
+}
+
+/** The form of every slot whose readers share one form, in a block no recall fills.
+ *  A slot that fields read in several forms stays shared there, since nothing in such a block proves a form slot to the import. */
+export function ownDataWrites(row: PrintedRow, readers: readonly LeafObject[]): SlotWrites {
+  const writes = new Map<number, FdForm>();
+  for (const [variable, reads] of readsByVariable(row.variables, readers)) {
+    const [form, ...others] = new Map(formsRead(reads).map(({ form }) => [form.key, form])).values();
+    if (form && others.length === 0) writes.set(variable.fnNumber, form);
+  }
+  return writes;
+}
+
+/** A row of a block no recall fills, in the shared layout and in the layout of that block. */
+export function ownDataLayouts(row: PrintedRow, written: RowAsWritten): { shared: SlotLayout; ownData: SlotLayout } {
+  return { shared: slotLayout(row, written, NO_SLOT_WRITES), ownData: slotLayout(row, written, ownDataWrites(row, written.readers)) };
 }
 
 /** The variables whose slot a leaf that reads them gets written in another form once each form takes its own slot. */
@@ -188,9 +217,7 @@ export function withFormSlots(row: PrintedRow, readers: readonly LeafObject[], n
   const freeIn = freeNames(row);
   const free = (variable: PrintedVariable, form: number) => freeIn(`${variable.id}~form${form}`, `${variable.name}~form${form}`);
   for (const variable of row.variables) {
-    const ofVariable = reads.get(variable) ?? [];
-    const loneKeys = loneKeysOf(ofVariable);
-    const formed = ofVariable.map((read) => ({ leaf: read.leaf, form: read.lone ?? embedReadForm(read.leaf, loneKeys) }));
+    const formed = formsRead(reads.get(variable) ?? []);
     const formOf = new Map(formed.map(({ form }) => [form.key, form]));
     const forms = named && baseVariableOf(variable).prompt !== undefined ? NO_EXTRA_FORMS : extraForms(new Set(formOf.keys()));
     const derived = new Map([...forms].map(([key, form]) => [key, variableInForm(variable, form, free(variable, form))]));
