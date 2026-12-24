@@ -93,11 +93,7 @@ const DESIGNS = [...READERS.map((reader) => [reader]), ...READERS.flatMap((a, i)
 const LAYOUTS: [string, PageFields][] = [["no name", {}], ["a name, shared", NAMED], ["a name, forms", { ...NAMED, storedFormatSlots: "forms" }]];
 const JOBS = ["document", "batch", "batch without a column", "batch with the value only in the default"] as const;
 
-/** The text the field shows for the value. A ^TB block writes a line break as a space. */
-function shown(kind: Kind, role: Role, value: string): string {
-  const typed = kind === "tb" ? value.replaceAll("\n", " ") : value;
-  return role === "lone" ? typed : `To: ${typed} Z`;
-}
+const shown = (role: Role, value: string): string => (role === "lone" ? value : `To: ${value} Z`);
 
 describe("the warning on a text field, against the text the printer prints", () => {
   it.each(["plain", "a<b", "a\\b", "a\nb", "a\rb"])("warns each field that prints another text than the value %j, and no other", (value) => {
@@ -116,7 +112,7 @@ describe("the warning on a text field, against the text the printer prints", () 
           const labels = [...printedLabels(zpl), ...recalled];
           const found = markerValueFindings(getAllLeaves(objects), { label: pageLabel, variables: [variable], dataset, columnMapping, job: job === "document" ? "inline" : "batch" });
           design.forEach(({ kind, role }, n) => {
-            const wants = shown(kind, role, job === "batch with the value only in the default" ? "plain" : value);
+            const wants = shown(role, job === "batch with the value only in the default" ? "plain" : value);
             const wrong = labels.some((texts) => texts[n] !== wants);
             const warned = found.some((f) => f.objectId === `f${n}` && f.kind === "markerValueUnsafe");
             if (wrong !== warned) off.push(`${kind} ${role} of ${design.map((r) => `${r.kind} ${r.role}`).join(" + ")}, ${layout}, ${job}: ${warned ? "warned" : "silent"}, prints ${JSON.stringify(labels.map((t) => t[n]))}`);
@@ -256,13 +252,19 @@ describe("what the warning tells a text field", () => {
     expect(details(fields, "a<b", {}, "inline")).toEqual([`embeds: note ${ENCODED}`]);
   });
 
+  it("tells the two fields that read the slot of a ^TB block where the line break of the value ends their text", () => {
+    const fields = [field("tb", "tb", "lone"), field("plain", "plain", "mixed", 300), field("fb", "fb", "mixed", 500)];
+    expect(printedLabels(generateMultiPageZPL(label, [{ objects: fields }], [note("a\nb")]))).toEqual([["a\nb", "To: a", "To: a"]]);
+    expect(details(fields, "a\nb", {}, "inline")).toEqual(["plain: U+000A in note ends the text early", "fb: U+000A in note ends the text early"]);
+  });
+
   it("tells an image rendered from ZPL where a byte ends a text, and a capture of the canvas no finding", () => {
     const fields = [field("tb", "tb", "lone"), field("plain", "plain", "mixed", 300), field("fb", "fb", "mixed", 500)];
     const rendered = generateZPL(label, applyBindingToTree(fields, [note("a<b\nc")], null, "preview", undefined, ctrlParityFor), []);
     const imaged = (image: OutputImage, value: string, job: "inline" | "batch" = "inline", dataset: ReturnType<typeof rows> | null = null): string[] =>
       markerValueFindings(fields, { label: pageLabelConfig(label, {}), variables: [note(value)], dataset, columnMapping: dataset && bound, job, image }).map((f) => `${f.objectId}: ${f.detail ?? ""}`);
-    expect(printedLabels(rendered)).toEqual([[shown("tb", "lone", "a<b\nc"), "To: a<b", "To: a<b\nc Z"]]);
-    expect(details(fields, "a<b\nc", {}, "inline")).toEqual([`plain: note ${ENCODED}`, `fb: note ${ENCODED}`]);
+    expect(printedLabels(rendered)).toEqual([["a<b\nc", "To: a<b", "To: a<b\nc Z"]]);
+    expect(details(fields, "a<b\nc", {}, "inline")).toEqual([`plain: note ${ENCODED}`, "plain: U+000A in note ends the text early", `fb: note ${ENCODED}`, "fb: U+000A in note ends the text early"]);
     expect(imaged("rendered", "a<b\nc")).toEqual(["plain: U+000A in note ends the text early"]);
     expect(imaged("rendered", "plain", "batch", rows("plain", "a\rb"))).toEqual(["plain: U+000D in note ends the text early", "fb: U+000D in note ends the text early"]);
     expect(imaged("captured", "a<b\nc")).toEqual([]);

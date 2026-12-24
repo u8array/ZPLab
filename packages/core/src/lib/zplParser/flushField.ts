@@ -276,7 +276,7 @@ export function createCloseField(
     // Control bytes chip-tokenise only where the symbology can encode them,
     // and never in GS1 mode: there a raw GS is the AI separator the GS1
     // normalisation in the type cases below must still see. Text keeps raw
-    // newlines (^FB); other types keep the bytes for the suspicious preflight.
+    // newlines; other types keep the bytes for the suspicious preflight.
     const gs1Field = bcIsGs1(s.field) || (s.field.dmQuality === 200 && !!s.field.dmEscape);
     // ^FN defaults are excluded: their escape depends on slot exclusivity,
     // which only the page-close pass knows (normalizeCode128PlainDefaults).

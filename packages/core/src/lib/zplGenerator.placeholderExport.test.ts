@@ -300,6 +300,11 @@ describe("a field that would need ^FH", () => {
     expect(refusalsOf([obj("text", "t", { content: "a\n«lot»" })])).toEqual([{ pageIndex: 0, objectId: "t", kind: "fieldHex" }]);
   });
 
+  it("is refused where a line break sits in the fixed text of a text block", () => {
+    const block = obj("text", "t", { content: "a\n«lot»", textMode: "tb", blockWidth: 300, blockHeight: 100 });
+    expect(refusalsOf([block])).toEqual([{ pageIndex: 0, objectId: "t", kind: "fieldHex" }]);
+  });
+
   it("exports as before where it holds no variable", () => {
     expect(zplOf([obj("text", "t", { content: "a^b" })])).toContain("^FH_^FDa_5Eb^FS");
   });

@@ -98,6 +98,11 @@ describe("wrapBlockLines", () => {
     expect(wrap("abcdefghij")).toEqual(["abcde", "fghij"]);
   });
 
+  it("breaks a word between characters, never inside one of two code units", () => {
+    expect(wrapBlockLines("A😀A", 15, (line) => Array.from(line).length * 10)).toEqual(["A", "😀", "A"]);
+    expect(wrapBlockLines("😀", 5, (line) => Array.from(line).length * 10)).toEqual(["😀"]);
+  });
+
   it("collapses runs of spaces to one", () => {
     expect(wrap("a    b")).toEqual(["a b"]);
   });

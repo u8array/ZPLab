@@ -13,6 +13,7 @@ import { deriveBlockTextPatch } from "../lib/textBlock";
 import {
   blockLineWidthDots,
   isBlockTooNarrow,
+  isPrintedBlank,
   wrapBlockLines,
   tbStackHeightDots,
   type ZplRotation,
@@ -20,6 +21,7 @@ import {
 
 import { resolveTextMode, type TextMode } from "./textMode";
 import { resolveDeviceFontId } from "../lib/customFonts";
+import { applyDeviceFontCase } from "../lib/labelGeometry/deviceFonts";
 
 export { resolveTextMode, type TextMode };
 
@@ -39,6 +41,30 @@ export function textZplCmd(p: Pick<TextProps, "textMode" | "blockWidth" | "seria
 }
 
 export const FP_DIRECTIONS = ['H', 'V', 'R'] as const;
+
+type GapProps = Pick<TextProps, "fpCharGap" | "fpDirection" | "textMode" | "blockWidth" | "serial">;
+
+/** The direction ^FP turns the text in. ^TB prints its text as written under ^FPV and ^FPR, so the block keeps none. */
+export function fieldDirection(p: GapProps): TextProps["fpDirection"] {
+  return resolveTextMode(p) === "tb" ? undefined : p.fpDirection;
+}
+
+/** The ^FP gap a text draws between its characters. ^FP V draws none outside a ^TB block. */
+export function charGapDots(p: GapProps): number {
+  // ^FP takes no gap below zero (spec p.202).
+  return fieldDirection(p) === "V" ? 0 : Math.max(0, p.fpCharGap ?? 0);
+}
+
+/** The dots the ^FP gap adds to a line of a ^TB block, which counts one gap behind every character (ZD230-measured). A ^FB line counts none yet. */
+export function lineGapDots(p: GapProps, line: string, deviceFontId?: string): number {
+  const gap = resolveTextMode(p) === "tb" ? charGapDots(p) : 0;
+  return gap === 0 ? 0 : gap * Array.from(applyDeviceFontCase(deviceFontId, line)).length;
+}
+
+export function wrappedBlockLines(p: TextProps, deviceFontId?: string): string[] {
+  return wrapBlockLines(p.content ?? "", p.blockWidth ?? 0, (line) =>
+    blockLineWidthDots(line, p.fontHeight, p.fontWidth ?? 0, deviceFontId) + lineGapDots(p, line, deviceFontId));
+}
 
 export interface TextProps {
   content: string;
@@ -153,17 +179,14 @@ export const text: ObjectTypeCore<TextProps> = {
     const mode = resolveTextMode(p);
     if (mode === "normal") return [];
     const deviceFontId = resolveDeviceFontId(p.fontId, p.printerFontName, ctx.label);
-    const lineWidth = (line: string) =>
-      blockLineWidthDots(line, p.fontHeight, p.fontWidth ?? 0, deviceFontId);
     if (isBlockTooNarrow(p.blockWidth ?? 0, p.fontHeight, p.fontWidth ?? 0, deviceFontId)) {
       return [{ kind: "blockTooNarrow" }];
     }
-    // ^FB honours newlines as hard breaks; ^TB collapses them to spaces (mirrors
-    // encodeTbContent), so wrap the collapsed form there to avoid false overset.
-    const content = mode === "tb" ? (p.content ?? "").replace(/\n/g, " ") : (p.content ?? "");
-    const lines = wrapBlockLines(content, p.blockWidth ?? 0, lineWidth);
+    const lines = wrappedBlockLines(p, deviceFontId);
+    // An empty line at the end of a ^TB text prints nothing, so the block clips nothing of it.
+    const printed = lines.findLastIndex((line) => !isPrintedBlank(line, deviceFontId)) + 1;
     const tbHeight = (p.blockHeight ?? 0) > 0
-      ? tbStackHeightDots(lines.length, p.fontHeight, deviceFontId)
+      ? tbStackHeightDots(printed, p.fontHeight, deviceFontId)
       : 0;
     const overset =
       mode === "fb"
