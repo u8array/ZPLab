@@ -1,4 +1,5 @@
-// 90deg rotation of a selection about the centre of its union bbox.
+// 90deg rotation of a selection. A group or a multi-selection turns about the
+// centre of its union bbox.
 // ZPL only has 0/90/180/270 field orientations, so turns are quarter
 // steps. Every leaf rotates its VISUAL centre to stay rigid despite per-type
 // anchor quirks; see leafChanges for the per-type handling.

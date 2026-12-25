@@ -115,10 +115,10 @@ import { clampPageIndex, currentObjects, selectEditorFrozen } from './labelStore
 type CanvasFlag = { [K in keyof CanvasSettings]: CanvasSettings[K] extends boolean ? K : never }[keyof CanvasSettings];
 
 // Persisted canvasSettings replace the defaults wholesale, so a missing flag needs a backfill.
-function backfillCanvasFlag(s: Record<string, unknown>, key: CanvasFlag): Record<string, unknown> {
+function backfillCanvasFlag(s: Record<string, unknown>, key: CanvasFlag, value: boolean): Record<string, unknown> {
   const cs = s.canvasSettings;
   if (!cs || typeof cs !== 'object' || key in cs) return s;
-  return { ...s, canvasSettings: { ...(cs as Record<string, unknown>), [key]: true } };
+  return { ...s, canvasSettings: { ...(cs as Record<string, unknown>), [key]: value } };
 }
 
 export function migrateLegacy(persistedState: unknown, version: number): unknown {
@@ -336,7 +336,7 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
   // was off). Without this patch the persisted canvasSettings (which replaces
   // the default wholesale) would rehydrate the flag as undefined → snap off.
   if (version < 14) {
-    s = backfillCanvasFlag(s, 'smartSnapEnabled');
+    s = backfillCanvasFlag(s, 'smartSnapEnabled', true);
   }
 
   // v14→v15: dataset model generalised beyond CSV; persisted keys renamed
@@ -372,7 +372,7 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
 
   // v19→v20: a persisted canvasSettings without the new flag needs a backfill.
   if (version < 20) {
-    s = backfillCanvasFlag(s, 'selectionGuidesEnabled');
+    s = backfillCanvasFlag(s, 'selectionGuidesEnabled', true);
   }
 
   // v20→v21: a persisted print target without the server printer needs a backfill.
@@ -383,9 +383,9 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
     }
   }
 
-  // v22→v23: canvasSettings persisted before the flag existed get actionBarEnabled=true.
-  if (version < 23) {
-    s = backfillCanvasFlag(s, 'actionBarEnabled');
+  // v24→v25: canvasSettings persisted before the flag existed get actionBarEnabled=true.
+  if (version < 25) {
+    s = backfillCanvasFlag(s, 'actionBarEnabled', true);
   }
 
   // Unconditional rather than version-gated: main-era sessions persist at the current
@@ -572,7 +572,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 24,
+      version: 25,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,

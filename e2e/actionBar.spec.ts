@@ -60,11 +60,10 @@ test('a locked box keeps its outline while the action bar is off', async ({ page
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await expect.poll(() => barShown(page)).toBe(false);
 
-  const frame = await page.evaluate(() => {
+  await expect.poll(() => page.evaluate(() => {
     const stage = (window as unknown as { Konva: { stages: { findOne: (s: string) => { getClientRect: () => Rect } | undefined }[] } }).Konva.stages[0];
-    return stage.findOne('.locked-frames')?.getClientRect() ?? null;
-  });
-  expect(frame?.width).toBeGreaterThan(10);
+    return stage.findOne('.locked-frames')?.getClientRect().width ?? 0;
+  })).toBeGreaterThan(10);
 });
 
 test('the context menu turns a box while the action bar is off', async ({ page }) => {

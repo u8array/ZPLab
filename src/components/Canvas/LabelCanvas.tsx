@@ -1100,7 +1100,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // Contextual action bar. Rotate is a 90-degree step (ZPL only stores N/R/I/B,
   // so a button beats the free-rotation drag handle other tools use). Icons rest
   // neutral and accent on hover; delete is set apart (divider) and destructive
-  // (red). The bar itself is gated on !editorFrozen at the render site.
+  // (red).
   const actionButtons: {
     key: string;
     iconPath: string;
