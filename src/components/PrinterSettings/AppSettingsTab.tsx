@@ -44,6 +44,7 @@ export function AppSettingsTab() {
   const setKeepExportMetadata = useLabelStore((s) => s.setKeepExportMetadata);
   const smartSnapEnabled = useLabelStore((s) => s.canvasSettings.smartSnapEnabled);
   const selectionGuidesEnabled = useLabelStore((s) => s.canvasSettings.selectionGuidesEnabled);
+  const actionBarEnabled = useLabelStore((s) => s.canvasSettings.actionBarEnabled);
   const setCanvasSettings = useLabelStore((s) => s.setCanvasSettings);
   const resetSettings = useLabelStore((s) => s.resetSettings);
   const appUpdate = useLabelStore((s) => s.appUpdate);
@@ -113,6 +114,12 @@ export function AppSettingsTab() {
           onChange={(v) => setCanvasSettings({ selectionGuidesEnabled: v })}
           label={loc.selectionGuides}
           hint={loc.selectionGuidesHint}
+        />
+        <SettingToggle
+          checked={actionBarEnabled}
+          onChange={(v) => setCanvasSettings({ actionBarEnabled: v })}
+          label={loc.actionBar}
+          hint={loc.actionBarHint}
         />
       </section>
 

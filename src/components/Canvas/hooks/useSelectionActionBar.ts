@@ -79,13 +79,11 @@ export function useSelectionActionBar({
     const update = () => {
       // During a controller drag the bar is translated by onDelta instead.
       if (dragActiveRef.current) return;
+      const bar = actionBarRef.current;
       // Optical bounds (objectBoundsDots), so the rest position matches the drag
       // center; the store is updated live during resize, so this also tracks it.
-      const sel = getBarBounds();
-      if (!sel) return;
-
-      const bar = actionBarRef.current;
-      if (bar) {
+      const sel = bar && getBarBounds();
+      if (bar && sel) {
         const barRect = bar.getClientRect({ relativeTo: stage, skipShadow: true });
         bar.position(
           actionBarPosition(sel, barRect.width / 2, barRect.height / 2, stage.width(), stage.height(), topInset),

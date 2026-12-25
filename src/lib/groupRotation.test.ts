@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { rotateSelectionChanges } from "./groupRotation";
+import { afterEach, describe, it, expect } from "vitest";
+import { canQuarterTurn, quarterTurnChanges, rotateSelectionChanges } from "./groupRotation";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { PageLabel } from "@zplab/core/types/LabelConfig";
 import { objectBoundsDots, type ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import { barSubRect, EAN_TEXT_ZONE_DOTS } from "@zplab/core/lib/bwipConstants";
+import { putImage, removeImage, type CachedImage } from "@zplab/core/lib/imageCache";
 
 const LABEL = { widthMm: 100, heightMm: 50, dpmm: 8 } as PageLabel;
 const ctx = (measured?: ObjectBoundsCtx["measured"]): ObjectBoundsCtx => ({ label: LABEL, measured });
@@ -269,5 +270,99 @@ describe("rotateSelectionChanges", () => {
     const ln = leaf("line", 60, 40, { angle: 45, length: 50, thickness: 2, color: "B" });
     const c = rotateSelectionChanges([ln], [ln.id], ctx(), 1).get(ln.id);
     expect(c).toEqual({ x: 97, y: 39, props: { angle: 135 } });
+  });
+});
+
+describe("quarterTurnChanges", () => {
+  const text = (rotation?: string) =>
+    leaf("text", 10, 10, { content: "Hi", fontHeight: 10, fontWidth: 0, ...(rotation ? { rotation } : {}) });
+  const image = (props: object) => leaf("image", 10, 10, props);
+  const group = (children: LabelObject[], locked = false) =>
+    ({ id: "g", type: "group", x: 0, y: 0, rotation: 0, locked, children }) as unknown as LabelObject;
+  const locked = (o: LabelObject) => ({ ...o, locked: true }) as LabelObject;
+  afterEach(() => removeImage("cached"));
+
+  it("advances the orientation of a single text in place", () => {
+    const t = text("R");
+    expect(canQuarterTurn([t], [t.id])).toBe(true);
+    expect([...quarterTurnChanges([t], [t.id], ctx())]).toEqual([[t.id, { props: { rotation: "I" } }]]);
+  });
+
+  it("steps a rotatable image", () => {
+    putImage({ id: "cached", width: 8, height: 8 } as CachedImage);
+    const img = image({ imageId: "cached", widthDots: 8 });
+    expect(canQuarterTurn([img], [img.id])).toBe(true);
+    expect(quarterTurnChanges([img], [img.id], ctx()).get(img.id)).toEqual({ props: { rotation: "R" } });
+  });
+
+  it("offers no turn for an image without its source bitmap", () => {
+    const img = image({ imageId: "missing", widthDots: 8, rotation: "N" });
+    expect(canQuarterTurn([img], [img.id])).toBe(false);
+    expect(quarterTurnChanges([img], [img.id], ctx()).size).toBe(0);
+  });
+
+  it("turns a single box about its own centre", () => {
+    const b = box(10, 10, 40, 20);
+    expect(canQuarterTurn([b], [b.id])).toBe(true);
+    expect(quarterTurnChanges([b], [b.id], ctx()).get(b.id)).toEqual({ x: 20, y: 0, props: { width: 20, height: 40 } });
+  });
+
+  it("turns a multi-selection as one block", () => {
+    const a = box(0, 0, 40, 20);
+    const b = box(0, 30, 40, 20);
+    expect(canQuarterTurn([a, b], [a.id, b.id])).toBe(true);
+    const turned = quarterTurnChanges([a, b], [a.id, b.id], ctx());
+    // Union (0,0,40,50) pivots on (20,25).
+    expect(turned.get(a.id)).toEqual({ x: 25, y: 5, props: { width: 20, height: 40 } });
+    expect(turned.get(b.id)).toEqual({ x: -5, y: 5, props: { width: 20, height: 40 } });
+  });
+
+  it("offers no turn for a group whose leaves are all locked", () => {
+    const g = group([locked(box(10, 10, 40, 20))]);
+    expect(canQuarterTurn([g], [g.id])).toBe(false);
+    expect(quarterTurnChanges([g], [g.id], ctx()).size).toBe(0);
+  });
+
+  it("offers no turn for a hidden object", () => {
+    for (const o of [box(10, 10, 40, 20), text("R")]) {
+      const hidden = { ...o, visible: false } as LabelObject;
+      expect(canQuarterTurn([hidden], [hidden.id])).toBe(false);
+      expect(quarterTurnChanges([hidden], [hidden.id], ctx()).size).toBe(0);
+    }
+  });
+
+  it("turns a group by turning its leaves", () => {
+    const b = box(10, 10, 40, 20);
+    const g = group([b]);
+    expect(canQuarterTurn([g], [g.id])).toBe(true);
+    expect([...quarterTurnChanges([g], [g.id], ctx()).keys()]).toEqual([b.id]);
+  });
+
+  it("offers no turn for locked objects", () => {
+    const t = locked(text("N"));
+    const b = locked(box(10, 10, 40, 20));
+    const g = group([box(0, 0, 4, 4)], true);
+    for (const [objects, ids] of [[[t], [t.id]], [[b], [b.id]], [[g], [g.id]], [[t, b], [t.id, b.id]]] as const) {
+      expect(canQuarterTurn([...objects], [...ids])).toBe(false);
+      expect(quarterTurnChanges([...objects], [...ids], ctx()).size).toBe(0);
+    }
+  });
+
+  it("turns the unlocked rest of a partly locked selection", () => {
+    const a = locked(box(0, 0, 40, 20));
+    const b = box(0, 30, 40, 20);
+    expect(canQuarterTurn([a, b], [a.id, b.id])).toBe(true);
+    expect([...quarterTurnChanges([a, b], [a.id, b.id], ctx()).keys()]).toEqual([b.id]);
+  });
+
+  it("offers no turn for a lone object inside a group", () => {
+    const b = box(10, 10, 40, 20);
+    const g = group([b]);
+    expect(canQuarterTurn([g], [b.id])).toBe(false);
+    expect(quarterTurnChanges([g], [b.id], ctx()).size).toBe(0);
+  });
+
+  it("offers no turn for an empty selection", () => {
+    expect(canQuarterTurn([box(10, 10, 40, 20)], [])).toBe(false);
   });
 });

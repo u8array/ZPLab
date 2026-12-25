@@ -1,12 +1,15 @@
-// Pure 90deg rotation of a selection (group / multi-select) about its union bbox
-// centre. ZPL only has 0/90/180/270 field orientations, so turns are quarter
+// 90deg rotation of a selection. A group or a multi-selection turns about the
+// centre of its union bbox.
+// ZPL only has 0/90/180/270 field orientations, so turns are quarter
 // steps. Every leaf rotates its VISUAL centre to stay rigid despite per-type
 // anchor quirks; see leafChanges for the per-type handling.
 
 import type { LabelObject, LeafObject } from "@zplab/core/types/Group";
 import { isGroup } from "@zplab/core/types/Group";
 import { rightAnchorShiftDots, objectBoundsDots, selectionUnionDots, type BoundingBoxDots, type ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
-import { ZPL_ROTATIONS, isZplRotation, type ZplRotation } from "@zplab/core/registry/rotation";
+import { ZPL_ROTATIONS, getStepRotation, isZplRotation, nextZplRotation, objectRotation, type ZplRotation } from "@zplab/core/registry/rotation";
+import { SHAPE_PRIMITIVE_TYPES } from "@zplab/core/registry";
+import { isImageRotatable, type ImageProps } from "@zplab/core/registry/image";
 import { barSubRect } from "@zplab/core/lib/bwipConstants";
 import { barcodeTextZoneDots, barcodeZoneAbove } from "@zplab/core/lib/barcodeHri";
 import type { ObjectChanges } from "@zplab/core/types/LabelObject";
@@ -214,4 +217,39 @@ export function rotateSelectionChanges(
     result.set(leaf.id, leafChanges(leaf, pivot, steps, ctx));
   }
   return result;
+}
+
+function inPlaceRotation(leaf: LeafObject): ZplRotation | null {
+  // An image saved before it could rotate carries no rotation prop yet.
+  if (leaf.type === "image") return isImageRotatable(leaf.props as ImageProps) ? objectRotation(leaf.props) : null;
+  return getStepRotation(leaf);
+}
+
+type QuarterTurn = { kind: "step"; id: string; rotation: ZplRotation } | { kind: "block" };
+
+function quarterTurnOf(objects: LabelObject[], ids: readonly string[]): QuarterTurn | null {
+  const only = ids.length === 1 ? objects.find((o) => o.id === ids[0]) : undefined;
+  // A lone object inside a group has no turn of its own.
+  if (ids.length < 2 && !only) return null;
+  if (selectedMovableLeaves(objects, ids).length === 0) return null;
+  if (!only || isGroup(only)) return { kind: "block" };
+  const rotation = inPlaceRotation(only);
+  if (rotation) return { kind: "step", id: only.id, rotation };
+  return SHAPE_PRIMITIVE_TYPES.has(only.type) ? { kind: "block" } : null;
+}
+
+export function canQuarterTurn(objects: LabelObject[], ids: readonly string[]): boolean {
+  return quarterTurnOf(objects, ids) !== null;
+}
+
+export function quarterTurnChanges(
+  objects: LabelObject[],
+  ids: readonly string[],
+  ctx: ObjectBoundsCtx,
+): Map<string, ObjectChanges> {
+  const turn = quarterTurnOf(objects, ids);
+  if (!turn) return new Map();
+  // A field with its own orientation steps it in place.
+  if (turn.kind === "step") return new Map([[turn.id, { props: { rotation: nextZplRotation(turn.rotation) } }]]);
+  return rotateSelectionChanges(objects, ids, ctx, 1);
 }

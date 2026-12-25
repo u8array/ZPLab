@@ -42,7 +42,7 @@ function mountCanvas() {
     <DndContext>
       <LabelCanvas
         unit="mm" showGrid={false} onGridToggle={noop} snapEnabled={false} onSnapToggle={noop} smartSnapEnabled={false}
-        selectionGuidesEnabled={false} onSelectionGuidesToggle={noop} snapSizeMm={1} onSnapSizeChange={noop}
+        selectionGuidesEnabled={false} onSelectionGuidesToggle={noop} actionBarEnabled onActionBarToggle={noop} snapSizeMm={1} onSnapSizeChange={noop}
         zoom={1} onZoomChange={noop} viewRotation={0} onViewRotationChange={noop} onOpenProperties={noop}
       />
     </DndContext>,

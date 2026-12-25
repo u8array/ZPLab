@@ -33,7 +33,7 @@ import { valueFindings } from "@zplab/core/lib/valueFindings";
 import { canvasEncoder } from "./barcodePreflight";
 import { usePreviewBinding } from "../../store/usePreviewBinding";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { rotateSelectionChanges } from "../../lib/groupRotation";
+import { canQuarterTurn, quarterTurnChanges } from "../../lib/groupRotation";
 import { registerBarcodeWidthProber, unregisterBarcodeWidthProber, type ProbeCtx } from "../../store/anchorRepin";
 import { resolveForMeasure } from "@zplab/core/lib/barcodeDims";
 import { measureBarcodeFootprintDots } from "./bwipHelpers";
@@ -54,9 +54,7 @@ import { Grid } from "./Grid";
 import { GuideLines } from "./GuideLines";
 import { Ruler, RULER_SIZE, type RulerProps } from "./Ruler";
 import { BADGE_ROW_PX, SelectionGuideLines, SelectionGuides, type SelectionGuidesHandle } from "./SelectionGuides";
-import { SHAPE_PRIMITIVE_TYPES } from "@zplab/core/registry";
 import type { LeafObject } from "@zplab/core/registry";
-import { isImageRotatable, type ImageProps } from "@zplab/core/registry/image";
 import { convertPositionType } from "../../lib/positionConvert";
 import { addableGroupsFor, symbologyGroupsFor } from "../Palette/paletteGroups";
 import { symbologyTargets, convertSymbologyMapper } from "../../lib/symbologySwitch";
@@ -93,11 +91,6 @@ import { guideLineAtReading, guideReadingDots } from "./rulerGuideLayout";
 import { FloatingCanvasButton, RADIUS as BUTTON_RADIUS, type ButtonTone } from "./FloatingCanvasButton";
 import { ROTATE_ICON, TRASH_ICON, LOCK_ICON, UNLOCK_ICON, GROUP_ICON, UNGROUP_ICON, LINE_ICON, BOX_ICON, REPEAT_ICON, DECOUPLE_ICON } from "./canvasIcons";
 import { isShapeToggleable, canToggleShapeMode, oppositeShapeMode, toggleShapeMode } from "../../lib/lineBoxConvert";
-import {
-  getStepRotation,
-  nextZplRotation,
-  objectRotation,
-} from "@zplab/core/registry/rotation";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { buildContextMenu, type MenuSection } from "./canvasActions";
 import { zplForSelection } from "../../lib/zplForSelection";
@@ -176,6 +169,8 @@ interface Props {
   smartSnapEnabled: boolean;
   selectionGuidesEnabled: boolean;
   onSelectionGuidesToggle: () => void;
+  actionBarEnabled: boolean;
+  onActionBarToggle: () => void;
   snapSizeMm: number;
   onSnapSizeChange: (mm: number) => void;
   zoom: number;
@@ -210,6 +205,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   smartSnapEnabled,
   selectionGuidesEnabled,
   onSelectionGuidesToggle,
+  actionBarEnabled,
+  onActionBarToggle,
   snapSizeMm,
   onSnapSizeChange,
   zoom,
@@ -1056,21 +1053,9 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // bypass matches the reflow arming's resolved leaf selection exactly.
   useAltClickCycle({ containerRef, stageRef, selectObject, resizeArmed: centeredResizeArmed });
 
-  // Step-rotation only (text/barcodes); box/ellipse/line/image use Transformer.
   const singleSelected = selectedIds.length === 1
     ? objects.find((o) => o.id === selectedIds[0]) ?? null
     : null;
-  // Gate the image rotate button on isImageRotatable, not on a rotation prop:
-  // pre-feature saves omit it, and objectRotation defaults a rotatable image to
-  // 'N' so the button still shows.
-  const stepRotation = !singleSelected
-    ? null
-    : singleSelected.type === "image"
-      ? (isImageRotatable(singleSelected.props as ImageProps) ? objectRotation(singleSelected.props) : null)
-      : getStepRotation(singleSelected);
-  // Shape primitives get the single-rotate button too, not only via a group.
-  const singleShapeRotatable =
-    !!singleSelected && !isGroup(singleSelected) && SHAPE_PRIMITIVE_TYPES.has(singleSelected.type);
   const allSelectedLocked = isSelectionLocked(objects, selectedIds);
 
   // Selected leaves whose effective (cascaded) lock is on; each gets an amber
@@ -1100,32 +1085,9 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     getBounds: () => selectionBoundsStage(frameOnBars ? barBoxDots : undefined),
   });
 
-  const handleRotateStep = () => {
-    if (!singleSelected || singleSelected.locked) return;
-    if (stepRotation) {
-      // Types with a rotation prop (text/barcode/symbol): step it in place.
-      updateObject(singleSelected.id, {
-        props: { rotation: nextZplRotation(stepRotation) },
-      });
-      return;
-    }
-    // Shapes without a rotation prop (box/ellipse/line): quarter-turn about the
-    // object's own centre via the shared geometry (w/h swap or angle step).
-    const changes = rotateSelectionChanges(objects, [singleSelected.id], frameCtx, 1);
+  const quarterTurn = (ids: readonly string[]) => {
+    const changes = quarterTurnChanges(getCurrentObjects(), ids, frameRef.current.frameCtx);
     if (changes.size > 0) updateObjects([...changes].map(([id, c]) => ({ id, changes: c })));
-  };
-
-  // Group / multi-select rotate: one clockwise quarter turn about the union
-  // centre, applied as a single batch so undo treats it as one step.
-  const canRotateGroup =
-    !allSelectedLocked &&
-    (selectedIds.length > 1 || (!!singleSelected && isGroup(singleSelected)));
-  const handleRotateGroup = () => {
-    if (!canRotateGroup) return;
-    const changes = rotateSelectionChanges(objects, selectedIds, frameCtx, 1);
-    if (changes.size === 0) return;
-    updateObjects([...changes].map(([id, c]) => ({ id, changes: c })));
-    // Frame recomputes via subscribeMeasuredBounds once children republish.
   };
 
   // Group when 2+ top-level objects are selectable; ungroup when the selection
@@ -1138,7 +1100,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // Contextual action bar. Rotate is a 90-degree step (ZPL only stores N/R/I/B,
   // so a button beats the free-rotation drag handle other tools use). Icons rest
   // neutral and accent on hover; delete is set apart (divider) and destructive
-  // (red). The bar itself is gated on !editorFrozen at the render site.
+  // (red).
   const actionButtons: {
     key: string;
     iconPath: string;
@@ -1159,20 +1121,12 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       onClick: () => convertObjectType(singleSelected.id, toggleShapeMode),
     });
   }
-  if (singleSelected && (stepRotation || singleShapeRotatable) && !singleSelected.locked) {
+  if (canQuarterTurn(objects, selectedIds)) {
     actionButtons.push({
       key: "rotate",
       iconPath: ROTATE_ICON,
       tone: "neutral",
-      onClick: handleRotateStep,
-    });
-  }
-  if (canRotateGroup) {
-    actionButtons.push({
-      key: "rotate-group",
-      iconPath: ROTATE_ICON,
-      tone: "neutral",
-      onClick: handleRotateGroup,
+      onClick: () => quarterTurn(selectedIds),
     });
   }
   if (canGroup) {
@@ -1347,6 +1301,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       group: groupSelection,
       ungroup,
       toggleRepeat: () => toggleRepeat(sel),
+      rotate: () => quarterTurn(sel),
       decouple: decoupleRepeats,
       toggleLock: () => setSelectionLocked(!isSelectionLocked(objects, sel)),
       addHere: (type: string, propsOverride?: object) => addObject(type, click, propsOverride),
@@ -1389,6 +1344,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       hasSelection: sel.length > 0,
       canGroup: sel.length > 1 && canGroupSelection(objects, sel),
       canUngroup: canUngroupSelection(objects, sel),
+      canRotate: canQuarterTurn(objects, sel),
       repeatTurnsOn: repeatFor?.turnOn ?? null,
       canDecouple: canDecoupleRepeats(objects, sel, label),
       canDelete: canDeleteSelection(objects, sel),
@@ -1555,6 +1511,15 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
               className={viewToggleClass(selectionGuidesEnabled)}
             >
               {t.app.toggleGuides}
+            </button>
+          </Tooltip>
+          <Tooltip content={t.printerSettings.app.actionBarHint} className="max-w-full">
+            <button
+              onClick={onActionBarToggle}
+              aria-pressed={actionBarEnabled}
+              className={viewToggleClass(actionBarEnabled)}
+            >
+              {t.app.toggleActions}
             </button>
           </Tooltip>
         </div>
@@ -1981,7 +1946,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
             )}
 
             {!editorFrozen && lockedLeafIds.length > 0 && (
-              <Group ref={lockedFrameRef}>
+              <Group ref={lockedFrameRef} name="locked-frames">
                 {lockedLeafIds.map((id) => (
                   <Rect
                     key={id}
@@ -2004,7 +1969,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
               />
             )}
 
-            {!editorFrozen && attachableIds.length > 0 && actionButtons.length > 0 && (
+            {actionBarEnabled && !editorFrozen && attachableIds.length > 0 && actionButtons.length > 0 && (
               <Group ref={actionBarRef} name="action-bar">
                 {(() => {
                   const n = actionButtons.length;
