@@ -120,6 +120,7 @@ Select several objects with Shift-click or a lasso. Position and size changes ap
 The **ZPL** panel at the bottom shows the generated ZPL, **Copy** puts it on the clipboard. **Output** opens the output dialog. On desktop the panel shows the print target. A click shows its state and offers to read its configuration. The canvas is ZPLab's rendering of the label. A second rendering comes from the preview renderer under **File → Settings… → App → Preview**: the connected printer (desktop) or, with consent, the third-party service [Labelary](https://labelary.com/). **Preview** shows it for comparison.
 
 - **File → Export ZPL:** saves a `.zpl` file, or `.prn` where the save dialog offers file types
+- **File → Export with placeholders…:** saves a `.zpl` template for a host system
 - **File → Output:** opens the output dialog with two destinations.
   - **Print** sends the code to a Zebra over the network, through the Zebra Browser Print agent in the browser, or through the system spooler or USB on desktop. Its **Other printer** way renders the label and hands it to the operating system's print dialog, which reaches any printer with a driver. Its **Renderer** select picks the preview renderer. On desktop, **Check printer** asks the printer for its state over the network or USB.
   - **File** writes a **PDF** with one page per label page, rendered by the chosen **Renderer**. The **Scope** option **One label per data row** needs a renderer other than **Built-in** and holds one page per row. **PNG** saves the canvas drawing of the current label.

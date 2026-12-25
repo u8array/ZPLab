@@ -10,6 +10,7 @@ import { patchDesign, patchDesignShape } from "./patchOps.js";
 import { ObjectRegistry } from "@zplab/core/registry";
 import { demoLabel, textObject } from "./testing";
 import { serializeDesign } from "@zplab/core/lib/designFile";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 
 /** Assert a tool succeeded and narrow away the ToolError branch. */
 function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
@@ -1110,6 +1111,11 @@ describe("variable ops", () => {
     expect(r.designFile.variables ?? []).toEqual([]);
   });
 
+  it("renames a variable to a name that reads like one in a form", () => {
+    const r = ok(patchDesign(base(), [{ op: "updateVariable", name: "lot", newName: "tag~form1" }]));
+    expect(r.designFile.variables?.[0]?.name).toBe("tag~form1");
+  });
+
   it("rename to an existing name is refused", () => {
     const r = patchDesign(twoVars(), [{ op: "updateVariable", name: "a", newName: "b" }]);
     expect(r.ok).toBe(false);
@@ -1338,7 +1344,7 @@ describe("marker value checks the app runs", () => {
     const r = ok(
       createDraft({
         widthMm: 100, heightMm: 80, dpmm: 8,
-        objects: [{ type: "text", id: "a", x: 10, y: 10, props: { content: "#@$%&*+=?!:;| «v1»", fontHeight: 30 } }],
+        objects: [{ type: "text", id: "a", x: 10, y: 10, props: { content: `${FIELD_EMBED_CHARS.join("")} «v1»`, fontHeight: 30 } }],
         variables: [{ name: "v1", defaultValue: "AAA" }],
       }),
     );
@@ -1379,23 +1385,23 @@ describe("a variable inside GS1 content", () => {
     expect(draft("datamatrix").warnings.map((w) => w.kind)).not.toContain("gs1ValueInvalid");
   });
 
-  it("flags a code128 template the catalog cannot segment either", () => {
+  it("flags a code128 template that opens as (AI)value and breaks the form", () => {
     const r = ok(
       createDraft({
         widthMm: 70, heightMm: 40, dpmm: 8,
         variables: [{ name: "LOT", defaultValue: "L42" }],
-        objects: [{ type: "code128", id: "b", x: 10, y: 10, props: { content: "10«LOT»17261231", gs1: true, height: 60 } }],
+        objects: [{ type: "code128", id: "b", x: 10, y: 10, props: { content: "(10«LOT»(17)261231", gs1: true, height: 60 } }],
       }),
     );
     expect(r.warnings.map((w) => w.kind)).toContain("gs1ValueInvalid");
   });
 
-  it("flags DataMatrix content a variable cannot be placed in structurally", () => {
+  it("flags a DataMatrix template that opens as (AI)value and breaks the form", () => {
     const r = ok(
       createDraft({
         widthMm: 70, heightMm: 40, dpmm: 8,
         variables: [{ name: "GTIN", defaultValue: "04150123456782" }],
-        objects: [{ type: "datamatrix", id: "s", x: 10, y: 10, props: { content: "01«GTIN»", gs1: true, dimension: 6 } }],
+        objects: [{ type: "datamatrix", id: "s", x: 10, y: 10, props: { content: "(01«GTIN»", gs1: true, dimension: 6 } }],
       }),
     );
     expect(r.warnings.map((w) => w.kind)).toContain("gs1ValueInvalid");
@@ -1977,6 +1983,7 @@ describe("a stored format on the wire", () => {
   it("rides create_draft into export_zpl as the head's ^DF", () => {
     const draft = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, storedFormatPath: "E:JOB.ZPL", objects: [{ type: "text", id: "t", x: 1, y: 1, props: { content: "hi" } }] }));
     expect(draft.designFile.pages[0]?.storedFormatPath).toBe("E:JOB.ZPL");
+    expect(draft.designFile.pages[0]?.storedFormatSlots).toBe("forms");
     expect(ok(exportZpl(draft.designFile)).zpl.startsWith("^XA\n^DFE:JOB.ZPL\n")).toBe(true);
     expect(ok(validateDraft(draft.designFile)).ok).toBe(true);
   });
@@ -2001,6 +2008,69 @@ describe("a stored format on the wire", () => {
     file.pages.push({ objects: first.objects.map((o) => ({ ...o, id: `${o.id}2` })), storedFormatPath: "R:B.ZPL" } as never);
     const zpl = ok(exportZpl(file)).zpl;
     expect(zpl.split("\n").filter((l) => l.startsWith("^DF"))).toEqual(["^DFE:A.ZPL", "^DFR:B.ZPL"]);
+  });
+
+  it("reports no encoding conflict for a batch that gives a text field and a QR code a slot each", () => {
+    const objects = [{ type: "text", x: 40, y: 40, props: { content: "«tag»" } }, { type: "qrcode", x: 40, y: 200, props: { content: "«tag»" } }];
+    const draft = ok(createDraft({ widthMm: 100, heightMm: 60, dpmm: 8, objects }));
+    const file = { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue: "A1" }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+    const exported = ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], ["R2"]] } }));
+    expect(exported.zpl).toContain("^FN2001^FDQA,R1^FS");
+    expect(exported.warnings ?? []).toEqual([]);
+  });
+});
+
+describe("the encoding warnings export_zpl reports are those of the job it writes", () => {
+  const batch = { headers: ["asset"], rows: [["R1"], ["R2"]] };
+  const fileOf = (objects: Parameters<typeof createDraft>[0]["objects"], defaultValue: string) => {
+    const draft = ok(createDraft({ widthMm: 100, heightMm: 150, dpmm: 8, objects }));
+    return { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+  };
+  const told = (detail: string) => (report: { warnings?: { objectId: string; detail?: string }[] }): string[] =>
+    (report.warnings ?? []).filter((w) => w.detail?.includes(detail)).map((w) => w.objectId);
+  const conflicting = told("encode it differently");
+  const brokenFb = told("breaks the ^FB block");
+
+  it("names a mixed field beside a QR code for the inline export and not for the batch that composes it", () => {
+    const file = fileOf([{ type: "text", id: "mixed", x: 40, y: 40, props: { content: "x«tag»y" } }, { type: "qrcode", id: "qr", x: 40, y: 200, props: { content: "«tag»" } }], "A1");
+    expect(conflicting(ok(exportZpl(file)))).toEqual(["mixed", "qr"]);
+    const batched = ok(exportZpl(file, { batch }));
+    expect(batched.zpl).toContain("^FN8001^FDxR1y^FS");
+    expect(conflicting(batched)).toEqual([]);
+    expect(conflicting(ok(validateDraft(file)))).toEqual(["mixed", "qr"]);
+  });
+
+  it("names the ^FB field on a slot beyond the bands for the batch that prints the value, and for no job that does not", () => {
+    const forms = [
+      { type: "text", id: "txt", x: 40, y: 40, props: { content: "«tag»" } },
+      { type: "qrcode", id: "qr", x: 40, y: 100, props: { content: "«tag»" } },
+      { type: "text", id: "fb", x: 40, y: 300, props: { content: "«tag»", blockWidth: 200 } },
+      { type: "aztec", id: "aztec", x: 40, y: 500, props: { content: "«tag»" } },
+      { type: "gs1databar", id: "bar", x: 40, y: 800, props: { content: "«tag»", symbology: 6 } },
+    ];
+    const file = fileOf(forms, "a\\b");
+    expect(brokenFb(ok(exportZpl(file)))).toEqual([]);
+    expect(brokenFb(ok(exportZpl(file, { batch })))).toEqual([]);
+    expect(brokenFb(ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["a\\b"], ["R2"]] } })))).toEqual(["fb"]);
+    expect(brokenFb(ok(validateDraft(file)))).toEqual([]);
+  });
+});
+
+describe("the empty value export_zpl warns about is one the batch sends", () => {
+  const draft = ok(createDraft({ widthMm: 100, heightMm: 60, dpmm: 8, storedFormatPath: "E:LBL.ZPL", objects: [{ type: "text", id: "mixed", x: 40, y: 40, props: { content: "ID «tag»" } }] }));
+  const file = { ...draft.designFile, variables: [{ id: "t", name: "tag", fnNumber: 1, defaultValue: "A1" }], csvMapping: { bindings: { t: "asset" }, headerSnapshot: ["asset"] } };
+  const dropped = (report: { warnings?: { objectId: string; kind: string }[] }): string[] => (report.warnings ?? []).filter((w) => w.kind === "embedSlotEmpty").map((w) => w.objectId);
+
+  it("names a mixed field whose slot a record leaves empty", () => {
+    const exported = ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], [""]] } }));
+    expect(exported.zpl).toContain("^FN1^FD^FS");
+    expect(dropped(exported)).toEqual(["mixed"]);
+    expect(exported.notes ?? []).not.toContainEqual(expect.stringContaining("only the variable defaults were checked"));
+  });
+
+  it("stays silent where every record fills the slot and for the inline export", () => {
+    expect(dropped(ok(exportZpl(file, { batch: { headers: ["asset"], rows: [["R1"], ["R2"]] } })))).toEqual([]);
+    expect(dropped(ok(exportZpl(file)))).toEqual([]);
   });
 });
 

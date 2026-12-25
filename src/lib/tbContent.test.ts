@@ -12,8 +12,8 @@ describe("tbContent encode/decode", () => {
     expect(decodeTbContent("A>B")).toBe("A>B");
   });
 
-  it("collapses newlines to a space (^TB has no hard break)", () => {
-    expect(encodeTbContent("line1\nline2")).toBe("line1 line2");
+  it("holds a line break", () => {
+    expect(encodeTbContent("line1\nline2")).toBe("line1\nline2");
   });
 
   it("preserves an existing <…> escape token verbatim (no re-escape)", () => {
@@ -28,8 +28,8 @@ describe("tbContent encode/decode", () => {
     }
   });
 
-  it("decode is symmetric with encode for non-newline payloads", () => {
-    const samples = ["", "plain", "less < than", "a<b<c", "trail<", ">lead"];
+  it("round-trips every sample through encode and decode", () => {
+    const samples = ["", "plain", "less < than", "a<b<c", "trail<", ">lead", "two\nlines"];
     for (const s of samples) {
       expect(decodeTbContent(encodeTbContent(s))).toBe(s);
     }

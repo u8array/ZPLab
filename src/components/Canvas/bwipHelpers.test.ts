@@ -201,17 +201,15 @@ describe("buildBwipOptions GS1 canvas == wire (plan-derived)", () => {
     expect(opts?.text).toBe("^FNC10112345");
   });
 
-  it("encodes a GS-after-fixed-AI DataMatrix payload instead of alarming", () => {
-    // Legal input the catalog cannot segment; the `_1` wire prints it, so the
-    // canvas must encode the equivalent raw FNC1 stream.
+  it("encodes a DataMatrix payload the catalog cannot segment", () => {
     const gs = String.fromCharCode(0x1d);
     const dm = { id: "d", type: "datamatrix", x: 0, y: 0, rotation: 0,
-      props: { content: `0112345678901231${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
+      props: { content: `0112345${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
     } as LabelObject;
     const opts = buildBwipOptions(dm, 1, 8);
     expect(opts?.bcid).toBe("datamatrix");
     expect(opts?.parsefnc).toBe(true);
-    expect(opts?.text).toBe(`^FNC10112345678901231^FNC110ABC`);
+    expect(opts?.text).toBe(`^FNC10112345^FNC110ABC`);
   });
 });
 

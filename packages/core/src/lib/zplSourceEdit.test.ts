@@ -6,14 +6,15 @@ import {
   prepareSourceApply,
   sourceEditGate,
 } from "./zplSourceEdit";
-import { generateMultiPageZPL } from "./zplGenerator";
+import { generateBatchZpl, generateMultiPageZPL } from "./zplGenerator";
 import { replayRiskFindings } from "./importReport";
 import { documentReplies } from "./documentReplies";
 import type { LabelConfig } from "../types/LabelConfig";
-import type { LabelObject, Page } from "../types/Group";
+import { pageLabelConfig, type LabelObject, type Page } from "../types/Group";
 import { importZplText } from "./zplImportService";
 import type { PrinterProfile } from "../types/PrinterProfile";
 import type { Variable } from "../types/Variable";
+import { toLabelObject } from "./designInput";
 
 const label: LabelConfig = { widthMm: 70, heightMm: 40, dpmm: 8 };
 const variables: Variable[] = [{ id: "v1", name: "LOT", fnNumber: 1, defaultValue: "L42" }];
@@ -392,5 +393,136 @@ describe("a source edit on a row of separate labels", () => {
     if (!plan.ok) throw new Error(plan.reason);
     expect(plan.next.variables.map((v) => v.fnNumber)).toEqual([1, 2]);
     expect(plan.report.findings.map((f) => `${f.kind} ${f.command}`)).toEqual(["rowSlotRenumbered ^FN101 → ^FN2"]);
+  });
+});
+
+describe("a source apply on a page that stores each form of a variable on its own slot", () => {
+  const sheet: LabelConfig = { widthMm: 100, heightMm: 60, dpmm: 8 };
+  const lot: Variable = { id: "v-lot", name: "lot", fnNumber: 1, defaultValue: "A1" };
+  const sku: Variable = { id: "v-sku", name: "sku", fnNumber: 2, defaultValue: "S" };
+  const field = (type: string, content: string, id: string, y: number): LabelObject => toLabelObject({ type, x: 40, y, props: { content } }, id, sheet);
+  const objects = [field("text", "«lot»", "a", 40), field("qrcode", "«lot»", "b", 200), field("text", "«sku»", "c", 300)];
+  const forms: Page[] = [{ objects, storedFormatPath: "E:LBL.ZPL", storedFormatSlots: "forms" }];
+  const source = generateMultiPageZPL(sheet, forms, [lot, sku]);
+  const slotsIn = (zpl: string) => zpl.match(/\^FN\d+/g);
+  const planned = (text: string, pages: Page[] = forms, baseline = source) => {
+    const plan = prepareSourceApply({ text, baseline, current: { label: sheet, pages, variables: [lot, sku], printerProfile: {}, columnMapping: null } });
+    if (!plan.ok) throw new Error(plan.reason);
+    return plan.next;
+  };
+  const apply = (...input: Parameters<typeof planned>) => {
+    const { label: next, pages: applied, variables } = planned(...input);
+    return {
+      layouts: applied.map((p) => p.storedFormatSlots),
+      slots: variables.map((v) => v.fnNumber),
+      replayed: generateMultiPageZPL(next, applied, variables),
+      rewritten: generateMultiPageZPL(next, applied.map((p) => ({ ...p, overlay: undefined })), variables),
+    };
+  };
+  const formsOf = (...fields: LabelObject[]): Page[] => [{ objects: fields, storedFormatPath: "E:LBL.ZPL", storedFormatSlots: "forms" }];
+  const [lotText, , skuText] = objects as [LabelObject, LabelObject, LabelObject];
+
+  it("keeps the layout, the variables and the bytes where the source is applied unchanged", () => {
+    expect(slotsIn(source)).toEqual(["^FN1", "^FN2001", "^FN2"]);
+    expect(apply(source)).toEqual({ layouts: ["forms"], slots: [1, 2], replayed: source, rewritten: source });
+  });
+
+  it("keeps the layout, the variables and the bytes where the apply moves the text field", () => {
+    const moved = source.replace("^FO40,45", "^FO48,45");
+    expect(apply(moved)).toEqual({ layouts: ["forms"], slots: [1, 2], replayed: moved, rewritten: moved });
+  });
+
+  it("keeps a form slot the apply adds as a variable of its own", () => {
+    const added = source.replace("^XZ", "^FO40,380^BQN,2,4^FN2002^FDQA,S^FS\n^XZ");
+    const applied = apply(added);
+    expect(applied).toMatchObject({ layouts: ["forms"], slots: [1, 2, 3], replayed: added });
+    expect(slotsIn(applied.rewritten)).toEqual(["^FN1", "^FN2001", "^FN2", "^FN3"]);
+  });
+
+  it("keeps the form slot as a variable of its own where the page remembers no layout", () => {
+    const applied = apply(source, [{ objects, storedFormatPath: "E:LBL.ZPL" }]);
+    expect(applied).toMatchObject({ layouts: [undefined], slots: [1, 3, 2], replayed: source });
+    expect(slotsIn(applied.rewritten)).toEqual(["^FN1", "^FN3", "^FN2"]);
+  });
+
+  it("keeps the form slot as a variable of its own where another page stores under the same name", () => {
+    const twice = [...forms, ...forms];
+    const text = generateMultiPageZPL(sheet, twice, [lot, sku]);
+    const applied = apply(text, twice, text);
+    expect(applied).toMatchObject({ layouts: [undefined, undefined], slots: [1, 3, 2], replayed: text });
+    expect(slotsIn(applied.rewritten)).toEqual(["^FN1", "^FN3", "^FN2", "^FN1", "^FN3", "^FN2"]);
+  });
+
+  it("keeps the form slot as a variable of its own where the applied text stores a second format under the name", () => {
+    const second = ["^XA", "^DFE:LBL.ZPL^FS", "^FO40,40^A0N,30,0^FN1^FDA1^FS", "^FO40,200^BCN,80^FN2001^FDA1^FS", "^XZ"];
+    const applied = apply([source, ...second].join("\n"));
+    expect(applied).toMatchObject({ layouts: [undefined, undefined], slots: [1, 3, 2] });
+  });
+
+  it.each<[string, Page[]]>([
+    ["holds one field", formsOf(lotText)],
+    ["writes each variable in one form", formsOf(lotText, skuText)],
+  ])("keeps the layout where the page %s, so a QR code added later stores on a slot of its own", (_title, pages) => {
+    const baseline = generateMultiPageZPL(sheet, pages, [lot, sku]);
+    const moved = baseline.replace("^FO40,45", "^FO48,45");
+    expect(moved).not.toBe(baseline);
+    expect(apply(moved, pages, baseline)).toMatchObject({ layouts: ["forms"], replayed: moved, rewritten: moved });
+    const next = planned(moved, pages, baseline);
+    const [page] = next.pages;
+    const [variable] = next.variables;
+    if (!page || !variable) throw new Error("fixture");
+    const added = field("qrcode", `«${variable.name}»`, "q", 200);
+    const stored = generateMultiPageZPL(next.label, [{ ...page, overlay: undefined, objects: [...page.objects, added] }], next.variables);
+    expect(slotsIn(stored)).toContain("^FN2001");
+  });
+
+  it("keeps the layout where the apply removes the QR code", () => {
+    const removed = source.split("\n").filter((line) => !line.includes("^BQ")).join("\n");
+    expect(apply(removed)).toMatchObject({ layouts: ["forms"], slots: [1, 2], replayed: removed, rewritten: removed });
+  });
+
+  it("drops the layout where both forms share the slot of the variable", () => {
+    const shared = source.replace("^FN2001", "^FN1");
+    expect(slotsIn(shared)).toEqual(["^FN1", "^FN1", "^FN2"]);
+    expect(apply(shared)).toMatchObject({ layouts: [undefined], replayed: shared });
+    expect(planned(shared).pages[0]).not.toHaveProperty("storedFormatSlots");
+  });
+});
+
+describe("a source apply on a page whose QR code is a form of a bound variable", () => {
+  const sheet: LabelConfig = { widthMm: 100, heightMm: 60, dpmm: 8 };
+  const tag: Variable = { id: "v-tag", name: "tag", fnNumber: 1, defaultValue: "A1" };
+  const field = (type: string, id: string, y: number, comment?: string): LabelObject =>
+    ({ ...toLabelObject({ type, x: 40, y, props: { content: "«tag»" } }, id, sheet), ...(comment === undefined ? {} : { comment }) });
+  const applied = (onText: string | undefined, onQr: string | undefined, edit: (source: string) => string) => {
+    const pages: Page[] = [{ objects: [field("text", "a", 40, onText), field("qrcode", "b", 200, onQr)], storedFormatPath: "E:LBL.ZPL", storedFormatSlots: "forms" }];
+    const source = generateMultiPageZPL(sheet, pages, [tag]);
+    const text = edit(source);
+    expect(text).not.toBe(source);
+    const columnMapping = { bindings: { "v-tag": "asset" }, headerSnapshot: ["asset"] };
+    const plan = prepareSourceApply({ text, baseline: source, current: { label: sheet, pages, variables: [tag], printerProfile: {}, columnMapping } });
+    if (!plan.ok) throw new Error(plan.reason);
+    return plan.next;
+  };
+  const QR = "^FO40,200^BY";
+
+  it.each<[string, string | undefined, string | undefined, (source: string) => string]>([
+    ["moves the text", undefined, "TrackingCode", (s) => s.replace("^FO40,45", "^FO48,45")],
+    ["renames the comment of the QR code", undefined, "TrackingCode", (s) => s.replace("^FXTrackingCode", "^FXShipment")],
+    ["gives the QR code a comment", undefined, undefined, (s) => s.replace(QR, `^FXShipment\n${QR}`)],
+    ["moves the comment of the text to the QR code", "Description", undefined, (s) => s.replace("^FXDescription\n", "").replace(QR, `^FXDescription\n${QR}`)],
+  ])("keeps the QR code on the variable and its column where the apply %s", (_title, onText, onQr, edit) => {
+    const next = applied(onText, onQr, edit);
+    const [page] = next.pages;
+    if (!page || !next.columnMapping) throw new Error("fixture");
+    expect(next.variables.map((v) => v.fnNumber)).toEqual([1]);
+    expect(Object.values(next.columnMapping.bindings)).toEqual(["asset"]);
+    const job = generateBatchZpl(pageLabelConfig(next.label, page), page.objects, next.variables, { headers: ["asset"], rows: [["R1"]] }, next.columnMapping);
+    expect(job).toContain("^FN1^FDR1^FS\n^FN2001^FDQA,R1^FS");
+  });
+
+  it("keeps a text the apply adds on the form slot as a variable of its own", () => {
+    const next = applied(undefined, undefined, (s) => s.replace(/\^XZ/, "^FXOther\n^FO40,300^A0N,30,0^FN2001^FDxyz^FS\n^XZ"));
+    expect(next.variables.map((v) => v.fnNumber)).toEqual([1, 2]);
   });
 });

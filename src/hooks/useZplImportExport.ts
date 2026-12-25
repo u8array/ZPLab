@@ -11,6 +11,7 @@ import { generateSetupScript, setupFormatBlocks } from "../lib/zplSetupScript";
 import { printErrorMessage, printLabel, printReplaced } from "../lib/printSheet";
 import { saveTextFile, saveErrorMessage, ZPL_SAVE_FILTERS } from "../lib/fileDialogs";
 import { saveLabelImage } from "../lib/saveLabelImage";
+import type { PlaceholderSaveOutcome } from "../lib/placeholderExport";
 import { labelaryErrorMessage } from "../lib/labelary";
 import { currentPageLabel, printDocumentOf, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
@@ -34,7 +35,9 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
 
   const setUserError = useLabelStore((s) => s.setUserError);
   const clearUserError = useLabelStore((s) => s.clearUserError);
+  const setPlaceholderPattern = useLabelStore((s) => s.setPlaceholderPattern);
   const [showZplImport, setShowZplImport] = useState(false);
+  const [showPlaceholderExport, setShowPlaceholderExport] = useState(false);
 
   const handleDownload = () => {
     const s = useLabelStore.getState();
@@ -51,6 +54,21 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
       .then((wrote) => wrote && clearUserError())
       .catch(() => setUserError(saveErrorMessage));
   };
+
+  // The dialog closes on the resolved save, so a late save cannot close a dialog opened after it.
+  const handleExportPlaceholders = (zpl: string, pattern: string): Promise<PlaceholderSaveOutcome> =>
+    saveTextFile(zpl, { filename: "label-placeholders.zpl", filters: ZPL_SAVE_FILTERS }).then(
+      (wrote) => {
+        if (!wrote) return "cancelled";
+        clearUserError();
+        setPlaceholderPattern(pattern);
+        return "saved";
+      },
+      () => {
+        setUserError(saveErrorMessage);
+        return "failed";
+      },
+    );
 
   // The canvas capture the context menu saves, so both image exports hold the same pixels.
   const handleExportPng = () => {
@@ -100,6 +118,10 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
     showZplImport,
     openZplImport: () => setShowZplImport(true),
     closeZplImport: () => setShowZplImport(false),
+    showPlaceholderExport,
+    openPlaceholderExport: () => setShowPlaceholderExport(true),
+    closePlaceholderExport: () => setShowPlaceholderExport(false),
+    handleExportPlaceholders,
     outputSource,
     openOutput: () => openOutputStore('label'),
     closeOutput,

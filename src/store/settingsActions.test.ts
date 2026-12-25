@@ -79,6 +79,7 @@ describe("resetSettings (scoped)", () => {
     s.setLocale("fr");
     s.setShowZplCommands(true);
     s.setKeepExportMetadata(true);
+    s.setPlaceholderPattern("<*>");
     s.setCanvasSettings({ smartSnapEnabled: false, selectionGuidesEnabled: false, actionBarEnabled: false, snapEnabled: true });
     s.acknowledgeLabelaryNotice();
     s.addPage();
@@ -90,6 +91,7 @@ describe("resetSettings (scoped)", () => {
     // Prefs reset:
     expect(after.showZplCommands).toBe(false);
     expect(after.keepExportMetadata).toBe(false);
+    expect(after.placeholderPattern).toBe("{{*}}");
     expect(after.canvasSettings.smartSnapEnabled).toBe(true);
     expect(after.canvasSettings.selectionGuidesEnabled).toBe(true);
     expect(after.canvasSettings.actionBarEnabled).toBe(true);

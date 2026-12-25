@@ -226,7 +226,7 @@ describe("what a row of separate labels encodes and declares", () => {
       getAllLeaves([barcode]),
       getAllLeaves(printed.objects),
       getAllLeaves(printed.objects),
-      { variables: printed.variables, active, dataset: null, columnMapping: null },
+      { label: ctx.label, variables: printed.variables, active, dataset: null, columnMapping: null },
       (_leaf, resolved) => ({ error: getObjectStringContent(resolved) === "ABC" ? "bad" : null, approximated: false }),
     );
     const { own, copies } = findingsByRaiser(found);
@@ -265,10 +265,13 @@ describe("a row of separate labels the records do not fill", () => {
 
 describe("the values a row of separate labels checks", () => {
   const ctx: RepeatCtx = { label: designAsPageLabel(row), variables: [sku] };
+  // A recall writes the record as typed where no field holds the slot alone, so the block reads it raw.
+  const named = (label: LabelConfig) => ({ ...designAsPageLabel(label), storedFormatPath: "E:LBL.ZPL" });
+  const recalled: RepeatCtx = { label: named(row), variables: [sku] };
 
-  function found(object: LabelObject, rows: string[][]): string[] {
-    const printed = printedRow([object], ctx);
-    const env = { variables: printed.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
+  function found(object: LabelObject, rows: string[][], of: RepeatCtx = ctx): string[] {
+    const printed = printedRow([object], of);
+    const env = { label: of.label, variables: printed.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
     const leaves = getAllLeaves(printed.objects);
     return valueFindings(getAllLeaves([object]), leaves, leaves, env, () => ({ error: null, approximated: false })).map((f) => f.kind);
   }
@@ -287,19 +290,21 @@ describe("the values a row of separate labels checks", () => {
   const wifi = (labelIndex: number) => scanned(`^XA\n^FO20,30^BQN,2,4^FDQA,WIFI:T:WPA;S:${markerOf("sku")};;^FS\n^XZ`, labelIndex);
 
   it("checks a text block against the records its label prints", () => {
-    expect(found(block(0), [["ok"], ["bad<"]])).toEqual([]);
-    expect(found(block(1), [["ok"], ["bad<"]])).toEqual(["markerValueUnsafe"]);
-    expect(found(block(0), [["ok"], ["ok"], ["ok"], ["bad<"]])).toEqual([]);
-    expect(found(block(1), [["ok"], ["ok"], ["ok"], ["bad<"]])).toEqual(["markerValueUnsafe"]);
+    expect(found(block(0), [["ok"], ["bad<"]], recalled)).toEqual([]);
+    expect(found(block(1), [["ok"], ["bad<"]], recalled)).toEqual(["markerValueUnsafe"]);
+    expect(found(block(0), [["ok"], ["ok"], ["ok"], ["bad<"]], recalled)).toEqual([]);
+    expect(found(block(1), [["ok"], ["ok"], ["ok"], ["bad<"]], recalled)).toEqual(["markerValueUnsafe"]);
+    // The batch of a page without a name sends the block its finished data.
+    expect(found(block(1), [["ok"], ["bad<"]])).toEqual([]);
   });
 
   it("checks the same field again once the row no longer gives each label a record", () => {
     const object = block(0);
     const dataset = { headers: ["SKU"], rows: [["ok"], ["bad<"]] };
     const on = (label: LabelConfig) => {
-      const printed = printedRow([object], { label: designAsPageLabel(label), variables: [sku] });
+      const printed = printedRow([object], { label: named(label), variables: [sku] });
       const leaves = getAllLeaves(printed.objects);
-      const env = { variables: printed.variables, active: null, dataset, columnMapping: mapping };
+      const env = { label: named(label), variables: printed.variables, active: null, dataset, columnMapping: mapping };
       return valueFindings(getAllLeaves([object]), leaves, leaves, env, () => ({ error: null, approximated: false })).map((f) => f.kind);
     };
     expect(on(row)).toEqual([]);
@@ -310,9 +315,9 @@ describe("the values a row of separate labels checks", () => {
   it("checks a label past the previewed print against the records it prints", () => {
     const object = block(1);
     const rows = [["ok"], ["bad<"], ["ok"]];
-    const every = printedRow([object], ctx);
-    const reached = printedRow([object], ctx, 1);
-    const env = { variables: every.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
+    const every = printedRow([object], recalled);
+    const reached = printedRow([object], recalled, 1);
+    const env = { label: recalled.label, variables: every.variables, active: null, dataset: { headers: ["SKU"], rows }, columnMapping: mapping };
     const raised = valueFindings(getAllLeaves([object]), getAllLeaves(every.objects), getAllLeaves(reached.objects), env, () => ({ error: null, approximated: false }));
     expect(raised.map((f) => f.kind)).toEqual(["markerValueUnsafe"]);
   });

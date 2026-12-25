@@ -1,5 +1,6 @@
 import { wireBounds, type PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import type { PreflightProducerResult } from "../types/preflight";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { clamp } from "./transformHelpers";
@@ -41,11 +42,13 @@ export function clampMaxicodeAppend(v: number): number {
 // (0x1D); content without any GS separator can never form a carrier message.
 const SCM_FIELD_SEPARATOR = "\x1d";
 
+const needsCarrierMessage = (props: MaxicodeProps): boolean => props.mode === 2 || props.mode === 3;
+
 /** True when a mode 2/3 payload clearly lacks a structured carrier message.
  *  Loose on purpose: only the no-separator case is flagged, subtler SCM errors
  *  (wrong field widths) fall through to the encoder's own renderFailed. */
 export function maxicodeMissingScm(props: MaxicodeProps): boolean {
-  return (props.mode === 2 || props.mode === 3) && !props.content.includes(SCM_FIELD_SEPARATOR);
+  return needsCarrierMessage(props) && !props.content.includes(SCM_FIELD_SEPARATOR);
 }
 
 /** True when the missing-SCM report is owned by the preflight producer, so
@@ -62,12 +65,17 @@ export const MAXICODE_PROP_SPECS: PropSpecs<MaxicodeProps> = {
   symbolTotal: { type: 'number', integer: true, min: 1, max: 8, scale: 'never' },
 };
 
+const fieldData = (obj: FieldSource<MaxicodeProps>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
+
 export const maxicode: ObjectTypeCore<MaxicodeProps> = {
   label: "Maxicode",
   icon: "⬡",
   zplCmd: "^BD",
   group: "code-2d",
   bindable: true,
+  // The normal export writes a carrier message through ^FH, which a placeholder field cannot carry.
+  hostPlaceholderRefusal: (obj) => (needsCarrierMessage(obj.props) ? 'carrierMessage' : null),
+  fieldData,
   propSpecs: MAXICODE_PROP_SPECS,
   defaultProps: {
     content: '',
@@ -93,7 +101,7 @@ export const maxicode: ObjectTypeCore<MaxicodeProps> = {
     return [
       fieldPosZ(obj),
       `^BD${p.mode},${p.symbolNumber ?? 1},${p.symbolTotal ?? 1}`,
-      fdFieldFor(p.content, ctx),
+      fdFieldFor(fieldData(obj), ctx),
     ].join("");
   },
 };

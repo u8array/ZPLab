@@ -1,6 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import { YES_NO_VALUES } from '../types/typeHelpers';
 import type { ObjectTypeCore } from "../types/ObjectType";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { clamp, commitStacked2DTransform, moduleWidthSpec } from "./transformHelpers";
 import { moduleTooSmallPreflight } from "../lib/barcodeScannability";
@@ -46,6 +47,8 @@ export const CODABLOCK_PROP_SPECS: PropSpecs<CodablockProps> = {
   rotation: ROTATION_SPEC,
 };
 
+const fieldData = (obj: FieldSource<CodablockProps>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
+
 export const codablock: ObjectTypeCore<CodablockProps> = {
   label: "CODABLOCK",
   icon: "▥B",
@@ -53,6 +56,8 @@ export const codablock: ObjectTypeCore<CodablockProps> = {
   group: "code-2d",
   barcodeClass: 'stacked2d',
   bindable: true,
+  hostPlaceholderRefusal: () => null,
+  fieldData,
   preflight: moduleTooSmallPreflight<CodablockProps>('moduleWidth'),
   propSpecs: CODABLOCK_PROP_SPECS,
   defaultProps: {
@@ -80,7 +85,7 @@ export const codablock: ObjectTypeCore<CodablockProps> = {
       fieldPosZ(obj),
       `^BY${p.moduleWidth}`,
       `^BB${p.rotation},${p.rowHeight},${p.securityLevel},${clampCodablockColumns(p.columns)},,F`,
-      fdFieldFor(p.content, ctx),
+      fdFieldFor(fieldData(obj), ctx),
     ]
       .filter(Boolean)
       .join("");

@@ -10,6 +10,7 @@ import {
   designReportSchema,
   dpmmSchema,
   exportZpl,
+  exportZplErrorSchema,
   exportZplInputSchema,
   exportZplReportSchema,
   getSchema,
@@ -58,7 +59,7 @@ const refusals = {
   500: json(toolErrorSchema, "A server fault"),
 };
 
-const post = <T extends z.ZodRawShape, R extends z.ZodType>(operationId: string, path: string, body: T, belongs: string, result: R, summary: string) =>
+const post = <T extends z.ZodRawShape, R extends z.ZodType, E extends z.ZodType = typeof toolErrorSchema>(operationId: string, path: string, body: T, belongs: string, result: R, summary: string, refused?: { schema: E; description: string }) =>
   createRoute({
     method: "post",
     operationId,
@@ -66,7 +67,7 @@ const post = <T extends z.ZodRawShape, R extends z.ZodType>(operationId: string,
     summary,
     security: [{ bearerAuth: [] }],
     request: { body: { ...json(strictBody(body, belongs), "request"), required: true } },
-    responses: { 200: json(result, "The result and its report"), ...refusals },
+    responses: { 200: json(result, "The result and its report"), ...refusals, 400: json(refused?.schema ?? toolErrorSchema, refused?.description ?? refusals[400].description) },
   });
 
 const printerPost = <P extends string, T extends z.ZodRawShape, A extends RouteConfig["responses"][number]>(operationId: string, path: P, body: T, answer: A, summary: string) =>
@@ -84,7 +85,7 @@ const routes = {
   draft: post("createDraft", "/draft", draftBody, INSIDE_OBJECT_ENTRY, designReportSchema, "Build a design file from a size and a list of objects"),
   validate: post("validateDraft", "/validate", designFileEnvelopeSchema.shape, INSIDE_DESIGN_FILE, validateDraftReportSchema, "Report a design file"),
   patch: post("patchDesign", "/patch", patchDesignShape, INSIDE_DESIGN_FILE, designReportSchema, "Edit a design file by operations"),
-  export: post("exportZpl", "/export", exportZplInputSchema.shape, INSIDE_DESIGN_FILE, exportZplReportSchema, "Generate the ZPL of a design file"),
+  export: post("exportZpl", "/export", exportZplInputSchema.shape, INSIDE_DESIGN_FILE, exportZplReportSchema, "Generate the ZPL of a design file", { schema: exportZplErrorSchema, description: "What the input lacks, or why the design cannot be exported" }),
   import: post("importZpl", "/import", zplBody, "", importZplReportSchema, "Parse raw ZPL into a design file"),
   validateZpl: post("validateZpl", "/validate-zpl", zplBody, "", validateZplReportSchema, "Report raw ZPL without building a design"),
   schema: createRoute({
@@ -167,8 +168,8 @@ export function createApp({ token, version, printers }: AppOptions) {
     return r.ok ? c.json(r, 200) : c.json(r, 400);
   });
   app.openapi(routes.export, (c) => {
-    const { designFile, metadata, batch } = c.req.valid("json");
-    const r = exportZpl(designFile, { metadata, batch });
+    const { designFile, metadata, batch, placeholders } = c.req.valid("json");
+    const r = exportZpl(designFile, { metadata, batch, placeholders });
     return r.ok ? c.json(r, 200) : c.json(r, 400);
   });
   app.openapi(routes.import, (c) => {

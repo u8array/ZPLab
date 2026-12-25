@@ -24,6 +24,8 @@ export function StoredFormatField({
   if (parsed?.device !== undefined && parsed.device !== device) setDevice(parsed.device);
   const name = parsed?.name ?? "";
   const pathOf = (d: string, n: string) => (n === "" ? undefined : canonicalStoredFormatPath(`${d}:${n}`));
+  // An emptied name is a draft until the field is left, so typing a new name renames the format the page has.
+  const [emptiedOn, setEmptiedOn] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1">
       <FieldLabel cmd="^DF">
@@ -49,7 +51,17 @@ export function StoredFormatField({
           maxLength={MAX_STORED_FORMAT_NAME_LEN}
           disabled={locked}
           sanitize={sanitizeStoredFormatName}
-          onChange={(n) => onChange(pathOf(device, n))}
+          onChange={(n) => {
+            setEmptiedOn(n === "" ? path ?? null : null);
+            if (n !== "") onChange(pathOf(device, n));
+          }}
+          onBlur={() => {
+            if (emptiedOn !== null && emptiedOn === path) onChange(undefined);
+            setEmptiedOn(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
         />
         <Tooltip content={t.template.clear}>
           <button

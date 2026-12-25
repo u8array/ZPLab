@@ -54,6 +54,7 @@ const LOSS_KEY: Record<ImportLossCause, keyof ReportStrings> = {
   droppedHostCommand: 'lossDroppedHostCommand',
   fnPrompt: 'lossFnPrompt',
   fnPromptDiffers: 'lossFnPromptDiffers',
+  fnValueAsWritten: 'lossFnValueAsWritten',
 };
 
 /** Loss description of a partial: the finding's own cause, else the catalog row's. */
@@ -108,6 +109,9 @@ export function describeFinding(
   }
   if (f.kind === 'rowSlotRenumbered') {
     return { title: tr.rowSlotRenumberedTitleFmt.replace('{fn}', '^FN'), detail: f.command };
+  }
+  if (f.kind === 'composedSlot') {
+    return { title: tr.composedSlotTitle, detail: f.command };
   }
   if (f.kind === 'rowDefaultDropped') {
     return { title: tr.rowDefaultDroppedTitle, detail: f.command };

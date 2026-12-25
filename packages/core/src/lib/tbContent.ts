@@ -4,9 +4,9 @@
  * `<…>` is an escape sequence and `<<>` prints a literal `<`. A lone `<`
  * with no closing `>` swallows the rest of the field, so any literal `<` the
  * user typed must be emitted as `<<>`. A `>` outside an escape prints
- * literally, so only `<` needs escaping. `^TB` has no `\&` line break (it
- * prints `\&` raw), so embedded newlines cannot be represented and collapse
- * to a space on emit.
+ * literally, so only `<` needs escaping. `^TB` prints `\&` raw and breaks its
+ * line at the byte 0A, on a ZD230 and in Labelary alike. A line break therefore
+ * stays in the payload, and the field writer sends it as a hex escape.
  *
  * The editor stores plain text in `content`; encode/decode is the single
  * source of truth for parser (decode) and generator (encode).
@@ -20,11 +20,10 @@ const ESCAPE_TOKEN = /^<[^<>]*>/;
 
 /** Encode an editor string for emission inside a ^TB payload. */
 export function encodeTbContent(s: string): string {
-  const flat = s.replace(/\n/g, " ");
   let out = "";
-  for (let i = 0; i < flat.length; ) {
-    if (flat[i] === "<") {
-      const token = ESCAPE_TOKEN.exec(flat.slice(i));
+  for (let i = 0; i < s.length; ) {
+    if (s[i] === "<") {
+      const token = ESCAPE_TOKEN.exec(s.slice(i));
       if (token) {
         out += token[0];
         i += token[0].length;
@@ -34,7 +33,7 @@ export function encodeTbContent(s: string): string {
       i += 1;
       continue;
     }
-    out += flat[i];
+    out += s[i];
     i += 1;
   }
   return out;

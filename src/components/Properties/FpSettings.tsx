@@ -3,7 +3,7 @@ import { useT } from "../../hooks/useT";
 import { Tooltip } from "../ui/Tooltip";
 import { labelCls } from "./styles";
 import { UnitNumberInput } from "./UnitNumberInput";
-import type { TextProps } from "@zplab/core/registry/text";
+import { fieldDirection, type TextProps } from "@zplab/core/registry/text";
 
 type FpDir = NonNullable<TextProps["fpDirection"]>;
 
@@ -48,7 +48,7 @@ const ICONS: Record<FpDir, ReactNode> = {
 export function FpSettings({ props: p, onChange }: Props) {
   const t = useT();
   const dir = p.fpDirection ?? "H";
-  const gapDisabled = dir === "V";
+  const gapDisabled = fieldDirection(p) === "V";
   const items: { v: FpDir; title: string }[] = [
     { v: "H", title: t.registry.text.fpDirH },
     { v: "V", title: t.registry.text.fpDirV },

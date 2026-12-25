@@ -87,11 +87,16 @@ describe("a value typed at print on the canvas", () => {
   });
 
   it("checks the typed value against the block it is inserted into", () => {
-    load(leaf("text", { content: "Lot «LOT»", textMode: "fb", blockWidth: 300, blockLines: 2 }));
+    const block = leaf("text", { content: "Lot «LOT»", textMode: "fb", blockWidth: 300, blockLines: 2 });
+    // A plain text holds the slot as typed.
+    const plain = leaf("text", { content: "«LOT»" }, { id: "o-plain", y: 200 });
+    act(() => state().loadDesign(label, [{ objects: [block, plain] }], [lot]));
     mountCanvas();
     expect(warnings()).toEqual([]);
     act(() => state().setTypedValue("v1", String.raw`L\77`));
     expect(warnings()).toEqual([en.preflight.markerValueUnsafe]);
+    fireEvent.click(screen.getByLabelText(en.preflight.heading));
+    expect(screen.getByRole("menuitem").textContent).toContain(String.raw`"\" in LOT breaks the ^FB block`);
   });
 
   it("keeps the pinned anchor width at the default", () => {

@@ -35,9 +35,11 @@ export const PREFLIGHT_SEVERITY = {
   // Same tier: the barcode encodes, but the marker's print-time value carries
   // structural chars its typed encoding can't take, so it scans corrupted.
   markerValueUnsafe: 'warning',
-  // The payloads use every ^FE/^FC candidate char, so export cannot arm the
-  // markers and they print as literal text. Still prints, so warn.
+  // The data of a field leaves its embeds no ^FE character or a clock no ^FC character,
+  // so export cannot arm the markers and they print as literal text. Still prints, so warn.
   markerArmFailed: 'warning',
+  // The printer drops a ^FE field whose slot holds no data. The rest of the label prints.
+  embedSlotEmpty: 'warning',
   // Split from markerValueUnsafe: not a scan-corruption but GS1-INVALID data
   // (wrong fixed-AI width, charset, date) from a substitution; it still
   // prints, so warn rather than block.

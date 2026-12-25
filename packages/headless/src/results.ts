@@ -4,7 +4,9 @@
 import { z } from "zod";
 import type { ImportReport } from "@zplab/core/lib/zplParser";
 import { labelConfigSchema } from "@zplab/core/types/LabelConfig";
-import type { DesignFileJson } from "./boundary.js";
+import { HOST_PLACEHOLDER_PATTERN_ISSUES } from "@zplab/core/lib/hostPlaceholder";
+import { PLACEHOLDER_EXPORT_REFUSAL_KINDS, type PlaceholderExportRefusal } from "@zplab/core/lib/zplGenerator";
+import { toolErrorSchema, type DesignFileJson } from "./boundary.js";
 import { boundReportSchema, warningReportSchema, type ShapeOf } from "./report.js";
 
 const ok = z.literal(true);
@@ -41,6 +43,23 @@ export const designReportSchema = z.object({ ok, ...boundReportSchema.shape, des
 export const validateDraftReportSchema = z.object({ ok, ...boundReportSchema.shape });
 
 export const exportZplReportSchema = z.object({ ok, ...warningReportSchema.shape, zpl: z.string() });
+
+const placeholderExportRefusalSchema = z.object({
+  kind: z.enum(PLACEHOLDER_EXPORT_REFUSAL_KINDS),
+  pageIndex: z.number().optional().meta({ description: "The page, counted from 0. It is absent where the refusal concerns the whole export." }),
+  objectId: z.string().optional(),
+  variable: z.string().optional(),
+} satisfies ShapeOf<PlaceholderExportRefusal>);
+
+const EXPORT_OPTION_ISSUES = ["placeholdersWithBatch"] as const;
+
+export const exportZplErrorSchema = toolErrorSchema
+  .extend({
+    optionIssue: z.enum(EXPORT_OPTION_ISSUES).optional().meta({ description: "The options of the request exclude each other in this way." }),
+    patternIssue: z.enum(HOST_PLACEHOLDER_PATTERN_ISSUES).optional().meta({ description: "placeholders.pattern was refused for this reason." }),
+    refusals: z.array(placeholderExportRefusalSchema).optional().meta({ description: "Each entry says why the design cannot go out with placeholders. It belongs to the sentence at the same place in errors." }),
+  })
+  .meta({ id: "ExportZplError", description: "The export was refused. A refused placeholder export adds the kind of each reason." });
 
 export const importZplReportSchema = z.object({
   ok,

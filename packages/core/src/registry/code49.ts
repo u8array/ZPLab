@@ -1,5 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FieldData, FieldSource } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec, stackRowCount } from './transformHelpers';
 import { limitedSupportPreflight } from '../lib/barcodeScannability';
@@ -56,6 +57,8 @@ export const CODE49_PROP_SPECS: PropSpecs<Code49Props> = {
   rotation: ROTATION_SPEC,
 };
 
+const fieldData = (obj: FieldSource<Code49Props>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
+
 export const code49: ObjectTypeCore<Code49Props> = {
   label: 'Code 49',
   icon: 'C49',
@@ -63,6 +66,8 @@ export const code49: ObjectTypeCore<Code49Props> = {
   group: 'legacy',
   barcodeClass: '1d',
   bindable: true,
+  hostPlaceholderRefusal: () => null,
+  fieldData,
   preflight: limitedSupportPreflight<Code49Props>('moduleWidth'),
   // ZD230-measured at module widths 2/3/4: 26/35/44 above, 20/27/34 below.
   hri: { zoneDots: (mw, above) => (above ? 9 : 7) * code49Module(mw) + (above ? 8 : 6) },
@@ -125,7 +130,7 @@ export const code49: ObjectTypeCore<Code49Props> = {
       fieldPos1d(obj, ctx),
       `^BY${mw}`,
       `^B4${p.rotation},${h},${interp},${p.mode}`,
-      fdFieldFor(p.content, ctx),
+      fdFieldFor(fieldData(obj), ctx),
     ]
       .filter(Boolean)
       .join('');

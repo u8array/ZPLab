@@ -339,6 +339,10 @@ declare const pageResolved: unique symbol;
 export const STORED_FORMAT_DELIVERIES = ['setup', 'printer'] as const;
 export type StoredFormatDelivery = (typeof STORED_FORMAT_DELIVERIES)[number];
 
+/** How a format under the name of the page lays out its slots. */
+export const STORED_FORMAT_SLOT_LAYOUTS = ['forms'] as const;
+export type StoredFormatSlots = (typeof STORED_FORMAT_SLOT_LAYOUTS)[number];
+
 /** A LabelConfig resolved against one page's ^JM override (phantom brand,
  *  compile-time only). Editor geometry and single-page emit demand it, so a
  *  raw design label cannot reach a dots<->mm boundary on a diverging page.
@@ -350,6 +354,8 @@ export type PageLabel = LabelConfig & {
   storedFormatPath?: string;
   /** Absent means every job stores the format again. */
   storedFormatDelivery?: StoredFormatDelivery;
+  /** Absent means every form of a variable shares its slot. */
+  storedFormatSlots?: StoredFormatSlots;
   /** The page's host commands, folded in like its ^DF. */
   hostCommands?: readonly string[];
 };

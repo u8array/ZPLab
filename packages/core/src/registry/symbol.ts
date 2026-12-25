@@ -1,6 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import { ROTATION_SPEC } from './rotation';
 import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FieldData, FieldSource } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
 import { commitRotatedWidthHeightTransform } from './transformHelpers';
 import type { ZplRotation } from './rotation';
@@ -70,11 +71,16 @@ export function symbolCodeOf(p: SymbolProps): SymbolCode {
   return content === undefined ? p.symbol : symbolCodeFromPayload(content);
 }
 
+// A ^FN the parser bound to the field rides in `content` as its marker, so the slot round-trips.
+const fieldData = ({ props: p, embedChar }: FieldSource<SymbolProps>): FieldData => ({ content: (p as { content?: string }).content ?? p.symbol, embedChar });
+
 export const symbol: ObjectTypeCore<SymbolProps> = {
   label: 'Symbol',
   icon: '©',
   zplCmd: '^GS',
   group: 'text' as const,
+  hostPlaceholderRefusal: () => null,
+  fieldData,
   propSpecs: SYMBOL_PROP_SPECS,
   defaultProps: {
     symbol: 'B',
@@ -86,9 +92,7 @@ export const symbol: ObjectTypeCore<SymbolProps> = {
 
   toZPL: (obj, ctx) => {
     const p = obj.props;
-    // A ^FN the parser bound to the field rides in `content` as its marker, so the slot round-trips.
-    const { content } = p as { content?: string };
-    return `${fieldPosZ(obj)}^GS${p.rotation},${p.height},${p.width}${fdFieldFor(content ?? p.symbol, ctx)}`;
+    return `${fieldPosZ(obj)}^GS${p.rotation},${p.height},${p.width}${fdFieldFor(fieldData(obj), ctx)}`;
   },
 
   commitTransform: commitRotatedWidthHeightTransform,

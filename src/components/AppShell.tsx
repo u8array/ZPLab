@@ -11,6 +11,7 @@ import { RightSidebar } from "./RightSidebar/RightSidebar";
 import { HistoryDropdown } from "./History/HistoryDropdown";
 import { ZPLOutput } from "./Output/ZPLOutput";
 import { ZplImportModal } from "./Output/ZplImportModal";
+import { PlaceholderExportDialog } from "./Output/PlaceholderExportDialog";
 import { VariableMappingModal } from "./Variables/VariableMappingModal";
 import { ConnectDataWizard } from "./Variables/ConnectDataWizard";
 import { CsvImportConfirmDialog } from "./Variables/CsvImportConfirmDialog";
@@ -79,6 +80,7 @@ const MENU_ICONS: Partial<Record<MenuItemId, ComponentType<SVGProps<SVGSVGElemen
   settings: Cog6ToothIcon,
   exportZpl: ArrowDownTrayIcon,
   exportBatch: ArrowDownTrayIcon,
+  exportPlaceholders: ArrowDownTrayIcon,
   openDesign: FolderOpenIcon,
   saveDesign: DocumentArrowDownIcon,
   importCsv: TableCellsIcon,
@@ -182,6 +184,10 @@ export function AppShell() {
     showZplImport,
     openZplImport,
     closeZplImport,
+    showPlaceholderExport,
+    openPlaceholderExport,
+    closePlaceholderExport,
+    handleExportPlaceholders,
     outputSource,
     openOutput,
     closeOutput,
@@ -224,6 +230,7 @@ export function AppShell() {
     settings: () => setPrinterSettingsTab("appSettings"),
     exportZpl: handleDownload,
     exportBatch: handleExportBatch,
+    exportPlaceholders: openPlaceholderExport,
     openDesign: handleOpen,
     saveDesign: handleSave,
     importCsv: openCsvPicker,
@@ -539,6 +546,7 @@ export function AppShell() {
       </div>
 
       {showZplImport && <ZplImportModal onClose={closeZplImport} />}
+      {showPlaceholderExport && <PlaceholderExportDialog onExport={handleExportPlaceholders} onClose={closePlaceholderExport} />}
       {mappingModalOpen && !connectWizardOpen && (
         <VariableMappingModal
           key={datasetKey ?? "none"}

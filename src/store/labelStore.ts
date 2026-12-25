@@ -17,7 +17,7 @@ import { sanitiseLoadedVariables } from '@zplab/core/lib/loadedVariables';
 import { insertReverseBackingBoxes, pageNeedsReverseBacking } from '@zplab/core/lib/reverseBacking';
 import { dropLegacyFontBindings } from '@zplab/core/lib/customFonts';
 import { removeVariables } from '@zplab/core/lib/variableRemoval';
-import { pinBareFontDriveLeaf, reconstructLegacyHeads } from '@zplab/core/lib/designFile';
+import { pinBareFontDriveLeaf, reconstructLegacyHeads, recordLegacyReads } from '@zplab/core/lib/designFile';
 import type { DesignFilePage } from '@zplab/core/lib/designFile';
 import type { CustomFontMapping, JmDensity, LabelConfig } from '@zplab/core/types/LabelConfig';
 import { findObjectById, type LabelObject, type Page } from '@zplab/core/types/Group';
@@ -392,8 +392,9 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
   // version but carry legacy overlays whose head ^JM or ^DF rode only in the bytes, so
   // a full regen would drop them. Latch both back the way a load does.
   if (Array.isArray(s.pages)) {
-    const label = s.label as { jmDensity?: JmDensity } | undefined;
+    const label = s.label as { jmDensity?: JmDensity; dpmm?: number } | undefined;
     reconstructLegacyHeads(s.pages as DesignFilePage[], label);
+    recordLegacyReads(s.pages as DesignFilePage[], label?.dpmm);
   }
 
   // Unconditional like the head latch: marker-safe names and unique ^FN slots on every rehydrate.
@@ -501,6 +502,7 @@ export const persistPartialize = (state: LabelState) => ({
   paletteView: state.paletteView,
   showZplCommands: state.showZplCommands,
   keepExportMetadata: state.keepExportMetadata,
+  placeholderPattern: state.placeholderPattern,
   mcpServerEnabled: state.mcpServerEnabled,
   mcpServerPort: state.mcpServerPort,
   variables: state.variables,
@@ -570,7 +572,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 23,
+      version: 24,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: createJSONStorage(sessionCopyStorage),
       partialize: persistPartialize,

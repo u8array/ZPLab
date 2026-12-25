@@ -201,16 +201,13 @@ describe("marker-bearing segment values (builder round-trip)", () => {
     expect(segmentsToContent([{ ai: "01", value: "«gtin»" }])).toBe("01«gtin»");
   });
 
-  it("parses fixed-AI markers by resolved width (round-trips exactly)", () => {
-    // «gtin» default is 14 digits -> fills AI 01 exactly.
+  it("parses a variable as the whole value of a fixed AI, whatever its default", () => {
     expect(parseGs1ToSegments("01«gtin»10«lot»", VARS)).toEqual([
       { ai: "01", value: "«gtin»" },
       { ai: "10", value: "«lot»" },
     ]);
-    // A default that doesn't fill the fixed width fails (blocked upstream by
-    // the modal's round-trip gate before it can be stored).
     const short = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: "12345" }];
-    expect(parseGs1ToSegments("01«gtin»", short)).toBeNull();
+    expect(parseGs1ToSegments("01«gtin»", short)).toEqual([{ ai: "01", value: "«gtin»" }]);
   });
 
   it("rejects a fixed field the marker can't fill exactly (validation backstop)", () => {
@@ -299,7 +296,7 @@ describe("segments serialize/parse", () => {
     expect(parseGs1ToSegments("10ABC(123)")).toEqual([{ ai: "10", value: "ABC(123)" }]);
   });
 
-  it("builds raw content with a GS after a non-last variable AI only", () => {
+  it("builds raw content with a GS after a non-last variable AI and none after a predefined one", () => {
     expect(segmentsToContent(segs)).toBe(`010950110153000310ABC123${GS1_GS}2112345`);
   });
 
@@ -338,7 +335,7 @@ const gs1ModeDFdOf = (content: string) => planGs1Fd(content, "code128").fd;
 describe("segmentsToZplFd / planGs1Fd fd (mode D ^FD form)", () => {
   const content = "0104012345678901" + "1020260707" + GS1_GS + "17261231" + "30144";
 
-  it("adds the >8 FNC1 invocation only after non-final variable AIs", () => {
+  it("adds the >8 FNC1 invocation after a non-final variable AI and none after a predefined one", () => {
     expect(gs1ModeDFdOf(content)).toBe(
       "(01)04012345678901(10)20260707>8(17)261231(30)144",
     );

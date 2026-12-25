@@ -1,15 +1,24 @@
 import type { LabelObjectBase, ObjectChanges, ObjectGroup } from './LabelObject';
 import type { ContentSpec } from './contentSpec';
-import type { HriBehavior, TransformContext, ZplEmitContext } from './ZplEmit';
+import type { FieldData, HriBehavior, TransformContext, ZplEmitContext } from './ZplEmit';
 import type { PreflightCtx, PreflightProducerResult } from './preflight';
 import type { DeviceFontLabel } from './LabelConfig';
 import type { PropSpecs } from './propSpec';
+import type { HostPlaceholderRefusal } from '../lib/hostPlaceholder';
 
 
 /** Same label slice preflight gets; lets normalizeChanges resolve the
  *  effective device font (^CF default) where it needs one. */
 export interface NormalizeChangesCtx {
   label?: DeviceFontLabel;
+}
+
+export interface FdForm {
+  /** Equal keys write equal bytes. */
+  key: string;
+  write: (payload: string) => string;
+  /** The payload `write` made the data from, where the form has an inverse. */
+  read?: (data: string) => string;
 }
 
 /** Domain half of a registry entry: emits ZPL, no React deps. */
@@ -54,6 +63,10 @@ export interface ObjectTypeCore<P extends object = object> {
   interpretationLocked?: boolean;
   /** Emits ^FD via fdFieldFor; enables bind-to-variable control. */
   bindable?: boolean;
+  /** Why a host system could not fill this object's data by text, or null. */
+  hostPlaceholderRefusal: (obj: LabelObjectBase & { props: P }) => HostPlaceholderRefusal | null;
+  /** What toZPL hands to fdFieldFor, so a placeholder export can judge the field before it is written. Undefined where the object writes no such field. */
+  fieldData: (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext) => FieldData | undefined;
   /** Carrier offers the typed-content builder (URL/WiFi/vCard/...). Single
    *  source for cross-cutting consumers (marker-value preflight); the panels
    *  keep their own builder buttons. DataMatrix in GS1 mode carries GS1 data
@@ -103,13 +116,10 @@ export interface ObjectTypeCore<P extends object = object> {
     props: P,
   ) => { rows: number; gapDots: number };
   toZPL: (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext) => string;
-  /** Optional ^FD payload transform (QR `{ec}A,` prefix, UPC-E compaction, GS1
-   *  FNC1 escaping). Returned per object so the single emit AND the CSV batch
-   *  ^FN override apply the same transform through loneBindFdTransform. Undefined
-   *  when none applies. */
-  fdTransform?: (
-    obj: LabelObjectBase & { props: P },
-  ) => ((payload: string) => string) | undefined;
+  /** How the type writes this object's field data where it reshapes it. Undefined where the data goes out as it is. */
+  fdForm?: (obj: LabelObjectBase & { props: P }) => FdForm | undefined;
+  /** The form the printer applies to data a ^FE embed merges into this object's field. */
+  embedForm?: (obj: LabelObjectBase & { props: P }) => FdForm | undefined;
   /** Props that constrain each other (^B4 ties the height to the module
    *  grid), independent of which edit arrived: batch paths call it directly. */
   constrainProps?: (props: P) => Partial<P>;

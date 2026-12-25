@@ -1,6 +1,7 @@
 import { isLoneMarker, markerOf, markerRe, type Variable } from "../types/Variable";
 import { isControlBody, resolveControlMarkers } from "../types/controlKey";
-import { clockBodyLength } from "./fcTemplate";
+import { FIELD_EMBED_CHARS, PAGE_EMBED_CHARS } from "../types/embedChar";
+import { clockBodyLength, markersToTokens, type ClockChars } from "./fcTemplate";
 import { escapeRegExp } from "./escapeRegExp";
 
 // ^FE embeds (#n#) <-> «name» markers. Recognition grammar lives in
@@ -192,13 +193,37 @@ export function markersToEmbeds(
   return { payload, referencedFnNumbers: referenced };
 }
 
-/** Null when every candidate clashes (caller falls back to ^FH escape). */
-// ^ and ~ are reserved ZPL prefixes; never offer them.
-const EMBED_CHAR_CANDIDATES = ["#", "@", "|", "%", "&", "?", "!"] as const;
-
+/** The character every field of a page can arm ^FE with, null where their data leaves none free. */
 export function pickEmbedChar(payloads: readonly string[]): string | null {
-  for (const c of EMBED_CHAR_CANDIDATES) {
+  for (const c of PAGE_EMBED_CHARS) {
     if (payloads.every((p) => !p.includes(c))) return c;
   }
   return null;
 }
+
+/** The steps the writer takes on the data of a field behind its variables: a token for each clock the field arms with `clocks`, then a byte for each chip the field resolves.
+ *  A step taken ahead of its turn can complete the marker of a variable. */
+export function clocksThenChips(text: string, clocks: ClockChars | null, resolvesCtrl: boolean): string {
+  const armed = clocks ? markersToTokens(text, clocks) : text;
+  return resolvesCtrl ? resolveControlMarkers(armed) : armed;
+}
+
+/** The data of a field without the markers whose text reaches no printer: a `known` variable, a chip the field resolves, and a clock the field arms with `clocks`, whose token stands in the result. */
+function typedText(content: string, known: (name: string) => boolean, resolvesCtrl: boolean, clocks: ClockChars | null): string {
+  const typed = content.replace(markerRe(), (full, name: string) => (known(name) ? "" : full));
+  return clocksThenChips(typed, clocks, resolvesCtrl);
+}
+
+/** The character the writer picks by itself for the ^FE of one field, undefined where its typed data holds every candidate. */
+export function ownEmbedChar(content: string, known: (name: string) => boolean, resolvesCtrl: boolean, clocks: ClockChars | null): string | undefined {
+  const text = typedText(content, known, resolvesCtrl, clocks);
+  return FIELD_EMBED_CHARS.find((c) => !text.includes(c));
+}
+
+/** Whether the typed data of one field holds `c` nowhere. */
+export function leavesEmbedCharFree(c: string, content: string, known: (name: string) => boolean, resolvesCtrl: boolean, clocks: ClockChars | null): boolean {
+  return !typedText(content, known, resolvesCtrl, clocks).includes(c);
+}
+
+/** Whether the data of a field holds every character the writer picks its own ^FE from. */
+export const mayLackEmbedChar = (content: string): boolean => FIELD_EMBED_CHARS.every((c) => content.includes(c));

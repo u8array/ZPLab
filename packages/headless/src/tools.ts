@@ -3,8 +3,9 @@ import { z } from "zod";
 import {
   serializeDesign,
 } from "@zplab/core/lib/designFile";
-import { generateBatchZpl, generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
-import { contestedFormatKeys, recallOnlyPath } from "@zplab/core/lib/storedFormat";
+import { generateBatchZpl, generateMultiPageZPL, generatePlaceholderZpl, pagesLosingImportedBytes, type PlaceholderExportRefusal, type PlaceholderExportRefusalKind } from "@zplab/core/lib/zplGenerator";
+import { DEFAULT_HOST_PLACEHOLDER_PATTERN, HOST_PLACEHOLDER_PATTERN_MAX, parseHostPlaceholderPattern, type HostPlaceholderPatternIssue } from "@zplab/core/lib/hostPlaceholder";
+import { contestedFormatKeys, recallOnlyPath, withStoredFormatPath } from "@zplab/core/lib/storedFormat";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { boundColumnIndex } from "@zplab/core/lib/variableBinding";
 import { isRecallableFormatPath, parseStoragePath, recallKeys, storageKey } from "@zplab/core/lib/storagePath";
@@ -18,6 +19,7 @@ import { buildObjects, buildVariables, dpmmSchema, pagesSizeError, parseEnvelope
 import { boundReport, warningReport } from "./report.js";
 import type {
   designReportSchema,
+  exportZplErrorSchema,
   exportZplReportSchema,
   importZplReportSchema,
   schemaResultSchema,
@@ -42,7 +44,7 @@ export function createDraft(input: CreateDraftInput): CreateDraftResult {
   if ("error" in built) return { ok: false, errors: [built.error] };
   const variables = buildVariables(input.variables ?? []);
   if ("error" in variables) return { ok: false, errors: [variables.error] };
-  const page = input.storedFormatPath === undefined ? { objects: built.objects } : { objects: built.objects, storedFormatPath: input.storedFormatPath };
+  const page = withStoredFormatPath({ objects: built.objects }, input.storedFormatPath);
   const serialized = serializeDesign(label, [page], variables.value);
   const designFile = JSON.parse(serialized) as DesignFileJson;
   const parsed = parseEnvelope(designFile);
@@ -81,14 +83,69 @@ export function openInApp(designFile: unknown): OpenInAppResult {
   };
 }
 
-export type ExportZplResult = z.infer<typeof exportZplReportSchema> | ToolError;
+export type ExportZplResult = z.infer<typeof exportZplReportSchema> | z.infer<typeof exportZplErrorSchema>;
+
+const PATTERN_ISSUES: Record<HostPlaceholderPatternIssue, string> = {
+  tooLong: `must not be longer than ${HOST_PLACEHOLDER_PATTERN_MAX} characters`,
+  star: "needs exactly one *, which stands for the variable name",
+  bareStar: "needs at least one character before and after the *",
+  commandChar: "must not contain ^ or ~",
+  controlChar: "must not contain a control character, a line break or half a surrogate pair",
+  halvesOverlap: "must not hold one side of the * inside the other side, except at the start of that other side",
+};
+
+const REFUSAL_TEXT: Record<PlaceholderExportRefusalKind, string> = {
+  noFieldData: "the object names a variable in a content it never prints",
+  unknownType: "the type of the object is unknown, so its placeholder would be missing",
+  serial: "a serial counter cannot start from a placeholder",
+  staticGraphic: "a rotated QR code prints as a graphic of its default value",
+  gs1: "ZPLab derives the data of a GS1 DataMatrix, and of a GS1 DataBar Expanded that holds only a variable, from the value, which a host cannot do by replacing text",
+  gs1Partial: "in a GS1-128, the variable must be the whole content",
+  reshapedData: "the normal export reshapes the value of this barcode, which a host cannot do by replacing text",
+  carrierMessage: "a MaxiCode in mode 2 or 3 needs separators in its data that a host cannot write by replacing text",
+  commentCollides: "the comment of the object would read as part of a placeholder",
+  droppedField: "the label home or the label top pushes the field off the label, so its placeholder would be missing",
+  nameCommandChar: "the variable name contains ^ or ~",
+  nameControlChar: "the variable name contains a control character, a line break or half a surrogate pair",
+  nameCollides: "the variable name contains or completes the start or the end of the pattern",
+  nameEncoded: "the encoding of the field rewrites a marker, which takes the marker of this variable away or turns other text into it",
+  textCollides: "the field data, as the export writes it, would read as part of a placeholder",
+  fieldHex: "the field holds ^, ~ or a control character and so needs ^FH, which would rewrite the placeholder",
+  clockWithVariable: "the field holds a clock next to a variable, and ^FC would read the host's value as clock fields",
+  clockUnarmed: "the data of the field and the pattern use every character of one of the groups % $ * + =, { < [ ( ? and # @ | & !, so ^FC finds none and the clock would print as text",
+  separateLabels: "each label of the row reads its own record, which a placeholder cannot name",
+  recallPage: "the page recalls a stored format and carries no fields of its own",
+  storedFormat: "the page stores its format on the printer, which a placeholder export does not support",
+  hostVerification: "the page asks for a field by its ^FN slot with ^HV",
+  patternInZpl: "the start or the end of the pattern occurs in the ZPL outside the field data, such as in a command",
+  patternInMetadata: "the start or the end of the pattern occurs in the ZPLab metadata that the export keeps",
+};
+
+function refusalText(r: PlaceholderExportRefusal): string {
+  const where = [
+    r.pageIndex === undefined ? "export" : `page ${r.pageIndex + 1}`,
+    r.objectId,
+    r.variable === undefined ? undefined : `variable ${r.variable}`,
+  ].filter((part) => part !== undefined);
+  return `${where.join(", ")}: ${REFUSAL_TEXT[r.kind]}`;
+}
 
 /** The ZPL plus the warnings that apply to it: an agent that exports straight
  *  from a design it did not build itself would otherwise never see them. */
 export function exportZpl(
   designFile: unknown,
-  opts: { metadata?: boolean; batch?: { headers: string[]; rows: string[][]; formatPath?: string } } = {},
+  opts: {
+    metadata?: boolean;
+    batch?: { headers: string[]; rows: string[][]; formatPath?: string };
+    /** Writes each variable as `pattern` around its name, for a host system that fills the ZPL by text. The * stands for the name. */
+    placeholders?: { pattern?: string };
+  } = {},
 ): ExportZplResult {
+  if (opts.placeholders && opts.batch) {
+    return { ok: false, errors: ["placeholders and batch exclude each other, as a batch fills in the values that placeholders leave to the host"], optionIssue: "placeholdersWithBatch" };
+  }
+  const pattern = opts.placeholders && parseHostPlaceholderPattern(opts.placeholders.pattern ?? DEFAULT_HOST_PLACEHOLDER_PATTERN);
+  if (pattern && !pattern.ok) return { ok: false, errors: [`placeholders.pattern ${PATTERN_ISSUES[pattern.error]}`], patternIssue: pattern.error };
   const parsed = parseEnvelope(designFile);
   if (!parsed.ok) return parsed;
   const { label, pages, variables, columnMapping } = parsed.value;
@@ -108,9 +165,18 @@ export function exportZpl(
     return { ok: false, errors: ["batch binds no variable: the design file's csvMapping must map variables to the batch headers"] };
   }
   const printed = opts.batch && page ? [page] : pages;
-  // Same report the draft tools give, dataset caveat included: an empty warning
-  // list read as a clean bill of health is worst right before printing.
-  const report = warningReport(label, variables, printed, columnMapping !== null);
+  // A warning list that stays empty reads as a clean bill of health right before printing.
+  const batch = opts.batch && columnMapping ? { dataset: opts.batch, columnMapping } : undefined;
+  const report = warningReport(label, variables, printed, columnMapping !== null, pattern !== undefined, opts.batch ? "batch" : "inline", batch);
+  if (pattern) {
+    const filled = generatePlaceholderZpl(label, pages, variables, pattern.value, opts.metadata);
+    if (!filled.ok) return { ok: false, errors: filled.error.map(refusalText), refusals: filled.error };
+    const notes = [
+      ...(report.notes ?? []),
+      ...pagesLosingImportedBytes(pages).map((i) => `page ${i + 1} is regenerated from the model. Commands the import kept only as source bytes are not in the export.`),
+    ];
+    return { ok: true, zpl: filled.value, warnings: report.warnings, ...(notes.length > 0 ? { notes } : {}) };
+  }
   // Same paths as the app's exports: per-page emit replays captured overlays.
   const zpl = opts.batch && columnMapping && page
     ? generateBatchZpl(pageLabelConfig(label, page), page.objects, variables, opts.batch, columnMapping)

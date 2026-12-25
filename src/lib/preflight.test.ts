@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { computePreflight, markerValueFindings, suppressPristineEmpty, type PreflightFinding } from "@zplab/core/lib/preflight";
 import { getEntry } from "@zplab/core/registry";
+import { lineGapDots } from "@zplab/core/registry/text";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import type { ObjectBoundsCtx } from "@zplab/core/lib/objectBounds";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { LeafObject } from "@zplab/core/registry";
@@ -393,6 +395,53 @@ describe("per-type producers (registry preflight capability)", () => {
     expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
+  it("text: a line break that stacks ^TB content past the block height flags textOverset", () => {
+    const tb = textLeaf({ content: "AAA\nBBB", fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 40, textMode: "tb" });
+    expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  it("text: an empty last line of ^TB content flags nothing, an empty first line flags textOverset", () => {
+    const tb = (content: string) => textLeaf({ content, fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb" });
+    expect(getEntry("text")!.preflight!(tb("AAA\n"), pctx)).toEqual([]);
+    expect(getEntry("text")!.preflight!(tb("\nAAA"), pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  it("text: a last line of ^TB content that prints nothing flags nothing", () => {
+    const tb = (content: string) => textLeaf({ content, fontHeight: 21, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb", fontId: "H" });
+    expect(getEntry("text")!.preflight!(tb("A\nabc"), pctx)).toEqual([]);
+    expect(getEntry("text")!.preflight!(tb("abc\nA"), pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.preflight!(tb("A\nB"), pctx)).toEqual([{ kind: "textOverset" }]);
+  });
+
+  describe("text: the ^FP gap in the wrap of a block", () => {
+    const flags = (props: object) =>
+      getEntry("text")!.preflight!(textLeaf({ content: "AA AA", fontHeight: 30, fontWidth: 0, blockWidth: 100, blockHeight: 30, textMode: "tb", ...props }), pctx);
+
+    it("wraps a ^TB block by the gap between its characters, under every field direction", () => {
+      expect(flags({})).toEqual([]);
+      for (const fpDirection of [undefined, "V", "R"]) expect(flags({ fpCharGap: 30, fpDirection })).toEqual([{ kind: "textOverset" }]);
+    });
+
+    it("counts the gap behind the last character of a line", () => {
+      expect(flags({ blockWidth: 120, fpCharGap: 10 })).toEqual([{ kind: "textOverset" }]);
+      expect(flags({ blockWidth: 130, fpCharGap: 10 })).toEqual([]);
+    });
+
+    it("takes a gap below zero as none", () => {
+      expect(flags({ blockWidth: 70, fpCharGap: -10 })).toEqual([{ kind: "textOverset" }]);
+    });
+
+    it("counts no gap into a line of a ^FB block", () => {
+      expect(flags({ textMode: undefined, blockHeight: undefined, blockLines: 1, fpCharGap: 30 })).toEqual([]);
+    });
+
+    it("counts a character once, whatever it takes in code units, and none the font does not print", () => {
+      const tb = { textMode: "tb" as const, blockWidth: 100, fpCharGap: 10 };
+      expect(lineGapDots(tb, "😀")).toBe(10);
+      expect(lineGapDots(tb, "Ab", "H")).toBe(10);
+    });
+  });
+
   it("text: ^TB overset judges device fonts by the snapped pitch", () => {
     // Font G h=84 snaps to 60: three 'MMM' lines stack 180 <= 200, so no
     // overset; the raw pitch (2*105+84 = 294) would falsely warn.
@@ -536,7 +585,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
     expect(findings.some((f) => f.kind === "suspiciousChars")).toBe(true);
   });
 
-  it("warns when static GS1 content does not segment (ships verbatim)", () => {
+  it("warns when static GS1 content does not segment", () => {
     const c128gs1 = (content: string): LeafObject =>
       ({ id: "g", type: "code128", x: 0, y: 0, rotation: 0,
          props: { content, height: 100, moduleWidth: 2, printInterpretation: false,
@@ -544,7 +593,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
        } as LabelObject as LeafObject);
     const bad = computePreflight([c128gs1("0112345")], ctx, "mm")
       .find((f) => f.kind === "gs1ContentUnparsed");
-    expect(bad?.detail).toContain("verbatim");
+    expect(bad?.detail).toContain("unparsed");
     expect(computePreflight([c128gs1("0112345678901231")], ctx, "mm")
       .some((f) => f.kind === "gs1ContentUnparsed")).toBe(false);
     // Template content is owned by markerValueFindings.
@@ -554,7 +603,7 @@ describe("computePreflight (suspicious-chars producer)", () => {
     // verbatim there.
     const gs = String.fromCharCode(0x1d);
     const dmGs1 = { id: "d", type: "datamatrix", x: 10, y: 10, rotation: 0,
-      props: { content: `0112345678901231${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
+      props: { content: `0112345${gs}10ABC`, gs1: true, dimension: 20, quality: 200, rotation: "N" },
     } as LabelObject as LeafObject;
     expect(computePreflight([dmGs1], ctx, "mm")
       .some((f) => f.kind === "gs1ContentUnparsed")).toBe(false);
@@ -607,9 +656,10 @@ describe("markerValueFindings (typed-content marker values)", () => {
        props: { content: "«ssid»", height: 80, moduleWidth: 2, rotation: "N",
          printInterpretation: false, checkDigit: false, ...extra } } as LabelObject as LeafObject);
   const vars = [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "A;B" }];
-  const deps = { variables: vars, dataset: null, columnMapping: null };
+  const deps = { label, variables: vars, dataset: null, columnMapping: null };
   const withDefault = (dv: string) =>
     ({ ...deps, variables: [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: dv }] });
+  const sharing = <D extends { label: PageLabel }>(given: D): D => ({ ...given, label: { ...given.label, storedFormatPath: "E:LBL.ZPL" } });
   const conflictOn = (fs: ReturnType<typeof markerValueFindings>) =>
     fs.filter((f) => f.detail?.includes("encode it differently")).map((f) => f.objectId);
 
@@ -658,28 +708,28 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const clean = [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "SafeNet" }];
     const dataset = { headers: ["net"], rows: [["A;B"]] };
     const columnMapping = { bindings: { s: "net" }, headerSnapshot: ["net"] };
-    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { variables: clean, dataset, columnMapping });
+    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { label, variables: clean, dataset, columnMapping });
     expect(out).toHaveLength(1);
   });
 
   it("warns when a single-bind QR and a text field share a slot", () => {
-    const shared = markerValueFindings([qr("a", "«ssid»"), plainText("t")], deps);
+    const shared = markerValueFindings([qr("a", "«ssid»"), plainText("t")], sharing(deps));
     expect(shared.some((f) => f.objectId === "a" && f.kind === "markerValueUnsafe")).toBe(true);
-    expect(conflictOn(markerValueFindings([qr("a", "«ssid»")], deps))).toEqual([]);
+    expect(conflictOn(markerValueFindings([qr("a", "«ssid»")], sharing(deps)))).toEqual([]);
   });
 
   it("warns when two QRs disagree on the slot encoding (different EC)", () => {
-    const out = markerValueFindings([qr("a", "«ssid»"), qr("b", "«ssid»", { errorCorrection: "L" })], deps);
+    const out = markerValueFindings([qr("a", "«ssid»"), qr("b", "«ssid»", { errorCorrection: "L" })], sharing(deps));
     expect(out.some((f) => f.kind === "markerValueUnsafe")).toBe(true);
   });
 
   it("stays quiet for a rotated QR: it emits ^GFA and claims no slot", () => {
-    const out = markerValueFindings([qr("a", "«ssid»", { rotation: "R" }), plainText("t")], deps);
+    const out = markerValueFindings([qr("a", "«ssid»", { rotation: "R" }), plainText("t")], sharing(deps));
     expect(out.some((f) => f.kind === "markerValueUnsafe")).toBe(false);
   });
 
   it("warns for a rotated QR whose empty default falls back to ^BQ+^FN", () => {
-    const out = markerValueFindings([qr("rot", "«ssid»", { rotation: "R" }), plainText("t")], withDefault(""));
+    const out = markerValueFindings([qr("rot", "«ssid»", { rotation: "R" }), plainText("t")], sharing(withDefault("")));
     expect(conflictOn(out)).toContain("rot");
   });
 
@@ -689,7 +739,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
   });
 
   it("warns when a single-bind QR and a plain ^BC share a slot", () => {
-    const out = markerValueFindings([qr("a", "«ssid»"), bcPlain("c")], deps);
+    const out = markerValueFindings([qr("a", "«ssid»"), bcPlain("c")], sharing(deps));
     expect(out.some((f) => f.objectId === "a" && f.kind === "markerValueUnsafe")).toBe(true);
   });
 
@@ -697,7 +747,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
     // 'rot' ships as ^GFA; the real conflict is between 'n' and 't'.
     const out = markerValueFindings(
       [qr("rot", "«ssid»", { rotation: "R" }), qr("n", "«ssid»", { errorCorrection: "L" }), plainText("t")],
-      withDefault("W"));
+      sharing(withDefault("W")));
     expect(conflictOn(out).sort()).toEqual(["n", "t"]);
   });
 
@@ -705,25 +755,25 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const fb = plainText("f", { blockWidth: 200 });
     const columnMapping = { bindings: { s: "net" }, headerSnapshot: ["net"] };
     const row = (cell: string) => ({
-      variables: [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "safe" }], columnMapping,
+      label, variables: [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "safe" }], columnMapping,
       dataset: { headers: ["net"], rows: [[cell]] } });
-    expect(conflictOn(markerValueFindings([fb, plainText("t")], row("a\nb")))).not.toEqual([]);
+    expect(conflictOn(markerValueFindings([fb, plainText("t")], sharing(row("a\nb"))))).not.toEqual([]);
     // A clean row encodes to itself on both sides.
-    expect(conflictOn(markerValueFindings([fb, plainText("t")], row("also safe")))).toEqual([]);
+    expect(conflictOn(markerValueFindings([fb, plainText("t")], sharing(row("also safe"))))).toEqual([]);
   });
 
   it("no encoding conflict for a shared plain ^BC: the emit degrades it to raw", () => {
-    const out = markerValueFindings([bcPlain("c"), plainText("t")], withDefault("a\x1db"));
+    const out = markerValueFindings([bcPlain("c"), plainText("t")], sharing(withDefault("a\x1db")));
     expect(conflictOn(out)).toEqual([]);
   });
 
   it("warns when the degraded ^BC resolves a chip the text ships literally", () => {
-    const out = markerValueFindings([bcPlain("c"), plainText("t")], withDefault("a«ctrl:GS»b"));
+    const out = markerValueFindings([bcPlain("c"), plainText("t")], sharing(withDefault("a«ctrl:GS»b")));
     expect(conflictOn(out).sort()).toEqual(["c", "t"]);
   });
 
   it("stays quiet on a chip-only difference both consumers ship literally", () => {
-    const out = markerValueFindings([plainText("f", { blockWidth: 200 }), plainText("t")], withDefault("a«ctrl:LF»b"));
+    const out = markerValueFindings([plainText("f", { blockWidth: 200 }), plainText("t")], sharing(withDefault("a«ctrl:LF»b")));
     expect(conflictOn(out)).toEqual([]);
   });
 
@@ -734,14 +784,14 @@ describe("markerValueFindings (typed-content marker values)", () => {
 
   it("a serial field emits ^SN, not ^FN: no phantom conflict", () => {
     const serial = bcPlain("s", { serial: { start: 1, increment: 1, leadingZeros: true } });
-    const out = markerValueFindings([serial, qr("q", "«ssid»")], deps);
+    const out = markerValueFindings([serial, qr("q", "«ssid»")], sharing(deps));
     expect(conflictOn(out)).toEqual([]);
   });
 
   it("an unregistered type consumes no slot", () => {
     const ghost = { id: "z", type: "doesnotexist", x: 0, y: 0, rotation: 0,
       props: { content: "«ssid»" } } as unknown as LeafObject;
-    const out = markerValueFindings([qr("a", "«ssid»"), ghost], deps);
+    const out = markerValueFindings([qr("a", "«ssid»"), ghost], sharing(deps));
     expect(conflictOn(out)).toEqual([]);
   });
 
@@ -754,7 +804,7 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const clean = [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "SafeNet" }];
     const dataset = { headers: ["net"], rows: [["ok"], [""]] };
     const columnMapping = { bindings: { s: "net" }, headerSnapshot: ["net"] };
-    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { variables: clean, dataset, columnMapping });
+    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { label, variables: clean, dataset, columnMapping });
     expect(out).toEqual([
       { objectId: "a", kind: "markerValueUnsafe", severity: "warning", detail: "incomplete rows: 2" },
     ]);
@@ -762,9 +812,10 @@ describe("markerValueFindings (typed-content marker values)", () => {
 
   it("flags an empty default when no CSV is bound (defaults print)", () => {
     const empty = [{ id: "s", name: "ssid", fnNumber: 1, defaultValue: "" }];
-    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { variables: empty, dataset: null, columnMapping: null });
+    const out = markerValueFindings([qr("a", "WIFI:T:WPA;S:«ssid»;;")], { label, variables: empty, dataset: null, columnMapping: null });
     expect(out).toEqual([
       { objectId: "a", kind: "markerValueUnsafe", severity: "warning", detail: "incomplete with defaults" },
+      { objectId: "a", kind: "embedSlotEmpty", severity: "warning", detail: "ssid" },
     ]);
   });
 
@@ -776,12 +827,15 @@ describe("markerValueFindings (typed-content marker values)", () => {
   it("flags a GS1 template whose variable widths no longer parse (raw-fallback emit)", () => {
     const fits = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: gtin14 }];
     const short = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: "123" }];
-    expect(markerValueFindings([bc("a", "01«gtin»")], { variables: fits, dataset: null, columnMapping: null })).toEqual([]);
-    expect(markerValueFindings([bc("b", "01«gtin»")], { variables: short, dataset: null, columnMapping: null })).toEqual([
-      { objectId: "b", kind: "gs1ValueInvalid", severity: "warning", detail: "variable widths no longer fit the AI structure" },
+    expect(markerValueFindings([bc("a", "01«gtin»")], { label, variables: fits, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([bc("b", "01«gtin»")], { label, variables: short, dataset: null, columnMapping: null })).toEqual([
+      { objectId: "b", kind: "gs1ValueInvalid", severity: "warning", detail: "defaults: (01) exactLength" },
+    ]);
+    expect(markerValueFindings([bc("d", "01«gtin»95")], { label, variables: short, dataset: null, columnMapping: null })).toEqual([
+      { objectId: "d", kind: "gs1ValueInvalid", severity: "warning", detail: "variable widths no longer fit the AI structure" },
     ]);
     // Single-bind lone marker is the encode badge's job, not this check's.
-    expect(markerValueFindings([bc("c", "«gtin»")], { variables: short, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([bc("c", "«gtin»")], { label, variables: short, dataset: null, columnMapping: null })).toEqual([]);
   });
 
   it("flags CSV rows whose substitution breaks an AI (length or charset), by row number", () => {
@@ -790,14 +844,14 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const lvars = [{ id: "l", name: "lot", fnNumber: 1, defaultValue: "AB12" }];
     const dataset = { headers: ["lot"], rows: [["OK1"], [""], ["OK2"]] };
     const columnMapping = { bindings: { l: "lot" }, headerSnapshot: ["lot"] };
-    const out = markerValueFindings([bc("a", "10«lot»")], { variables: lvars, dataset, columnMapping });
+    const out = markerValueFindings([bc("a", "10«lot»")], { label, variables: lvars, dataset, columnMapping });
     expect(out).toEqual([
       { objectId: "a", kind: "gs1ValueInvalid", severity: "warning", detail: "row 2: (10) empty" },
     ]);
     // Fixed AI: a row with wrong width flags exactLength for that row.
     const gDataset = { headers: ["ean"], rows: [[gtin14], ["1234"]] };
     const gMapping = { bindings: { g: "ean" }, headerSnapshot: ["ean"] };
-    const out2 = markerValueFindings([bc("b", "01«gtin»")], { variables: gvars, dataset: gDataset, columnMapping: gMapping });
+    const out2 = markerValueFindings([bc("b", "01«gtin»")], { label, variables: gvars, dataset: gDataset, columnMapping: gMapping });
     expect(out2).toEqual([
       { objectId: "b", kind: "gs1ValueInvalid", severity: "warning", detail: "row 2: (01) exactLength" },
     ]);
@@ -807,29 +861,32 @@ describe("markerValueFindings (typed-content marker values)", () => {
     const gvars = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: "0109501101530003" }];
     const dataset = { headers: ["pay"], rows: [["0109501101530003"], ["01123"]] };
     const columnMapping = { bindings: { g: "pay" }, headerSnapshot: ["pay"] };
-    const out = markerValueFindings([bc("a", "«gtin»")], { variables: gvars, dataset, columnMapping });
+    const out = markerValueFindings([bc("a", "«gtin»")], { label, variables: gvars, dataset, columnMapping });
     expect(out).toEqual([
       { objectId: "a", kind: "gs1ValueInvalid", severity: "warning", detail: "row 2: does not parse as GS1" },
     ]);
-    const clean = markerValueFindings([bc("b", "«gtin»")], { variables: gvars, dataset: null, columnMapping: null });
+    const clean = markerValueFindings([bc("b", "«gtin»")], { label, variables: gvars, dataset: null, columnMapping: null });
     expect(clean).toEqual([]);
   });
 
-  it("flags block-control chars in template values of ^TB/^FB text fields", () => {
+  it("flags block-control chars in the values a ^TB/^FB text field reads where another field holds the slot with the value unchanged", () => {
     const txt = (id: string, content: string, extra: object): LeafObject =>
       ({ id, type: "text", x: 0, y: 0, rotation: 0,
          props: { content, fontHeight: 30, fontWidth: 0, rotation: "N", ...extra } } as LabelObject as LeafObject);
     const tbDirty = [{ id: "v", name: "note", fnNumber: 1, defaultValue: "a<b" }];
     const fbDirty = [{ id: "v", name: "note", fnNumber: 1, defaultValue: "a\\b" }];
-    const deps0 = (variables: typeof tbDirty) => ({ variables, dataset: null, columnMapping: null });
-    expect(markerValueFindings([txt("a", "x«note»y", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([
+    const deps0 = (variables: typeof tbDirty) => ({ label, variables, dataset: null, columnMapping: null });
+    // A plain text holds the slot as typed.
+    const holder = txt("p", "«note»", {});
+    expect(markerValueFindings([txt("a", "x«note»y", { textMode: "tb", blockWidth: 200 }), holder], deps0(tbDirty))).toEqual([
       { objectId: "a", kind: "markerValueUnsafe", severity: "warning", detail: '"<" in note breaks the ^TB block' },
     ]);
-    expect(markerValueFindings([txt("b", "x«note»y", { textMode: "fb", blockWidth: 200 })], deps0(fbDirty))).toEqual([
+    expect(markerValueFindings([txt("b", "x«note»y", { textMode: "fb", blockWidth: 200 }), holder], deps0(fbDirty))).toEqual([
       { objectId: "b", kind: "markerValueUnsafe", severity: "warning", detail: '"\\" in note breaks the ^FB block' },
     ]);
-    // Plain (non-block) text and single-bind block fields stay quiet: single-
-    // bind values are escaped at emit (encodeDefault / fdTransform).
+    // A block that reads its slot alone gets the value in its own form.
+    expect(markerValueFindings([txt("e", "x«note»y", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([]);
+    // A plain text reads no `<` as its own, and a block alone on its slot writes its value through fdForm.
     expect(markerValueFindings([txt("c", "x«note»y", {})], deps0(tbDirty))).toEqual([]);
     expect(markerValueFindings([txt("d", "«note»", { textMode: "tb", blockWidth: 200 })], deps0(tbDirty))).toEqual([]);
   });
@@ -839,15 +896,15 @@ describe("markerValueFindings (typed-content marker values)", () => {
       ({ id, type: "datamatrix", x: 0, y: 0, rotation: 0,
          props: { content, gs1: true, dimension: 20, quality: 200, rotation: "N" } } as LabelObject as LeafObject);
     const dirty = [{ id: "l", name: "lot", fnNumber: 1, defaultValue: "LOT_1" }];
-    expect(markerValueFindings([dm("a", "10«lot»")], { variables: dirty, dataset: null, columnMapping: null })).toEqual([
+    expect(markerValueFindings([dm("a", "10«lot»")], { label, variables: dirty, dataset: null, columnMapping: null })).toEqual([
       { objectId: "a", kind: "gs1ValueInvalid", severity: "warning", detail: 'defaults: (10) "_" collides with the ^BX escape character' },
     ]);
     const clean = [{ id: "l", name: "lot", fnNumber: 1, defaultValue: "LOT1" }];
-    expect(markerValueFindings([dm("b", "10«lot»")], { variables: clean, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([dm("b", "10«lot»")], { label, variables: clean, dataset: null, columnMapping: null })).toEqual([]);
     // GS1-128 has no ^BX escape char; underscore values are fine there.
-    expect(markerValueFindings([bc("c", "10«lot»")], { variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([bc("c", "10«lot»")], { label, variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
     // Single-bind runs through the carrier transform (doubling), so no finding.
-    expect(markerValueFindings([dm("d", "«lot»")], { variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
+    expect(markerValueFindings([dm("d", "«lot»")], { label, variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
   });
 
   it("validates the defaults' charset when no CSV is bound", () => {
@@ -855,9 +912,10 @@ describe("markerValueFindings (typed-content marker values)", () => {
     // charset error; here an empty default in a variable AI is runtime-legal
     // at authoring but prints empty, so the defaults row flags it.
     const empty = [{ id: "l", name: "lot", fnNumber: 1, defaultValue: "" }];
-    const out = markerValueFindings([bc("a", "10«lot»")], { variables: empty, dataset: null, columnMapping: null });
+    const out = markerValueFindings([bc("a", "10«lot»")], { label, variables: empty, dataset: null, columnMapping: null });
     expect(out).toEqual([
       { objectId: "a", kind: "gs1ValueInvalid", severity: "warning", detail: "defaults: (10) empty" },
+      { objectId: "a", kind: "embedSlotEmpty", severity: "warning", detail: "lot" },
     ]);
   });
 });
@@ -871,7 +929,7 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     ({ id, type: "text", x: 0, y: 0, rotation: 0,
        props: { content, fontHeight: 30, fontWidth: 0, rotation: "N" } } as LabelObject as LeafObject);
   const vars = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "A>B" }];
-  const deps = { variables: vars, dataset: null, columnMapping: null };
+  const deps = { label, variables: vars, dataset: null, columnMapping: null };
   const gs1Content = "0104012345678901" + "10«batch»";
 
   it("warns when a > value feeds a slot shared with a non-GS1 field", () => {
@@ -891,7 +949,7 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     const clean = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "LOT7" }];
     const out = markerValueFindings(
       [code128("c", gs1Content, true), text("t", "lot «batch» end")],
-      { variables: clean, dataset: null, columnMapping: null });
+      { label, variables: clean, dataset: null, columnMapping: null });
     expect(out).toEqual([]);
   });
 
@@ -899,7 +957,7 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "X^Y" }];
     const out = markerValueFindings(
       [code128("c", "A«batch»B", false), text("t", "lot «batch» end")],
-      { variables: dirty, dataset: null, columnMapping: null });
+      { label, variables: dirty, dataset: null, columnMapping: null });
     expect(out).toEqual([
       { objectId: "c", kind: "markerValueUnsafe", severity: "warning",
         detail: '">", "^" or "~" in batch corrupts the symbol (shared ^FN slot emits unescaped)' },
@@ -907,7 +965,26 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     // Exclusive slot: the header escape handles it, no warning.
     expect(markerValueFindings(
       [code128("c", "A«batch»B", false)],
-      { variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
+      { label, variables: dirty, dataset: null, columnMapping: null })).toEqual([]);
+  });
+
+  const besideCrowded = (field: (crowded: string) => LeafObject, other: LeafObject = code128("c", "A«batch»B", false)): string[] => {
+    const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "X~Y" }];
+    const leaves = [other, field(FIELD_EMBED_CHARS.join(""))];
+    return markerValueFindings(leaves, { label, variables: dirty, dataset: null, columnMapping: null }).map((f) => `${f.objectId} ${f.kind}`);
+  };
+
+  it("stays quiet at a Code 128 beside a field whose data leaves no ^FE character", () => {
+    expect(besideCrowded((crowded) => text("t", `${crowded} «batch»`))).toEqual(["t markerArmFailed"]);
+  });
+
+  it("warns at a Code 128 beside such a field that kept the character of its source", () => {
+    expect(besideCrowded((crowded) => ({ ...text("t", `${crowded} «batch» x-`), embedChar: "-" }))).toEqual(["c markerValueUnsafe", "t markerArmFailed"]);
+  });
+
+  it("stays quiet at a QR code bound alone beside a field whose data leaves no ^FE character", () => {
+    const qr = { id: "q", type: "qrcode", x: 0, y: 0, rotation: 0, props: { content: "«batch»", magnification: 3, errorCorrection: "M", model: 2, rotation: "N" } } as LabelObject as LeafObject;
+    expect(besideCrowded((crowded) => text("t", `${crowded} «batch»`), qr)).toEqual(["t markerArmFailed"]);
   });
 
   it("flags a > before an invocation char too (unfixable by escaping)", () => {
@@ -916,14 +993,14 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "A>5B" }];
     const out = markerValueFindings(
       [code128("c", "A«batch»B", false), text("t", "lot «batch» end")],
-      { variables: dirty, dataset: null, columnMapping: null });
+      { label, variables: dirty, dataset: null, columnMapping: null });
     expect(out).toHaveLength(1);
     expect(out[0]?.kind).toBe("markerValueUnsafe");
   });
 
   it("flags control bytes in a template-consumed plain slot, not in a lone bind", () => {
     const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "A\tB" }];
-    const deps = { variables: dirty, dataset: null, columnMapping: null };
+    const deps = { label, variables: dirty, dataset: null, columnMapping: null };
     const out = markerValueFindings([code128("c", "X«batch»Y", false)], deps);
     expect(out).toHaveLength(1);
     expect(out[0]?.detail).toContain("control bytes");
@@ -938,36 +1015,63 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
       const unencodable = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: dv }];
       const out2 = markerValueFindings(
         [code128("c", "«batch»", false)],
-        { variables: unencodable, dataset: null, columnMapping: null });
+        { label, variables: unencodable, dataset: null, columnMapping: null });
       expect(out2.some((f) => f.detail?.includes("control bytes")), JSON.stringify(dv)).toBe(true);
     }
   });
 
-  it("warns when the payloads exhaust every ^FC candidate (markers print literally)", () => {
+  it("warns at the field whose data holds every ^FC candidate of a clock", () => {
     // `~` escapes to `>=` on a plain ^BC, so %$*+ plus ~ consume all five
     // date candidates; export then arms no ^FC and ships the marker as text.
-    const deps = { variables: [], dataset: null, columnMapping: null };
+    const deps = { label, variables: [], dataset: null, columnMapping: null };
     const out = markerValueFindings([code128("c", "%$*+~Y«clock:m»", false)], deps);
     expect(out.some((f) => f.kind === "markerArmFailed")).toBe(true);
     // One candidate left: quiet.
     expect(markerValueFindings([code128("c", "%$*+Y«clock:m»", false)], deps)
       .some((f) => f.kind === "markerArmFailed")).toBe(false);
-    // A lone clock marker is scanned (and warned) too: only KNOWN single-bind
-    // variables are exempt, mirroring planTemplateHeader.
-    const lone = markerValueFindings(
+    const beside = markerValueFindings(
       [code128("c", "«clock:Y»", false), text("t", "%$*+= «clock:m»")], deps);
-    expect(lone.filter((f) => f.kind === "markerArmFailed")).toHaveLength(2);
+    expect(beside.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["t"]);
     // A chips-only payload arms no ^FE: its literals neither exhaust the
     // embed pick nor warn (it exports as a Code 128 invocation).
     const chips = markerValueFindings([code128("c", "#@|%&?!«ctrl:TAB»", false)], deps);
     expect(chips.some((f) => f.kind === "markerArmFailed")).toBe(false);
   });
 
+  it("warns at the mixed field whose own data leaves no ^FE character and at no other field", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const out = markerValueFindings([text("a", `${crowded} «batch»`), text("b", "#@|%&?! «batch»")], deps);
+    expect(out.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["a"]);
+  });
+
+  it("warns at the mixed field whose clocks take the last ^FE characters its data leaves free", () => {
+    const rest = FIELD_EMBED_CHARS.filter((c) => !"%{#".includes(c)).join("");
+    const out = markerValueFindings([text("a", `${rest} «clock:Y» «clock2:H» «clock3:M» «batch»`), text("b", `${rest} «batch»`)], deps);
+    expect(out.filter((f) => f.kind === "markerArmFailed").map((f) => f.objectId)).toEqual(["a"]);
+  });
+
+  it("stays quiet at a field that kept a ^FE character from its source", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const out = markerValueFindings([{ ...text("a", `${crowded} «batch»`), embedChar: "<" }], deps);
+    expect(out.some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
+  it("stays quiet at a rotated QR code whose data holds every ^FE character", () => {
+    const crowded = FIELD_EMBED_CHARS.join("");
+    const rotated = { id: "q", type: "qrcode", x: 0, y: 0, rotation: 0, props: { content: `${crowded} «batch»`, magnification: 3, errorCorrection: "M", model: 2, rotation: "R" } } as LabelObject as LeafObject;
+    expect(markerValueFindings([rotated], deps).some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
+  it("stays quiet at a field with a clock that names no variable", () => {
+    const out = markerValueFindings([text("a", ")]};/.'\"` «clock:Y»")], deps);
+    expect(out.some((f) => f.kind === "markerArmFailed")).toBe(false);
+  });
+
   it("stays quiet when the whole-field emit protects the value (plan modes)", () => {
     // Lone bind with encodable C0 plus >5: whole mode encodes everything as
     // invocation symbols, so neither loss channel may fire.
     const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "A\t>5B" }];
-    const deps = { variables: dirty, dataset: null, columnMapping: null };
+    const deps = { label, variables: dirty, dataset: null, columnMapping: null };
     expect(markerValueFindings([code128("c", "«batch»", false)], deps)).toEqual([]);
     // The same value on a TEMPLATE consumer loses both ways and must warn.
     const out = markerValueFindings([code128("c", "X«batch»Y", false)], deps);
@@ -981,14 +1085,14 @@ describe("markerValueFindings (mode-D shared ^FN slot)", () => {
     const dirty = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: ">5" }];
     const out = markerValueFindings(
       [code128("c", "A«batch»B", false)],
-      { variables: dirty, dataset: null, columnMapping: null });
+      { label, variables: dirty, dataset: null, columnMapping: null });
     expect(out).toHaveLength(1);
     expect(out[0]?.detail).toContain("invocation");
     // A bare `>` in an exclusive slot is fully handled by the escape: quiet.
     const safe = [{ id: "v", name: "batch", fnNumber: 1, defaultValue: "A>B" }];
     expect(markerValueFindings(
       [code128("c", "A«batch»B", false)],
-      { variables: safe, dataset: null, columnMapping: null })).toEqual([]);
+      { label, variables: safe, dataset: null, columnMapping: null })).toEqual([]);
   });
 });
 
@@ -1003,15 +1107,15 @@ describe("markerValueFindings (GS1 activity is the entry's own predicate)", () =
     const vars = [{ id: "g", name: "gtin", fnNumber: 1, defaultValue: "1234567890128" }];
     const dataset = { headers: ["gtin"], rows: [["1234567890128"]] };
     const columnMapping = { bindings: { g: "gtin" }, headerSnapshot: ["gtin"] };
-    expect(markerValueFindings([br(1, "«gtin»")], { variables: vars, dataset, columnMapping })
+    expect(markerValueFindings([br(1, "«gtin»")], { label, variables: vars, dataset, columnMapping })
       .filter((f) => f.kind === "gs1ValueInvalid")).toEqual([]);
-    expect(markerValueFindings([br(1, "0«gtin»")], { variables: vars, dataset: null, columnMapping: null })
+    expect(markerValueFindings([br(1, "0«gtin»")], { label, variables: vars, dataset: null, columnMapping: null })
       .filter((f) => f.kind === "gs1ValueInvalid")).toEqual([]);
   });
 
   it("still GS1-validates the expanded variants", () => {
     const dirty = [{ id: "b", name: "batch", fnNumber: 1, defaultValue: "" }];
-    expect(markerValueFindings([br(6, "10«batch»")], { variables: dirty, dataset: null, columnMapping: null })
+    expect(markerValueFindings([br(6, "10«batch»")], { label, variables: dirty, dataset: null, columnMapping: null })
       .some((f) => f.kind === "gs1ValueInvalid")).toBe(true);
   });
 });

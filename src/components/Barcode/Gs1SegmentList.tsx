@@ -3,7 +3,7 @@ import { useT } from "../../hooks/useT";
 import { Tooltip } from "../ui/Tooltip";
 import { MarkerTextField } from "../Properties/MarkerTextField";
 import { extractTemplateRefs, hasTemplateMarkers } from "@zplab/core/lib/fnTemplate";
-import { aiSpec, isVariableKind, decimalValuePreview, type Gs1AiSpec, type Gs1Segment } from "@zplab/core/lib/gs1";
+import { aiSpec, gs1SeparatorFollows, isVariableKind, decimalValuePreview, type Gs1AiSpec, type Gs1Segment } from "@zplab/core/lib/gs1";
 import { aiName, fieldErrMsg, type Gs1BuilderStrings } from "./gs1Text";
 import type { usePreviewBinding } from "../../store/usePreviewBinding";
 import type { Gs1SegmentDraft } from "./useGs1SegmentDraft";
@@ -51,11 +51,9 @@ export function Gs1SegmentList({
   rowHint?: RowHint;
 }) {
   const tg = useT().gs1builder;
-  // FNC1 follows a variable AI that is not the last segment.
   const fnc1After = (i: number): boolean => {
     const seg = draft.segments[i];
-    const spec = seg ? aiSpec(seg.ai) : undefined;
-    return showFnc1 && !!spec && isVariableKind(spec.kind) && i < draft.segments.length - 1;
+    return showFnc1 && !!seg && gs1SeparatorFollows(seg.ai, i === draft.segments.length - 1);
   };
   return (
     <ul className="flex flex-col gap-2">

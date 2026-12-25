@@ -17,6 +17,7 @@ export type MenuItemId =
   | 'settings'
   | 'exportZpl'
   | 'exportBatch'
+  | 'exportPlaceholders'
   | 'openDesign'
   | 'saveDesign'
   | 'importCsv'
@@ -92,6 +93,7 @@ export function buildMenuModel(t: Translations, f: MenuFlags): MenuModel {
             enabled: f.hasObjects && live,
           }]
         : []),
+      { id: 'exportPlaceholders', label: t.app.exportPlaceholders, enabled: f.documentEmits && live },
       // The dialog carries the file exports too, so the menu names the one door to all of them.
       { id: 'output', label: t.zebraPrint.outputHeading, enabled: anyProducible(f) },
     ],
