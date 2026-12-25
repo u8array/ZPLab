@@ -52,6 +52,22 @@ describe("a slot only mixed block texts read, in a block no recall fills", () =>
     expect(planFieldEmission(pageLabelConfig(label, {}), [block], [note]).headerLines).toEqual(["^FO32000,32000^FN2^FDa<<>b^FS"]);
     expect(held(generateZPL(label, [block], [note]))).toEqual(["2 a<<>b"]);
   });
+
+  // Two labels of 312 dots, 16 dots apart.
+  const row: LabelConfig = { widthMm: 80, heightMm: 150, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+  const narrow = (leaf: LeafObject, x = leaf.x): LeafObject => ({ ...leaf, x, props: { ...leaf.props, blockWidth: 200 } }) as LeafObject;
+
+  it("holds the value as the block writes it on every label of a row of separate labels", () => {
+    expect(held(document([{ ...narrow(block), repeat: true }], {}, [note], row))).toEqual(["2 a<<>b", "102 a<<>b"]);
+  });
+
+  it("holds the value on each label of a row as the block of that label writes it, in the single print as in the batch", () => {
+    const fields = [narrow(block), narrow(lines, 348)];
+    expect(held(document(fields, {}, [{ ...note, defaultValue: "a<b\\c" }], row))).toEqual(["2 a<<>b\\c", "102 a<b\\\\c"]);
+    const batch = generateBatchZpl(pageLabelConfig(row, {}), fields, [note], { headers: ["note"], rows: [["a<b\\c"], ["a<b\\c"]] }, { bindings: { n: "note" } });
+    expect(batch).toContain("^FDID a<<>b\\c^FS");
+    expect(batch).toContain("^FDTo: a<b\\\\c^FS");
+  });
 });
 
 describe("a slot a block no recall fills leaves as the shared layout writes it", () => {
@@ -61,12 +77,6 @@ describe("a slot a block no recall fills leaves as the shared layout writes it",
 
   it("is one that two kinds of block read", () => {
     expect(held(document([block, lines]))).toEqual(["2 a<b"]);
-  });
-
-  it("is one on a row of separate labels, where the import reads no value", () => {
-    const row: LabelConfig = { widthMm: 80, heightMm: 150, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
-    const repeating = { ...block, repeat: true, props: { ...block.props, blockWidth: 200 } } as LabelObject;
-    expect(held(document([repeating], {}, [note], row))).toEqual(["2 a<b", "102 a<b"]);
   });
 });
 

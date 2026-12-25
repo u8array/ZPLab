@@ -40,9 +40,8 @@ export const withOwnFormSlots = (page: Page): Page =>
 /** Whether a batch of the page sends a mixed field as its finished data. A later recall fills a format under a named path slot by slot. */
 export const batchComposes = (page: Pick<PageLabel, 'storedFormatPath'>): boolean => !keepsNamedFormat(page);
 
-/** Whether a block of the page that no recall fills writes a slot in the form its readers share.
- *  The import reads no value from a row of separate labels, so such a row keeps the shared layout. */
-export const ownDataFollowsReaders = (page: Pick<PageLabel, 'storedFormatPath'>, separateLabels: boolean): boolean => !keepsNamedFormat(page) && !separateLabels;
+/** Whether a block of the page that no recall fills writes a slot in the form its readers share. */
+export const ownDataFollowsReaders = (page: Pick<PageLabel, 'storedFormatPath'>): boolean => !keepsNamedFormat(page);
 
 /** The way a job takes for the page's format, which is storing whenever ^XF could not recall the name. */
 export function formatDelivery(page: StoredFormatPage): ResourceDelivery {

@@ -1134,7 +1134,7 @@ function formedRow(label: PageLabel, row: PrintedRow, readers: readonly LeafObje
 
 /** The plan of a block no recall fills. */
 function ownDataPlan(label: PageLabel, row: PrintedRow): SlotPlan {
-  return { writes: ownDataFollowsReaders(label, recordsPerPrint(label) > 1) ? ownDataWrites(row, slotReaders(label, row)) : NO_SLOT_WRITES, named: false };
+  return { writes: ownDataFollowsReaders(label) ? ownDataWrites(row, slotReaders(label, row)) : NO_SLOT_WRITES, named: false };
 }
 
 /** The row with each prompt on the first label whose field takes a slot. */
