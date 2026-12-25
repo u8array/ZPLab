@@ -29,7 +29,7 @@ export const currentObjects = (state: PageState): LabelObject[] =>
 // label, density) so subscribers only re-render when one of them changes.
 const overrideCache = new WeakMap<LabelConfig, Map<string, PageLabel>>();
 
-type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>;
+type PageOverrides = Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'storedFormatSlots' | 'hostCommands'>;
 
 const resolvedPageLabel = (label: LabelConfig, page: PageOverrides | undefined): PageLabel => {
   const jm = page?.jmDensity;
@@ -42,10 +42,10 @@ const resolvedPageLabel = (label: LabelConfig, page: PageOverrides | undefined):
     byOverride = new Map();
     overrideCache.set(label, byOverride);
   }
-  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, questions ?? null]);
+  const key = JSON.stringify([jm ?? null, stored ?? null, page?.storedFormatDelivery ?? null, page?.storedFormatSlots ?? null, questions ?? null]);
   const cached = byOverride.get(key);
   if (cached) return cached;
-  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, hostCommands: questions });
+  const built = pageLabelConfig(label, { jmDensity: jm, storedFormatPath: stored, storedFormatDelivery: page?.storedFormatDelivery, storedFormatSlots: page?.storedFormatSlots, hostCommands: questions });
   byOverride.set(key, built);
   return built;
 };

@@ -1,5 +1,7 @@
 // The two levels of the output dialog: where the label goes, and how, where there is a choice.
 import type { DocumentReplies } from "@zplab/core/lib/documentReplies";
+import type { OutputImage } from "@zplab/core/lib/preflight";
+import type { PreviewProvider } from "../store/slices/uiSlice";
 import { effectiveTransport, type PrintTransport, type PrintWay } from "./printTarget";
 
 /** The bytes the dialog is about: the label itself, or a script that only configures the printer. */
@@ -83,6 +85,14 @@ export type OutputRoute = { kind: "print"; way: PrintWay } | { kind: "file"; for
 
 /** Raw ZPL for the printer, where every other route draws the label. */
 export const sendsZpl = (route: OutputRoute): boolean => route.kind === "print" && route.way !== "system";
+
+const IMAGE_OF_RENDERER: Record<PreviewProvider, OutputImage> = { none: "captured", labelary: "rendered", printer: "rendered" };
+
+/** The image a route carries that sends no ZPL, undefined where it sends ZPL. A PNG is the canvas capture whatever the renderer. */
+export const imageOf = (route: OutputRoute, renderer: PreviewProvider): OutputImage | undefined => {
+  if (sendsZpl(route)) return undefined;
+  return route.kind === "file" && route.format === "png" ? "captured" : IMAGE_OF_RENDERER[renderer];
+};
 
 /** Whether the route writes every record of the dataset. */
 export const writesEveryRecord = (route: OutputRoute): boolean => sendsZpl(route) || (route.kind === "file" && route.format === "pdf" && route.scope === "batch");

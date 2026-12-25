@@ -7,7 +7,7 @@ import type { SourceSpan } from "./zplParser/types";
 import type { LabelConfig } from "../types/LabelConfig";
 import type { PrinterProfile } from "../types/PrinterProfile";
 import type { Page } from "../types/Group";
-import { carryAcrossApply } from "./sourceApplyCarry";
+import { carryAcrossApply, storedFormSlots } from "./sourceApplyCarry";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import { diffEditorState, type EditorStateDiff } from "./editorStateDiff";
 import { remapBindingsByFn } from "./variableBinding";
@@ -119,7 +119,7 @@ export function prepareSourceApply(input: SourceApplyInput): SourceApplyPlan {
 
   // Same dpmm path as the import modal: a ZPLab ^FX sidecar in the text wins,
   // foreign text inherits the open label's density.
-  const imported = importIntoDesign(input.text, current.label);
+  const imported = importIntoDesign(input.text, current.label, storedFormSlots(current));
   // The parser is the only ^CC-aware lexer, so the balance verdict is its: an
   // open format never prints, and its overlay would replay the broken bytes.
   if (imported.unbalanced) {

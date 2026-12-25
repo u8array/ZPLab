@@ -300,6 +300,11 @@ describe("a field that would need ^FH", () => {
     expect(refusalsOf([obj("text", "t", { content: "a\n«lot»" })])).toEqual([{ pageIndex: 0, objectId: "t", kind: "fieldHex" }]);
   });
 
+  it("is refused where a line break sits in the fixed text of a text block", () => {
+    const block = obj("text", "t", { content: "a\n«lot»", textMode: "tb", blockWidth: 300, blockHeight: 100 });
+    expect(refusalsOf([block])).toEqual([{ pageIndex: 0, objectId: "t", kind: "fieldHex" }]);
+  });
+
   it("exports as before where it holds no variable", () => {
     expect(zplOf([obj("text", "t", { content: "a^b" })])).toContain("^FH_^FDa_5Eb^FS");
   });
@@ -507,10 +512,16 @@ describe("a clock in a placeholder export", () => {
     expect(refusalsOf(objects, { pattern: "{<[(?*x" })).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
   });
 
-  it("is refused with the same kind where the clock fields alone leave no character free", () => {
-    const full = obj("text", "t", { content: "«clock:H» %{#=<>[]()!?$&/+-" });
+  it("is refused with the same kind where the data of the field leaves its clock no character", () => {
+    const full = obj("text", "t", { content: "«clock:H» %$*+=" });
     expect(generateMultiPageZPL(label, [{ objects: [full] }], [lot, sku])).not.toContain("^FC");
     expect(refusalsOf([full, obj("text", "u", { content: "«lot»" }, { y: 90 })])).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
+  });
+
+  it("is refused at no field with a clock beside the one whose data leaves its clock no character", () => {
+    const full = obj("text", "t", { content: "«clock:H» %$*+=" });
+    const objects = [full, obj("text", "c", { content: "«clock:Y»" }, { y: 60 }), obj("text", "u", { content: "«lot»" }, { y: 90 })];
+    expect(refusalsOf(objects)).toEqual([{ pageIndex: 0, objectId: "t", kind: "clockUnarmed" }]);
   });
 
   it.each(["%*%", "{*}", "#*#"])("arms the clock with characters outside the pattern %j", (pattern) => {

@@ -1,7 +1,11 @@
 import type { Variable } from './Variable';
 import type { LabelConfig } from './LabelConfig';
 import type { LabelObjectBase } from './LabelObject';
+import type { FdForm } from './ObjectType';
 import type { HostPlaceholderPattern } from '../lib/hostPlaceholder';
+
+/** The form each slot writes its value in, by slot number. */
+export type SlotWrites = ReadonlyMap<number, FdForm>;
 
 export interface TransformContext {
   /** Konva scaleX from the transform end. */
@@ -29,10 +33,8 @@ export interface ZplEmitContext {
   label: LabelConfig;
   /** Bound field emits `^FN{n}^FD{default}^FS`. */
   variables?: readonly Variable[];
-  /** ^FE delimiter; default `#`. */
+  /** The ^FE character the fields of the page share. Absent where their data leaves none free. */
   embedChar?: string;
-  /** ^FC chars; defaults `% { #`. */
-  clockChars?: { date: string; time: string; tertiary: string };
   /** ^FN slots a plain ^BC single-bind must emit RAW (chip-resolved only):
    *  the slot is shared, so the Code 128 escape would corrupt co-consumers. */
   rawFdFns?: ReadonlySet<number>;
@@ -40,6 +42,10 @@ export interface ZplEmitContext {
    *  for them or the template data wins, for placed fields and ^FE embeds
    *  alike (ZD230-measured, #407; Labelary cannot referee the embed case). */
   bareFnSlots?: ReadonlySet<number>;
+  /** How a slot writes its value where a plan gives it one form. */
+  slotWrites?: SlotWrites;
+  /** The variables, by number, that hold finished field data for a block no recall fills. */
+  plainFields?: ReadonlySet<number>;
   /** A placeholder export: every variable goes out as this pattern around its name in a plain ^FD. */
   placeholderExport?: { pattern: HostPlaceholderPattern };
   /** The generator supplies printerAnchoredX here because the measuring kernel imports the registry. */
@@ -55,7 +61,12 @@ export interface FieldData {
   transform?: (payload: string) => string;
   /** Only a type with controlChars turns a control-key marker into its byte. Elsewhere the marker stays text. */
   resolveCtrl?: boolean;
+  /** The ^FE character the leaf kept from its source. */
+  embedChar: string | undefined;
 }
+
+/** What field data is made of: the props of a leaf and the ^FE character it kept. */
+export type FieldSource<P> = Pick<LabelObjectBase, 'embedChar'> & { props: P };
 
 /** The prop slice HRI formatters may read. */
 export interface HriFormatProps {

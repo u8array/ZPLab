@@ -115,7 +115,7 @@ function fnDefaultCandidate(
     // Resolve the hook against THIS leaf: an optional encoder (plain ^BX) has
     // none, and its wire form is the slot value.
     if (leafContent !== undefined && leafContent !== varDefault
-        && getEntry(leaf.type)?.fdTransform?.(leaf)) {
+        && getEntry(leaf.type)?.fdForm?.(leaf)) {
       return { value: leafContent, decoded: true };
     }
   }
@@ -161,7 +161,9 @@ export function createCloseField(
     // The ^FX hint is untrusted: reject marker-unsafe / reserved names (e.g.
     // `clock:Y`, `sku»oops`) so the content-marker model stays consistent.
     const hinted = variableNameFromComment(commentHint);
-    const base = hinted && isValidVariableName(hinted) ? hinted : defaultVariableName(fnNumber);
+    const named = hinted !== null && isValidVariableName(hinted) ? hinted : undefined;
+    if (named !== undefined) s.fnNames.set(fnNumber, named);
+    const base = named ?? defaultVariableName(fnNumber);
     const v: Variable = {
       id: newId(),
       name: claimVariableName(s, base),
@@ -172,6 +174,7 @@ export function createCloseField(
     return v;
   };
 
+  const embedded = new Set<number>();
   // Bootstrap Variables for FNs referenced by embeds before marker substitution.
   const applyFnEmbeds = (payload: string): string => {
     // Closed `<e><n><e>` only; a naked `<e><digits>` would dangle phantom Variables.
@@ -192,7 +195,10 @@ export function createCloseField(
       seen.add(n);
     }
     if (seen.size === 0) return payload;
-    for (const n of seen) upsertVariable(n, "");
+    for (const n of seen) {
+      embedded.add(n);
+      upsertVariable(n, "");
+    }
     // Same per-format scope as the lookup: embeds reference this page's slots.
     const fnToName = new Map(
       variables.slice(s.varScopeStart).map((v) => [v.fnNumber, v.name]),
@@ -205,15 +211,20 @@ export function createCloseField(
   // ^FO/^FT z rides onto the leaf like the graphics handlers do; L is implicit.
   const pushLeaf = (o: LabelObject) => {
     if (s.field.justify === "R") o.fieldJustify = "R";
+    // The writer picks its own ^FE character, so a field keeps the one its embeds were read with.
+    if (embedded.size > 0) o.embedChar = s.format.embedChar;
     s.anchorById.set(o.id, [s.field.x, s.field.y]);
     objects.push(o);
   };
 
   const flushField = () => {
+    embedded.clear();
+    s.fieldSlots = undefined;
     // ZD230-measured: a positioned ^FN without a font command prints in the ^CF default font. Only a
     // field parked off-label is the declaration the generator hides there.
     if (!s.field.fieldType && s.comment.fnNumber !== null && s.field.openedAt !== null
         && s.field.x < PARKED_FIELD_MIN_DOTS && s.field.y < PARKED_FIELD_MIN_DOTS) openDefaultText(s.field, s.defaults);
+    const filled = s.field.pendingFD !== null && s.field.pendingFD !== "";
     if (slotAdoptsEmptyFd(s)) {
       s.field.pendingFD = "";
     }
@@ -237,6 +248,10 @@ export function createCloseField(
           if (recallValue === undefined && s.field.pendingHexControl) s.declaredHexControl.set(s.comment.fnNumber, s.field.pendingHexControl);
         }
         s.declaredFns.add(s.comment.fnNumber);
+        if (s.recall === null) {
+          s.bareFns.add(s.comment.fnNumber);
+          if (own) s.filledFns.add(s.comment.fnNumber);
+        }
         s.comment.fnNumber = null;
         s.comment.fnComment = undefined;
       }
@@ -261,7 +276,7 @@ export function createCloseField(
     // Control bytes chip-tokenise only where the symbology can encode them,
     // and never in GS1 mode: there a raw GS is the AI separator the GS1
     // normalisation in the type cases below must still see. Text keeps raw
-    // newlines (^FB); other types keep the bytes for the suspicious preflight.
+    // newlines; other types keep the bytes for the suspicious preflight.
     const gs1Field = bcIsGs1(s.field) || (s.field.dmQuality === 200 && !!s.field.dmEscape);
     // ^FN defaults are excluded: their escape depends on slot exclusivity,
     // which only the page-close pass knows (normalizeCode128PlainDefaults).
@@ -747,6 +762,9 @@ export function createCloseField(
     const lastSerialisable = !!justPushed && !lastGs1
       && !!getEntry(justPushed.type)?.serialisable;
     if (s.field.snPending && lastGs1) notePartial(s.result, `^${s.field.snMode}`);
+
+    const fn = s.comment.fnNumber;
+    if (fn !== null || embedded.size > 0) s.fieldSlots = { ...(fn !== null ? { fn, ...(filled ? { filled: true as const } : {}) } : {}), ...(embedded.size > 0 ? { embeds: [...embedded] } : {}) };
 
     // Bind pending ^FN slot; existing Variable for same fnNumber is reused.
     if (s.comment.fnNumber !== null) {

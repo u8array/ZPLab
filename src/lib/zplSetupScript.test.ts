@@ -51,6 +51,20 @@ describe("generateSetupScript — output shape", () => {
     expect(generateSetupScript(base, formats)).toBe(formats[0]);
   });
 
+  it("stores a QR code and a text field on one variable in the slot layout of the page", () => {
+    const label = { widthMm: 50, heightMm: 30, dpmm: 8 };
+    const tag = { id: "v", name: "tag", fnNumber: 1, defaultValue: "" };
+    const objects = [
+      { id: "q", type: "qrcode", x: 10, y: 80, rotation: 0, props: { content: "«tag»", magnification: 4, errorCorrection: "M", model: 2, rotation: "N" } },
+      { id: "t", type: "text", x: 10, y: 10, rotation: 0, props: { content: "«tag»", fontHeight: 30, fontWidth: 0, rotation: "N" } },
+    ] as never;
+    const page = { objects, storedFormatPath: "E:A.ZPL", storedFormatDelivery: "setup" as const };
+    const [format = ""] = setupFormatBlocks(label, [{ ...page, storedFormatSlots: "forms" }], [tag]);
+    expect(format.match(/\^FN\d+\^FS/g)).toEqual(["^FN2001^FS", "^FN1^FS"]);
+    const [shared = ""] = setupFormatBlocks(label, [page], [tag]);
+    expect(shared.match(/\^FN\d+\^FS/g)).toEqual(["^FN1^FS", "^FN1^FS"]);
+  });
+
   it("emits tilde-prefix commands standalone (no wrapper block) with 3-digit ~TA padding", () => {
     // ~TA requires 3-digit magnitude per spec; firmware silently
     // ignores shorter forms ("~TA10" is dropped, "~TA010" is honored).

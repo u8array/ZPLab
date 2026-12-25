@@ -50,6 +50,7 @@ export function classifyField<V extends Variable>(
   // Known variable refs only; clock markers and orphan names resolve to nothing
   // here (clock is emitted via ^FC, an orphan stays literal).
   const names = extractTemplateRefs(content);
+  if (names.length === 0) return { kind: "literal" };
   const byName = new Map(variables.map((v) => [v.name, v]));
   const refs: V[] = [];
   const seen = new Set<string>();
@@ -60,7 +61,17 @@ export function classifyField<V extends Variable>(
       refs.push(v);
     }
   }
-  return names.length > 0 ? { kind: "template", refs } : { kind: "literal" };
+  return { kind: "template", refs };
+}
+
+/** The single-bind rule of classifyField, over one index of the names. */
+export function singleBinds<V extends Variable>(variables: readonly V[]): (content: string) => V | undefined {
+  const byName = new Map<string, V>();
+  for (const v of variables) if (!byName.has(v.name)) byName.set(v.name, v);
+  return (content) => {
+    const name = SINGLE_MARKER_RE.exec(content)?.[1];
+    return name === undefined ? undefined : byName.get(name);
+  };
 }
 
 /** Drives the always-visible mode badge. */

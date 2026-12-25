@@ -1,12 +1,16 @@
 import { code128Mode, planCode128Fd } from '../lib/code128Plan';
-import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import { hasTemplateMarkers } from '../lib/fnTemplate';
+import { hasClockMarkers } from '../lib/fcTemplate';
+import type { HostPlaceholderPattern } from '../lib/hostPlaceholder';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
-import type { CtrlParity } from '../lib/markerResolve';
-import { withChipPass } from './zplHelpers';
+import type { ClockResolveCtx, CtrlParity } from '../lib/markerResolve';
+import { lacksClockChars, lacksEmbedChar, withChipPass } from './zplHelpers';
+import type { LabelConfig } from '../types/LabelConfig';
 import type { Variable } from '../types/Variable';
+import { rotatedQrGraphic } from '../lib/qrGraphic';
 
 export type { LeafObject, LeafType } from './leafObject';
 
@@ -155,7 +159,7 @@ export function usesPlainCode128Escape(
   return entry?.ctrlNeedsOwnEscape === true && code128Mode(props) === "N";
 }
 
-/** A template's payload as its field emits it, for the embed and clock picks. They must see every character the wire grammar adds. */
+/** A template's payload as its field emits it, for the embed pick of a page. The pick must see every character the wire grammar adds. */
 export function emittedTemplatePayload(leaf: { type: string; props?: object }, content: string, variables: readonly Variable[]): string {
   if (usesPlainCode128Escape(getEntry(leaf.type), leaf.props)) return planCode128Fd(content, 'template').fd;
   return leaf.type === 'gs1databar' ? databarTemplateFd({ ...(leaf.props as Gs1DatabarProps), content }, variables) : content;
@@ -193,11 +197,62 @@ export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: num
   return rowSerialProps(leaf.props, rowSeedOf(leaf), labelIndex, labelCount);
 }
 
-/** fdFieldFor's single-bind transform for a leaf's own entry, so recall and emit agree.
- *  The parser keeps reading `fdTransform` raw, since its question is whether an encoder exists. */
-export function loneBindFdTransform(obj: LeafObject): ((payload: string) => string) | undefined {
-  const wire = getEntry(obj.type)?.fdTransform?.(obj);
-  return objectResolvesCtrl(obj) ? withChipPass(wire) : wire;
+/** Whether the data of a mixed field leaves it no character to arm ^FE with, so its markers print as typed. */
+export function embedsUnarmed(leaf: LeafObject, variables: readonly Variable[]): boolean {
+  const content = (leaf.props as { content?: unknown }).content;
+  if (typeof content !== "string" || !hasTemplateMarkers(content)) return false;
+  const judged = unarmedOf.get(leaf);
+  if (judged?.variables === variables) return judged.unarmed;
+  // Field data reads the label for the clock of a rotated QR code alone.
+  const data = getEntry(leaf.type)?.fieldData(leaf as never, { label: {} as LabelConfig, variables });
+  const unarmed = data !== undefined && lacksEmbedChar(data, variables);
+  unarmedOf.set(leaf, { variables, unarmed });
+  return unarmed;
+}
+
+/** The value findings ask every leaf several times, and each answer recomputes the field data of the leaf. */
+const unarmedOf = new WeakMap<LeafObject, { variables: readonly Variable[]; unarmed: boolean }>();
+
+/** Whether the data of a field leaves a clock no ^FC character, so its clock markers print as typed. */
+export function clocksUnarmed(leaf: LeafObject, variables: readonly Variable[], pattern?: HostPlaceholderPattern): boolean {
+  const content = (leaf.props as { content?: unknown }).content;
+  if (typeof content !== "string" || !hasClockMarkers(content)) return false;
+  const data = getEntry(leaf.type)?.fieldData(leaf as never, { label: {} as LabelConfig, variables });
+  return data !== undefined && lacksClockChars(data, pattern);
+}
+
+/** Whether the leaf writes its content as field data. A counter sends its seed with ^SN or ^SF, and a rotated QR code is drawn as a graphic. */
+export function writesField(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
+  return getEntry(leaf.type)?.serialSeedOf?.(leaf.props) === undefined && !rotatedQrGraphic(leaf, variables, clock);
+}
+
+/** Whether the leaf takes a slot for a variable it names. A mixed field that finds no ^FE character takes one only through the bytes of its source. */
+export function takesSlot(leaf: LeafObject, variables: readonly Variable[], clock?: ClockResolveCtx): boolean {
+  return writesField(leaf, variables, clock) && (leaf.embedChar !== undefined || !embedsUnarmed(leaf, variables));
+}
+
+export const RAW_FORM = "raw";
+
+const withChips = (key: string): string => `ctrl+${key}`;
+
+export const BYTES_FORM = withChips(RAW_FORM);
+
+export const RAW_FD_FORM: FdForm = { key: RAW_FORM, write: (payload) => payload };
+const BYTES: FdForm = { key: BYTES_FORM, write: withChipPass() };
+
+/** The form a lone bind of this leaf writes into its slot, the one fdFieldFor writes. */
+export function loneBindForm(obj: LeafObject): FdForm {
+  const own = getEntry(obj.type)?.fdForm?.(obj);
+  if (objectResolvesCtrl(obj)) return { key: withChips(own?.key ?? RAW_FORM), write: withChipPass(own?.write) };
+  return own ?? RAW_FD_FORM;
+}
+
+/** The form a ^FE embed of this leaf reads its slot in, the one its field applies to merged data.
+ *  A type that keeps control bytes reads the bytes form where `loneKeys` holds it, and the raw form otherwise. */
+export function embedForm(obj: LeafObject, loneKeys: ReadonlySet<string>): FdForm {
+  const own = getEntry(obj.type)?.embedForm?.(obj);
+  if (own) return own;
+  return ctrlParityFor(obj) === "byte" && loneKeys.has(BYTES_FORM) ? BYTES : RAW_FD_FORM;
 }
 
 /** {@link objectResolvesCtrl} refined by how the byte survives to the symbol,

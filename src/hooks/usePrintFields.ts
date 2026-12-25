@@ -4,7 +4,7 @@ import { writesCurrentPageOnly } from "../lib/outputPages";
 import { printEncodeIssue } from "../lib/printEncode";
 import { enterVerdict, NO_ENTER_MEMORY, withoutStop, type EnterMemory } from "../lib/printEnter";
 import { printFields, type PrintField } from "../lib/printFields";
-import { selectRenderPrintVariables, useLabelStore } from "../store/labelStore";
+import { selectEffectivePreviewProvider, selectRenderPrintVariables, useLabelStore } from "../store/labelStore";
 
 export function usePrintFields(route: OutputRoute): readonly PrintField[] {
   const label = useLabelStore((s) => s.label);
@@ -14,8 +14,9 @@ export function usePrintFields(route: OutputRoute): readonly PrintField[] {
   const dataset = useLabelStore((s) => s.dataset);
   const columnMapping = useLabelStore((s) => s.columnMapping);
   const printed = useLabelStore(selectRenderPrintVariables);
+  const renderer = useLabelStore(selectEffectivePreviewProvider);
   const currentPageOnly = useLabelStore((s) => writesCurrentPageOnly(s, route));
-  return printFields({ label, pages, currentPageIndex, variables, dataset, columnMapping }, printed, route, currentPageOnly, printEncodeIssue);
+  return printFields({ label, pages, currentPageIndex, variables, dataset, columnMapping }, printed, route, renderer, currentPageOnly, printEncodeIssue);
 }
 
 interface PrintWrites {
@@ -35,7 +36,7 @@ export function usePrintWrites(route: OutputRoute): PrintWrites {
   const enter = (id: string, value: string) => {
     useLabelStore.getState().setTypedValue(id, value);
     const s = useLabelStore.getState();
-    const fields = printFields(s, selectRenderPrintVariables(s), route, writesCurrentPageOnly(s, route), printEncodeIssue);
+    const fields = printFields(s, selectRenderPrintVariables(s), route, selectEffectivePreviewProvider(s), writesCurrentPageOnly(s, route), printEncodeIssue);
     const field = fields.find((f) => f.variable.id === id);
     // The stop is kept under the value that prints, which the field shows from then on.
     const verdict = enterVerdict(memoryOf(id), field?.variable.defaultValue ?? value, field?.findings ?? []);

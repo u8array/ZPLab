@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { contestedFormatKeys, formatDelivery, recallOnlyPath, recallWayIssue } from "./storedFormat";
+import type { Page } from "../types/Group";
+import { contestedFormatKeys, formatDelivery, formsTakeOwnSlots, recallOnlyPath, recallWayIssue, withOwnFormSlots, withStoredFormatPath } from "./storedFormat";
 
 describe("storedFormat", () => {
   it("recalls only a chosen way on a name ^XF can read", () => {
@@ -16,6 +17,32 @@ describe("storedFormat", () => {
     const contested = { storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "setup" as const };
     expect(recallWayIssue(contested, [contested, { storedFormatPath: "e:job.zpl" }])).toBe("contested");
     expect(formatDelivery(contested)).toBe("setup");
+  });
+
+  it("gives a page the layout of forms with its first path, keeps it through a rename and drops it with the path", () => {
+    const named = withStoredFormatPath({ objects: [] }, "E:JOB.ZPL");
+    expect(named).toEqual({ objects: [], storedFormatPath: "E:JOB.ZPL", storedFormatSlots: "forms" });
+    expect(withStoredFormatPath(named, "E:NEW.ZPL")).toEqual({ objects: [], storedFormatPath: "E:NEW.ZPL", storedFormatSlots: "forms" });
+    const older: Page = { objects: [], storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "setup" };
+    expect(withStoredFormatPath(older, "E:NEW.ZPL")).toEqual({ objects: [], storedFormatPath: "E:NEW.ZPL", storedFormatDelivery: "setup" });
+    expect(withStoredFormatPath(older, "E:JOB.ZPL")).toBe(older);
+    expect(withStoredFormatPath({ ...named, storedFormatDelivery: "printer" }, undefined)).toEqual({ objects: [] });
+  });
+
+  it("moves a page that stores a format to the layout of forms and keeps its delivery", () => {
+    const older: Page = { objects: [], storedFormatPath: "E:JOB.ZPL", storedFormatDelivery: "setup" };
+    const formed = withOwnFormSlots(older);
+    expect(formed).toEqual({ ...older, storedFormatSlots: "forms" });
+    expect(withOwnFormSlots(formed)).toBe(formed);
+    const plain: Page = { objects: [] };
+    expect(withOwnFormSlots(plain)).toBe(plain);
+  });
+
+  it("gives each form its slot where the page says so or where ^XF cannot read the name", () => {
+    expect(formsTakeOwnSlots({ storedFormatPath: "E:JOB.ZPL" })).toBe(false);
+    expect(formsTakeOwnSlots({ storedFormatPath: "E:JOB.ZPL", storedFormatSlots: "forms" })).toBe(true);
+    expect(formsTakeOwnSlots({})).toBe(true);
+    expect(formsTakeOwnSlots({ storedFormatPath: "E:VERYLONGNAME12.ZPL" })).toBe(true);
   });
 
   it("names the printer files more than one page stores under, however each page spells them", () => {

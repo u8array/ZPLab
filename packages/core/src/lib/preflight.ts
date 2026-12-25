@@ -1,4 +1,4 @@
-import { asEmitted, emittedTemplatePayload, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, clocksUnarmed, embedsUnarmed, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
   barBoxDots,
   boundsAreApprox,
@@ -16,21 +16,23 @@ import { suspiciousCharDetail } from "./suspiciousChars";
 import { escapeGs1FdValue, GS1_DATABAR_FNC1, GS1_GS, gs1SeparatorFollows, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, typedSegmentValue, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
 import { DATAMATRIX_FD_ESCAPE, typedGs1ToDataMatrixFd } from "./dataMatrixFd";
 import { gs1CarrierFor, planGs1Fd } from "./gs1Plan";
-import { extractTemplateRefs, hasTemplateMarkers, pickEmbedChar } from "./fnTemplate";
-import { hasClockMarkers, pickClockChars } from "./fcTemplate";
+import { extractTemplateRefs, hasTemplateMarkers } from "./fnTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
 import { isLoneMarker, markerOf, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
-import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
+import { boundColumnIndex, getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
-import { slotEncodingConflicts } from "./slotConflicts";
+import { pageSlotConflicts, textMisreads, type TextMisread } from "./slotConflicts";
+import { emptyEmbedRefs } from "./embedEmpty";
+import type { SentValues } from "./sentValues";
 import { isPrintedBlank } from "./zebraTextLayout";
-import { resolveTextMode } from "../registry/text";
 import { fieldPayload, needsFieldHex } from "../registry/zplHelpers";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import type { ColumnMapping, Variable } from "../types/Variable";
+import type { PageLabel } from "../types/LabelConfig";
+import type { PageJob } from "./zplGenerator";
 import type { Unit } from "./units";
 import { designIdOf, exportableCopies, isRepeatCopy } from "./repeatCopyId";
 import type { PrintedRow } from "./repeatCopies";
@@ -58,18 +60,25 @@ export function suppressPristineEmpty(
   return findings.filter((f) => f.kind !== "emptyContent" || !pristine.has(f.objectId));
 }
 
+/** An image of the label: `rendered` from ZPL that holds every value in its field, `captured` from the canvas. */
+export type OutputImage = "rendered" | "captured";
+
 interface MarkerValueDeps {
+  label: PageLabel;
+  /** The job the findings are for, every job of the page where unset. */
+  job?: PageJob;
   variables: readonly Variable[];
   dataset: { headers: readonly string[]; rows: readonly (readonly string[])[] } | null;
   columnMapping: ColumnMapping | null;
   slotless?: boolean;
+  image?: OutputImage;
 }
 
 // Per-leaf cache: the row-walk over a large CSV must not rerun every render.
 // The key holds the variables the leaf reads and the records a print reads, so a typed value does not invalidate it.
 const markerValueCache = new WeakMap<
   LeafObject,
-  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
+  Omit<MarkerValueDeps, "variables" | "label" | "job"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
 >();
 
 /** A # in a value of a ^BR field. No escape exists, so the value ships as written and the finding names it. */
@@ -80,6 +89,9 @@ const databarFnc1InValue = (type: string, ai: string, value: string): string | n
 
 const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
   a === b || (!!a && !!b && (Object.keys({ ...a, ...b }) as (keyof Variable)[]).every((key) => a[key] === b[key]));
+
+const encodedDifferently = (names: string): string =>
+  `${names} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`;
 
 const invocationMessage = (names: string) =>
   `">" before an invocation character in ${names} prints as a barcode invocation, not text`;
@@ -92,6 +104,13 @@ const quotedChar = (char: string): string =>
 
 const shownChars = (chars: readonly string[]): string =>
   chars.slice(0, HOST_ESCAPE_SHOWN).map(quotedChar).join(", ") + (chars.length > HOST_ESCAPE_SHOWN ? ", …" : "");
+
+/** The warning detail for a misread text field. */
+function misreadDetail({ kind, names, chars }: TextMisread): string {
+  const read = names.join(", ");
+  if (kind === "foreign") return encodedDifferently(read);
+  return kind === "cut" ? `${shownChars(chars)} in ${read} ends the text early` : `${shownChars(chars)} in ${read} breaks the ^${kind.toUpperCase()} block`;
+}
 
 const AI_OR_STRAY = /\(\d{2,4}\)|[() ]/g;
 
@@ -215,7 +234,7 @@ export function markerValueFindings(
   deps: MarkerValueDeps,
 ): PreflightFinding[] {
   const out: PreflightFinding[] = [];
-  const finding = (leaf: LeafObject, kind: "markerValueUnsafe" | "gs1ValueInvalid" | "markerArmFailed", detail?: string): PreflightFinding => ({
+  const finding = (leaf: LeafObject, kind: "markerValueUnsafe" | "gs1ValueInvalid" | "markerArmFailed" | "embedSlotEmpty", detail?: string): PreflightFinding => ({
     objectId: leaf.id,
     kind,
     severity: PREFLIGHT_SEVERITY[kind],
@@ -229,12 +248,7 @@ export function markerValueFindings(
     const leafEntry = getEntry(leaf.type);
     const gs1Data = isGs1Active(leafEntry, leaf.props);
     const typed = !gs1Data && !!leafEntry?.typedContent;
-    const blockMode =
-      !gs1Data && !typed && leaf.type === "text"
-        ? resolveTextMode(leaf.props as Parameters<typeof resolveTextMode>[0])
-        : null;
-    const blockHazard = deps.slotless ? null : blockMode === "tb" ? "<" : blockMode === "fb" ? "\\" : null;
-    if (!gs1Data && !typed && !blockHazard) continue;
+    if (!gs1Data && !typed) continue;
     // A typed payload decodes its fields, so the refs must include the names inside them.
     const parsed = typed ? parseContent(content) : null;
     const refs = [content, ...Object.values(parsed?.fields ?? {})].flatMap(extractTemplateRefs).map((name) => byName.get(name));
@@ -338,26 +352,6 @@ export function markerValueFindings(
         const shown = rows.slice(0, 5).join(", ") + (rows.length > 5 ? ", …" : "");
         findings.push(finding(leaf, "markerValueUnsafe", rows[0] === 0 ? "incomplete with defaults" : `incomplete rows: ${shown}`));
       }
-    } else if (blockHazard && !isLoneMarker(content)) {
-      // ^TB/^FB run their block escaping over literals at emit and over
-      // single-bind values via encodeDefault/fdTransform, but a TEMPLATE slot
-      // value is inserted raw at print, where a block-control char corrupts
-      // the block. Shared ^FN slots make per-use escaping impossible, so warn.
-      const dirty: string[] = [];
-      for (const name of new Set(extractTemplateRefs(content))) {
-        const v = byName.get(name);
-        if (!v) continue;
-        if (variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping).some((val) => val.includes(blockHazard))) {
-          dirty.push(v.name);
-        }
-      }
-      if (dirty.length > 0) {
-        findings.push(finding(
-          leaf,
-          "markerValueUnsafe",
-          `"${blockHazard}" in ${dirty.join(", ")} breaks the ^${blockMode === "tb" ? "TB" : "FB"} block`,
-        ));
-      }
     }
     markerValueCache.set(leaf, { refs, perPrint, dataset: deps.dataset, columnMapping: deps.columnMapping, findings });
     out.push(...findings);
@@ -368,17 +362,20 @@ export function markerValueFindings(
   // One CSV row-walk per variable per run, not per warning channel. The dirty
   // predicates get chip-RESOLVED values (their plans see bytes); the encoding
   // comparison gets RAW values (the emit transforms unresolved defaults).
-  const subsCache = new Map<string, { raw: string[]; resolved: string[] }>();
+  const subsCache = new Map<string, { raw: string[]; cells: string[]; resolved?: string[] }>();
   const subsOf = (v: Variable) => {
     let subs = subsCache.get(v.id);
     if (!subs) {
       const raw = variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping);
-      subs = { raw, resolved: raw.map(resolveControlMarkers) };
+      subs = { raw, cells: raw.slice(1) };
       subsCache.set(v.id, subs);
     }
     return subs;
   };
-  const substitutionsOf = (v: Variable): string[] => subsOf(v).resolved;
+  const substitutionsOf = (v: Variable): string[] => {
+    const subs = subsOf(v);
+    return (subs.resolved ??= subs.raw.map(resolveControlMarkers));
+  };
   const slotValueWarnings = (
     slots: Set<number>,
     leafPred: (leaf: LeafObject) => boolean,
@@ -407,6 +404,9 @@ export function markerValueFindings(
   const buckets = fnConsumerBuckets(leaves, deps.variables);
   // A placeholder export has no slot, so its values are judged per field.
   const slots = !deps.slotless;
+  const cellsOf = (v: Variable) => (boundColumnIndex(v, deps.dataset, deps.columnMapping) === -1 ? undefined : subsOf(v).cells);
+  const records = deps.dataset?.rows.length ?? 0;
+  const sent: SentValues = { cellsOf, fullPrints: Math.floor(records / perPrint), shortLabels: records % perPrint };
   if (!slots) out.push(...hostValueFindings(leaves, deps.variables));
   if (slots) {
     slotValueWarnings(
@@ -434,14 +434,20 @@ export function markerValueFindings(
       (val) => planHasLoss(planCode128Fd(val, "sharedRaw"), "controlBytesDropped"),
       c0Message,
     );
-    // No value predicate: divergence is already decided per value in slotEncodingConflicts.
-    const conflicts = slotEncodingConflicts(leaves, deps.variables, (v) => subsOf(v).raw, buckets);
-    slotValueWarnings(
-      conflicts.fns,
-      (leaf) => conflicts.consumerIds.has(leaf.id),
-      () => true,
-      (names) => `${names} is bound by fields that encode it differently: every consumer prints the encoding of the field that emits the slot`,
-    );
+    const conflicts = pageSlotConflicts(deps.label, leaves, deps.variables, (v) => subsOf(v).raw, deps.job, buckets);
+    // A capture draws every value as typed, so no text field is misread. An image rendered from ZPL holds every value in the field that prints it.
+    const misreads = deps.image === "captured" ? new Map<string, TextMisread[]>() : textMisreads(deps.label, leaves, deps.variables, sent, deps.job, deps.image === "rendered");
+    for (const leaf of leaves) {
+      // A text field is named only where it prints another text, so the conflict of its slot does not name it.
+      if (leaf.type === "text") {
+        for (const misread of misreads.get(leaf.id) ?? []) out.push(finding(leaf, "markerValueUnsafe", misreadDetail(misread)));
+        continue;
+      }
+      const conflicted = conflicts.get(leaf.id);
+      if (!conflicted) continue;
+      const names = [...new Set(extractTemplateRefs(getObjectStringContent(leaf) ?? ""))].filter((name) => conflicted.has(name));
+      out.push(finding(leaf, "markerValueUnsafe", encodedDifferently(names.join(", "))));
+    }
   }
   // Exclusive slots: a lone bind is a whole ^FD (invocation form covers
   // control bytes AND protects `>`+invocation sequences by encoding them);
@@ -476,30 +482,21 @@ export function markerValueFindings(
       c0Message,
     );
   }
-  // Exhausted ^FC/^FE candidate sets arm nothing at export: markers ship as
-  // literal text. Mirror planTemplateHeader's scan exactly (skip only KNOWN
-  // single-binds; include the chars the plain-^BC escape injects).
   const inScan = (c: string) => classifyField(c, deps.variables).kind !== "single";
-  // Chips-only payloads arm no ^FE, so they neither constrain nor warn.
+  // Chips-only payloads arm no ^FE, so they do not warn.
   const armsFe = (c: string) => hasTemplateMarkers(resolveControlMarkers(c));
-  const clockPayloads: string[] = [];
-  const templatePayloads: string[] = [];
+  if (slots) {
+    const empty = emptyEmbedRefs(deps.label, leaves, deps.variables, sent, deps.job);
+    for (const leaf of leaves) {
+      const names = empty.get(leaf.id);
+      if (names) out.push(finding(leaf, "embedSlotEmpty", [...names].join(", ")));
+    }
+  }
   for (const leaf of leaves) {
     const c = getObjectStringContent(leaf);
     if (c === undefined || !inScan(c)) continue;
-    const scan = emittedTemplatePayload(leaf, c, deps.variables);
-    if (armsFe(c)) templatePayloads.push(scan);
-    if (hasClockMarkers(c)) clockPayloads.push(scan);
-  }
-  const embedsDead = slots && templatePayloads.length > 0 && pickEmbedChar(templatePayloads) === null;
-  const clocksDead = clockPayloads.length > 0 && pickClockChars(clockPayloads) === null;
-  if (embedsDead || clocksDead) {
-    for (const leaf of leaves) {
-      const c = getObjectStringContent(leaf);
-      if (c === undefined || !inScan(c)) continue;
-      if ((embedsDead && armsFe(c)) || (clocksDead && hasClockMarkers(c))) {
-        out.push(finding(leaf, "markerArmFailed"));
-      }
+    if ((slots && armsFe(c) && embedsUnarmed(leaf, deps.variables)) || clocksUnarmed(leaf, deps.variables)) {
+      out.push(finding(leaf, "markerArmFailed"));
     }
   }
   return out;

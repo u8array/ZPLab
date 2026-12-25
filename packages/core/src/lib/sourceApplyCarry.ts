@@ -1,9 +1,12 @@
 import { exportableLeaves, isGroup, pageLabelConfig, walkExportOrder, walkObjects, type ExportStep, type LabelObject, type Page } from "../types/Group";
 import type { LabelConfig } from "../types/LabelConfig";
-import { matchVariablesByFn, uniqueVariableName, type Variable } from "../types/Variable";
+import { formSlotOf, matchVariablesByFn, uniqueVariableName, type Variable } from "../types/Variable";
 import type { PageSource } from "./zplParser/types";
 import type { OverlayFrame } from "./zplOverlay/overlay";
-import { generateMultiPageZplWithMap, shiftIntoFrame, type EmitSpan } from "./zplGenerator";
+import { generateMultiPageZplWithMap, shiftIntoFrame, storedFormatSlotVariables, type EmitSpan } from "./zplGenerator";
+import { contestedFormatKeys, namedFormatPath } from "./storedFormat";
+import { storageKey } from "./storagePath";
+import type { StoredFormSlots } from "./zplImportService";
 import { rewriteTemplateMarkersMap } from "./templateObjects";
 import { extractTemplateRefs } from "./fnTemplate";
 import { getObjectStringContent } from "./variableBinding";
@@ -93,6 +96,19 @@ function canonicalBytes(ctx: Ctx, page: Page, object: LabelObject, variables: re
   const { text, spans } = generateMultiPageZplWithMap(ctx.importedLabel, [{ ...page, overlay: undefined, objects: [unframed] }], variables);
   const span = spans[0];
   return span === undefined ? undefined : text.slice(fieldStart(text, span), span.end);
+}
+
+/** The form slots the design stores under each name. A name two pages store under proves none. */
+export function storedFormSlots(current: CarryInput["current"]): StoredFormSlots {
+  const contested = contestedFormatKeys(current.pages);
+  const stored = new Map<string, ReadonlySet<number>>();
+  for (const page of current.pages) {
+    const path = namedFormatPath(page);
+    if (path === undefined || page.storedFormatSlots !== "forms" || contested.has(storageKey(path))) continue;
+    const slots = storedFormatSlotVariables(pageLabelConfig(current.label, page), page.objects, current.variables).map((v) => v.fnNumber);
+    stored.set(storageKey(path), new Set(slots.filter((slot) => formSlotOf(slot) !== null)));
+  }
+  return stored;
 }
 
 /** A printing object whose field line survived keeps its editor state; the parse

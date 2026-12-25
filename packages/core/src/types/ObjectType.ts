@@ -13,6 +13,14 @@ export interface NormalizeChangesCtx {
   label?: DeviceFontLabel;
 }
 
+export interface FdForm {
+  /** Equal keys write equal bytes. */
+  key: string;
+  write: (payload: string) => string;
+  /** The payload `write` made the data from, where the form has an inverse. */
+  read?: (data: string) => string;
+}
+
 /** Domain half of a registry entry: emits ZPL, no React deps. */
 export interface ObjectTypeCore<P extends object = object> {
   label: string;
@@ -108,13 +116,10 @@ export interface ObjectTypeCore<P extends object = object> {
     props: P,
   ) => { rows: number; gapDots: number };
   toZPL: (obj: LabelObjectBase & { props: P }, ctx?: ZplEmitContext) => string;
-  /** Optional ^FD payload transform (QR `{ec}A,` prefix, UPC-E compaction, GS1
-   *  FNC1 escaping). Returned per object so the single emit AND the CSV batch
-   *  ^FN override apply the same transform through loneBindFdTransform. Undefined
-   *  when none applies. */
-  fdTransform?: (
-    obj: LabelObjectBase & { props: P },
-  ) => ((payload: string) => string) | undefined;
+  /** How the type writes this object's field data where it reshapes it. Undefined where the data goes out as it is. */
+  fdForm?: (obj: LabelObjectBase & { props: P }) => FdForm | undefined;
+  /** The form the printer applies to data a ^FE embed merges into this object's field. */
+  embedForm?: (obj: LabelObjectBase & { props: P }) => FdForm | undefined;
   /** Props that constrain each other (^B4 ties the height to the module
    *  grid), independent of which edit arrived: batch paths call it directly. */
   constrainProps?: (props: P) => Partial<P>;

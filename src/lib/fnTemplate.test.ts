@@ -7,12 +7,15 @@ import {
   embedsToMarkers,
   markersToEmbeds,
   pickEmbedChar,
+  ownEmbedChar,
+  mayLackEmbedChar,
   capLiteralLength,
   literalInsertRoom,
   resolvedContentLength,
   substituteTemplateMarker,
   renameTemplateMarkers,
 } from "@zplab/core/lib/fnTemplate";
+import { FIELD_EMBED_CHARS } from "@zplab/core/types/embedChar";
 import type { Variable } from "@zplab/core/types/Variable";
 
 const vars: Variable[] = [
@@ -126,6 +129,47 @@ describe("pickEmbedChar", () => {
   });
   it("returns null when every candidate is taken", () => {
     expect(pickEmbedChar(["#@|%&?!"])).toBe(null);
+  });
+});
+
+describe("ownEmbedChar", () => {
+  const CROWDED = FIELD_EMBED_CHARS.join("");
+  const known = (name: string) => name === "a#b";
+
+  it("gives a field the first character its own data leaves free", () => {
+    expect(ownEmbedChar("plain «a#b»", known, false, null)).toBe("#");
+    expect(ownEmbedChar("#@|%&?! «a#b»", known, false, null)).toBe("$");
+  });
+  it("counts the name of an unknown marker as text and the name of a known one not", () => {
+    expect(ownEmbedChar("«a#b»", known, false, null)).toBe("#");
+    expect(ownEmbedChar("«x#y»", known, false, null)).toBe("@");
+  });
+  it("skips the text of a chip only where the field resolves it", () => {
+    const allButColon = CROWDED.replace(":", "");
+    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, true, null)).toBe(":");
+    expect(ownEmbedChar(`${allButColon}«ctrl:GS»`, known, false, null)).toBeUndefined();
+  });
+  it("counts the token of a clock the field arms and the text of its marker where it arms none", () => {
+    expect(ownEmbedChar("«clock3:M» «a#b»", known, false, { date: "%", time: "{", tertiary: "#" })).toBe("@");
+    expect(ownEmbedChar(`${CROWDED.replace(":", "")} «clock:Y»«a#b»`, known, false, { date: "$", time: "{", tertiary: "#" })).toBe(":");
+    expect(ownEmbedChar(`${CROWDED.replace(":", "")} «clock:Y»«a#b»`, known, false, null)).toBeUndefined();
+  });
+  it("puts the token of a clock in behind the variables", () => {
+    const named = (name: string): boolean => name === "a#b" || name === "%Y";
+    expect(ownEmbedChar("#@| ««clock:Y»» «a#b»", named, false, { date: "%", time: "{", tertiary: "#" })).toBe("&");
+  });
+  it("resolves a chip behind the variables, so a chip completes the marker of none", () => {
+    const named = (name: string): boolean => name === "a#b" || name === "x\u001d#";
+    expect(ownEmbedChar("«x«ctrl:GS»#» «a#b»", named, true, null)).toBe("@");
+  });
+  it("finds none where the data holds every character", () => {
+    expect(ownEmbedChar(`${CROWDED} «a#b»`, known, false, null)).toBeUndefined();
+  });
+  it("sends only content that may hold every character to the full check", () => {
+    expect(mayLackEmbedChar(CROWDED)).toBe(true);
+    expect(mayLackEmbedChar(`${CROWDED.replace("#", "")}«a#b»`)).toBe(true);
+    expect(mayLackEmbedChar("«clock:Y» «a#b»")).toBe(false);
+    expect(mayLackEmbedChar(CROWDED.replace("$", ""))).toBe(false);
   });
 });
 

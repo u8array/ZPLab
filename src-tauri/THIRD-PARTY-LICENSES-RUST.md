@@ -8,7 +8,7 @@ drifts from the locked dependencies.
 
 ## Overview
 
-- MIT License (427)
+- MIT License (425)
 - Unicode License v3 (19)
 - Apache License 2.0 (7)
 - BSD 3-Clause "New" or "Revised" License (5)
@@ -4858,35 +4858,6 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [softbuffer 0.4.8](https://github.com/rust-windowing/softbuffer)
-````
-Copyright 2022 Kirill Chibisov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
-THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-````
-
-### MIT License
-
-Used by:
-
 - [codepage 0.1.2](https://github.com/hsivonen/codepage)
 - [encoding_rs 0.8.35](https://github.com/hsivonen/encoding_rs)
 - [utf8_iter 1.0.4](https://github.com/hsivonen/utf8_iter)
@@ -4983,13 +4954,13 @@ SOFTWARE.
 
 Used by:
 
-- [tauri-build 2.8.0](https://github.com/tauri-apps/tauri)
-- [tauri-codegen 2.8.0](https://github.com/tauri-apps/tauri)
-- [tauri-macros 2.8.0](https://github.com/tauri-apps/tauri)
-- [tauri-runtime-wry 2.13.0](https://github.com/tauri-apps/tauri)
-- [tauri-runtime 2.13.0](https://github.com/tauri-apps/tauri)
-- [tauri-utils 2.11.0](https://github.com/tauri-apps/tauri)
-- [tauri 2.13.0](https://github.com/tauri-apps/tauri)
+- [tauri-build 2.8.1](https://github.com/tauri-apps/tauri)
+- [tauri-codegen 2.8.1](https://github.com/tauri-apps/tauri)
+- [tauri-macros 2.8.1](https://github.com/tauri-apps/tauri)
+- [tauri-runtime-wry 2.14.0](https://github.com/tauri-apps/tauri)
+- [tauri-runtime 2.13.1](https://github.com/tauri-apps/tauri)
+- [tauri-utils 2.11.1](https://github.com/tauri-apps/tauri)
+- [tauri 2.13.1](https://github.com/tauri-apps/tauri)
 ````
 MIT License
 
@@ -5080,7 +5051,7 @@ SOFTWARE.
 Used by:
 
 - [cfb 0.14.0](https://github.com/mdsteele/rust-cfb)
-- [cfb 0.16.0](https://github.com/mdsteele/rust-cfb)
+- [cfb 0.17.0](https://github.com/mdsteele/rust-cfb)
 ````
 MIT License
 
@@ -5797,7 +5768,6 @@ Used by:
 - [minisign-verify 0.3.0](https://github.com/jedisct1/rust-minisign-verify)
 - [objc2-app-kit 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-core-foundation 0.3.2](https://github.com/madsmtm/objc2)
-- [objc2-core-graphics 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-encode 4.1.0](https://github.com/madsmtm/objc2)
 - [objc2-exception-helper 0.1.1](https://github.com/madsmtm/objc2)
 - [objc2-foundation 0.3.2](https://github.com/madsmtm/objc2)
@@ -5869,7 +5839,7 @@ Used by:
 
 - [tokio-stream 0.1.19](https://github.com/tokio-rs/tokio)
 - [tokio-util 0.7.18](https://github.com/tokio-rs/tokio)
-- [tokio 1.54.1](https://github.com/tokio-rs/tokio)
+- [tokio 1.54.2](https://github.com/tokio-rs/tokio)
 ````
 MIT License
 
@@ -6379,7 +6349,7 @@ SOFTWARE.
 
 Used by:
 
-- [zip 9.9.0](https://github.com/zip-rs/zip2)
+- [zip 9.10.0](https://github.com/zip-rs/zip2)
 ````
 The MIT License (MIT)
 
@@ -6689,7 +6659,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.39.0](https://github.com/tafia/calamine)
+- [calamine 0.40.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)

@@ -1,5 +1,5 @@
 import type { PropSpecs } from '../types/propSpec';
-import type { ObjectTypeCore } from '../types/ObjectType';
+import type { FdForm, ObjectTypeCore } from '../types/ObjectType';
 import type { LabelObjectBase } from '../types/LabelObject';
 import type { FieldData, ZplEmitContext } from '../types/ZplEmit';
 import { fieldPosZ, fdFieldFor } from './zplHelpers';
@@ -11,10 +11,10 @@ import { type ZplRotation, ROTATION_SPEC } from './rotation';
 import { qrByHeight } from '../lib/qrBy';
 import { isQrEcLevel, qrFdWire, QR_EC_DEFAULT, QR_EC_LEVELS, type QrEcLevel } from '../lib/qrFd';
 
-const qrFdTransform =
-  (obj: LabelObjectBase & { props: QrCodeProps }) =>
-  (s: string): string =>
-    qrFdWire(isQrEcLevel(obj.props.errorCorrection) ? obj.props.errorCorrection : QR_EC_DEFAULT, s);
+function qrForm(obj: LabelObjectBase & { props: QrCodeProps }): FdForm {
+  const ec = isQrEcLevel(obj.props.errorCorrection) ? obj.props.errorCorrection : QR_EC_DEFAULT;
+  return { key: `qr:${ec}`, write: (s) => qrFdWire(ec, s) };
+}
 
 // Re-exported from lib/qrBy (the cycle-free spot) because this is the prop's home.
 export { QR_BY_DEFAULT_HEIGHT, qrByHeight } from '../lib/qrBy';
@@ -71,7 +71,7 @@ const rotatedGraphic = (obj: QrObject, ctx?: ZplEmitContext) =>
   obj.props.rotation === 'N' ? null : rotatedQrGraphic(obj, ctx?.variables ?? [], ctx ? clockCtxFromLabel(ctx.label) : undefined);
 
 // Prefix passed as the fdFieldFor transform, not baked into content, so it composes with the binding.
-const fieldData = (obj: QrObject): FieldData => ({ content: obj.props.content, transform: qrFdTransform(obj), resolveCtrl: CONTROL_CHARS });
+const fieldData = (obj: QrObject): FieldData => ({ content: obj.props.content, transform: qrForm(obj).write, resolveCtrl: CONTROL_CHARS, embedChar: obj.embedChar });
 
 export const qrcode: ObjectTypeCore<QrCodeProps> = {
   label: 'QR Code',
@@ -112,7 +112,7 @@ export const qrcode: ObjectTypeCore<QrCodeProps> = {
       : []),
   ],
 
-  fdTransform: qrFdTransform,
+  fdForm: qrForm,
 
   toZPL: (obj, ctx) => {
     const p = obj.props;

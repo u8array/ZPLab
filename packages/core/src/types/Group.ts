@@ -1,7 +1,7 @@
 import type { LeafObject } from '../registry/leafObject';
 import type { LabelObjectBase } from './LabelObject';
 import type { BlockOverlay } from '../lib/zplOverlay/overlay';
-import { withJmDensity, type JmDensity, type LabelConfig, type PageLabel, type StoredFormatDelivery } from './LabelConfig';
+import { withJmDensity, type JmDensity, type LabelConfig, type PageLabel, type StoredFormatDelivery, type StoredFormatSlots } from './LabelConfig';
 export type { LeafObject };
 /** Non-leaf container; cascades lock/visibility/inclusion. Intentionally
  *  outside the registry (no toZPL/defaultSize/PropertiesPanel). */
@@ -24,6 +24,8 @@ export interface Page {
   storedFormatPath?: string;
   /** How this page's ^DF reaches the printer without this design storing it again. */
   storedFormatDelivery?: StoredFormatDelivery;
+  /** The slot layout of the format the printer holds under the path. */
+  storedFormatSlots?: StoredFormatSlots;
   /** Host commands in canonical spelling, such as `~HS` or `^HWR:*.*`: a regenerated block asks what its source asked. */
   hostCommands?: readonly string[];
   /** Source-patch overlay of the ^XA…^XZ block this page was imported from,
@@ -38,23 +40,24 @@ export const pageHostCommands = (page: Pick<Page, 'hostCommands'>): readonly str
   page.hostCommands?.length ? page.hostCommands : undefined;
 
 /** The fields of a label that are one page's own, so a label handed in with another page's values drops them. */
-const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'hostCommands'] as const;
+const PAGE_SCOPED_KEYS = ['storedFormatPath', 'storedFormatDelivery', 'storedFormatSlots', 'hostCommands'] as const;
 
 /** The label as this page prints it: its own ^JM wins, so a block imported at
  *  a diverging density keeps that density through export (coordinates included,
  *  since every dots<->mm boundary reads it through effectiveDpmm). */
-export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'hostCommands'>): PageLabel {
+export function pageLabelConfig(label: LabelConfig, page: Pick<Page, 'jmDensity' | 'storedFormatPath' | 'storedFormatDelivery' | 'storedFormatSlots' | 'hostCommands'>): PageLabel {
   // The only mint backed by a real resolution: folding the page's ^JM, ^DF and host commands in.
   const folded = withJmDensity(label, page.jmDensity) as PageLabel;
   const own: Partial<Pick<PageLabel, (typeof PAGE_SCOPED_KEYS)[number]>> = {};
   if (page.storedFormatPath !== undefined) {
     own.storedFormatPath = page.storedFormatPath;
     if (page.storedFormatDelivery !== undefined) own.storedFormatDelivery = page.storedFormatDelivery;
+    if (page.storedFormatSlots !== undefined) own.storedFormatSlots = page.storedFormatSlots;
   }
   const questions = pageHostCommands(page);
   if (questions !== undefined) own.hostCommands = questions;
   if (Object.keys(own).length === 0 && PAGE_SCOPED_KEYS.every((key) => folded[key] === undefined)) return folded;
-  const { storedFormatPath: _path, storedFormatDelivery: _delivery, hostCommands: _questions, ...base } = folded;
+  const { storedFormatPath: _path, storedFormatDelivery: _delivery, storedFormatSlots: _slots, hostCommands: _questions, ...base } = folded;
   return { ...base, ...own };
 }
 

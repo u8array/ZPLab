@@ -1002,6 +1002,43 @@ describe('generateZPL — ^TB text block', () => {
     expect(generateZPL(BASE_LABEL, reparsed.objects, reparsed.variables)).toBe(zpl);
   });
 
+  it('writes a line break of a ^TB text as the hex byte `_0A` and reads it back', () => {
+    const obj: LabelObject = {
+      id: 't', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: 'one\n\nthree', fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 120 },
+    };
+    const zpl = generateZPL(BASE_LABEL, [obj]);
+    expect(zpl).toContain('^TBN,300,120^FH_^FDone_0A_0Athree^FS');
+    const reparsed = parseSingle(zpl, 8);
+    expect(props(reparsed.objects[0]).content).toBe('one\n\nthree');
+    expect(generateZPL(BASE_LABEL, reparsed.objects)).toBe(zpl);
+  });
+
+  it('writes a line break in the value of a ^TB field that holds its slot alone', () => {
+    const variable = { id: 'v1', name: 'n', fnNumber: 4, defaultValue: 'a<b\nc' };
+    const obj: LabelObject = {
+      id: 't', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: '«n»', fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 60 },
+    };
+    const zpl = generateZPL(BASE_LABEL, [obj], [variable]);
+    expect(zpl).toContain('^FN4^FH_^FDa<<>b_0Ac^FS');
+    const reparsed = parseSingle(zpl, 8);
+    expect(defined(reparsed.variables[0]).defaultValue).toBe('a<b\nc');
+    expect(generateZPL(BASE_LABEL, reparsed.objects, reparsed.variables)).toBe(zpl);
+    const batch = generateBatchZpl(BASE_LABEL as PageLabel, [obj], [variable], { headers: ['n'], rows: [['x\ny']] }, { bindings: { v1: 'n' } });
+    expect(batch).toContain('^FN4^FH_^FDx_0Ay^FS');
+  });
+
+  it.each([['the shared layout', {}], ['the layout of forms', { storedFormatSlots: 'forms' as const }]])('writes it under a name ^XF recalls, in %s', (_layout, slots) => {
+    const variable = { id: 'v1', name: 'n', fnNumber: 4, defaultValue: 'x\ny' };
+    const block = { fontHeight: 30, fontWidth: 0, rotation: 'N', textMode: 'tb', blockWidth: 300, blockHeight: 60 } as const;
+    const alone: LabelObject = { id: 't', type: 'text', x: 0, y: 0, rotation: 0, props: { ...block, content: '«n»' } };
+    const mixed: LabelObject = { id: 'm', type: 'text', x: 0, y: 100, rotation: 0, props: { ...block, content: 'To «n»' } };
+    const page = { storedFormatPath: 'E:LBL.ZPL', ...slots };
+    expect(generateMultiPageZPL(BASE_LABEL, [{ objects: [alone], ...page }], [variable])).toContain('^FN4^FH_^FDx_0Ay^FS');
+    expect(generateMultiPageZPL(BASE_LABEL, [{ objects: [mixed], ...page }], [variable])).toContain('^FN4^FH_^FDx_0Ay^FS');
+  });
+
   // Byte-stability guard for the variableId->content refactor (plan stages 1-4):
   // single-bind emits an inline ^FN, a template field uses ^FE embeds, and the
   // header declares only the template-only fns (single-bind fn1 is deduped out).
@@ -1967,9 +2004,10 @@ describe('generateBatchZpl', () => {
     // 'lot' is template-embedded (header-declaration branch), 'bin' is a
     // single-bind (inline fdFieldFor branch); the bare-slot skip must take
     // neither, and must key on the slot, not on the set existing.
+    // The clock keeps the field on ^FE.
     const embed = {
       id: 'e', type: 'text', x: 10, y: 30, rotation: 0,
-      props: { content: 'LOT:«lot»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+      props: { content: 'LOT:«lot» «clock:Y»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
     } as unknown as LabelObject;
     const result = generateBatchZpl(baseLabel, [textObj('sku'), embed, textObj('bin')], variables,
       { headers: ['sku'], rows: [['A1']] }, { bindings: { v1: 'sku' } });
@@ -2026,11 +2064,11 @@ describe('generateBatchZpl', () => {
     expect(recall).not.toContain('MA,');
   });
 
-  it('declares a mapped template-embedded slot as a bare off-label field', () => {
+  it('declares a mapped slot embedded in a clock field as a bare off-label field', () => {
     const variables = [{ id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'DEF' }];
     const embed = {
       id: 'e', type: 'text', x: 10, y: 10, rotation: 0,
-      props: { content: 'PRE«sku»POST', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+      props: { content: 'PRE«sku»POST«clock:Y»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
     } as unknown as LabelObject;
     const result = generateBatchZpl(baseLabel, [embed], variables,
       { headers: ['sku'], rows: [['A1']] }, { bindings: { v1: 'sku' } });
@@ -2217,6 +2255,19 @@ describe('generateBatchZpl', () => {
     expect(generateZPL(baseLabel, objects)).toBe(out);
   });
 
+  it('picks ^FC chars against the payload as the block encoding writes it, where the line break of ^FB writes &', () => {
+    // The ZD230 reads the `&b` of the line break `\&b` as a clock token once & marks a clock.
+    const block = {
+      id: 'b', type: 'text', x: 10, y: 10, rotation: 0,
+      props: { content: '#@| a\nb «clock3:M»', fontHeight: 30, fontWidth: 0, rotation: 'N', blockWidth: 300, blockLines: 2 },
+    } as unknown as LabelObject;
+    const out = generateZPL(baseLabel, [block]);
+    expect(out).toContain('^FC%,{,!^FD#@| a\\&b !M^FS');
+    const { objects } = parseSingle(out, 8);
+    expect(props(defined(objects[0])).content).toBe('#@| a\nb «clock3:M»');
+    expect(generateZPL(baseLabel, objects)).toBe(out);
+  });
+
   it('lets a chips-only payload keep the embed-char pick free', () => {
     // The chips-only field emits as an invocation, never arms ^FE, so its
     // literals must not push the pick into exhaustion for real templates.
@@ -2389,21 +2440,58 @@ describe('generateBatchZpl', () => {
     expect(recall).not.toContain('^FH_');
   });
 
-  it('keeps a mapped shared slot bare in the template and raw in the recall', () => {
-    // rawFdFns and bareFnSlots meet here: bare template, sharedRaw recall.
+  it('keeps a mapped slot bare in the template for the text embed of a clock field and for the Code 128', () => {
     const variables = [{ id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'X' }];
     const textLeaf = {
       id: 't1', type: 'text', x: 0, y: 0, rotation: 0,
-      props: { content: 'A«sku»B', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+      props: { content: 'A«sku»B«clock:Y»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
     } as unknown as LabelObject;
     const result = generateBatchZpl(baseLabel, [...code128Chip('«sku»'), textLeaf], variables,
       { headers: ['sku'], rows: [['X>Y']] }, { bindings: { v1: 'sku' } });
     const template = batchTemplateOf(result);
     expect(template).toContain('^FN1^FS');
-    expect(template).not.toContain('^FN1^FD');
+    expect(template).toContain('^FN2001^FS');
+    expect(template).not.toMatch(/\^FN\d+\^FD/);
     const recall = result.split('^XFR:LBL.ZPL').slice(1).join('');
-    expect(recall).toContain('^FN1^FDX>Y^FS');
-    expect(recall).not.toContain('>0Y');
+    expect(recall).toContain('^FN1^FDX>Y^FS\n^FN2001^FDX>0Y^FS');
+  });
+
+  it('recalls a Code 128 beside a text embed on a slot of its own where the printer holds the format', () => {
+    const variables = [{ id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'X' }];
+    const textLeaf = {
+      id: 't1', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: 'A«sku»B', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+    } as unknown as LabelObject;
+    const held = { ...baseLabel, storedFormatPath: 'E:LBL.ZPL', storedFormatDelivery: 'printer', storedFormatSlots: 'forms' } as PageLabel;
+    const result = generateBatchZpl(held, [...code128Chip('«sku»'), textLeaf], variables,
+      { headers: ['sku'], rows: [['X>Y']] }, { bindings: { v1: 'sku' } });
+    expect(result).toContain('^FN1^FDX>Y^FS\n^FN2001^FDX>0Y^FS');
+  });
+
+  it('recalls a slot a Code 128 shares with a text embed raw where the page has no slot layout', () => {
+    const variables = [{ id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'X' }];
+    const textLeaf = {
+      id: 't1', type: 'text', x: 0, y: 0, rotation: 0,
+      props: { content: 'A«sku»B', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+    } as unknown as LabelObject;
+    const held = { ...baseLabel, storedFormatPath: 'E:LBL.ZPL', storedFormatDelivery: 'printer' } as PageLabel;
+    const result = generateBatchZpl(held, [...code128Chip('«sku»'), textLeaf], variables,
+      { headers: ['sku'], rows: [['X>Y']] }, { bindings: { v1: 'sku' } });
+    expect(result).toContain('^FN1^FDX>Y^FS');
+    expect(result).not.toContain('>0Y');
+  });
+
+  it('recalls a shared slot raw where the printer holds the format', () => {
+    const variables = [{ id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'X' }];
+    const bound = (id: string, type: string, extra: object = {}): LabelObject =>
+      ({ id, type, x: 0, y: 0, rotation: 0, props: { content: '«sku»', rotation: 'N', ...extra } }) as unknown as LabelObject;
+    // Three forms fill the bands, so the Code 128 stays on the slot of the text.
+    const forms = [bound('u', 'upce'), bound('g', 'code128', { gs1: true }), bound('d', 'datamatrix', { gs1: true })];
+    const held = { ...baseLabel, storedFormatPath: 'E:LBL.ZPL', storedFormatDelivery: 'printer', storedFormatSlots: 'forms' } as PageLabel;
+    const result = generateBatchZpl(held, [...code128Chip('«sku»'), bound('t', 'text'), ...forms], variables,
+      { headers: ['sku'], rows: [['X>Y']] }, { bindings: { v1: 'sku' } });
+    expect(result).toContain('^FN1^FDX>Y^FS');
+    expect(result).not.toContain('>0Y');
   });
 
   it('emits a GS1 field as mode-D data even when a legacy model carries serial', () => {

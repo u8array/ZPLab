@@ -1,7 +1,7 @@
 import { labelMetaOf } from '@zplab/core/lib/zplLabelMeta';
 import type { StateCreator } from 'zustand';
 import { PER_LABEL_ZPL_FIELDS, type JmDensity, type LabelConfig, type StoredFormatDelivery } from '@zplab/core/types/LabelConfig';
-import { recallWayIssue } from '@zplab/core/lib/storedFormat';
+import { recallWayIssue, withOwnFormSlots, withStoredFormatPath } from '@zplab/core/lib/storedFormat';
 import type { Page } from '@zplab/core/types/Group';
 import type { Variable, ColumnMapping } from '@zplab/core/types/Variable';
 import type { DbSourceRef } from '@zplab/core/types/DataSource';
@@ -59,6 +59,7 @@ export interface LabelConfigSlice {
   /** ^DF of the current page, undefined stores nothing. The page overlay stays: export splices the head. */
   setPageStoredFormatPath: (path: string | undefined) => void;
   setPageStoredFormatDelivery: (way: StoredFormatDelivery | undefined) => void;
+  separatePageFormSlots: () => void;
 }
 
 export interface ImportInput {
@@ -196,11 +197,7 @@ export const createLabelConfigSlice: StateCreator<LabelState, [], [], LabelConfi
   setPageStoredFormatPath: (path) =>
     set((state) => {
       if (selectEditorFrozen(state)) return {};
-      const renamed: Page[] = state.pages.map((p, i) => {
-        if (i !== state.currentPageIndex || p.storedFormatPath === path) return p;
-        const { storedFormatPath: _old, storedFormatDelivery: way, ...rest } = p;
-        return path === undefined ? rest : { ...rest, ...(way === undefined ? {} : { storedFormatDelivery: way }), storedFormatPath: path };
-      });
+      const renamed: Page[] = state.pages.map((p, i) => (i === state.currentPageIndex ? withStoredFormatPath(p, path) : p));
       // A delivery describes the name it was chosen for, so a name no recall can serve drops it.
       const pages = renamed.map((p) => {
         if (p.storedFormatDelivery === undefined || recallWayIssue(p, renamed) === undefined) return p;
@@ -219,6 +216,13 @@ export const createLabelConfigSlice: StateCreator<LabelState, [], [], LabelConfi
         const { storedFormatDelivery: _old, ...rest } = p;
         return way === undefined ? rest : { ...rest, storedFormatDelivery: way };
       });
+      return pages.every((p, i) => p === state.pages[i]) ? {} : { pages };
+    }),
+
+  separatePageFormSlots: () =>
+    set((state) => {
+      if (selectEditorFrozen(state)) return {};
+      const pages = state.pages.map((p, i) => (i === state.currentPageIndex ? withOwnFormSlots(p) : p));
       return pages.every((p, i) => p === state.pages[i]) ? {} : { pages };
     }),
 });

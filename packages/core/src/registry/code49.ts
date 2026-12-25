@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import type { FieldData } from '../types/ZplEmit';
+import type { FieldData, FieldSource } from '../types/ZplEmit';
 import { fieldPos1d, fdFieldFor } from './zplHelpers';
 import { commitBarcodeWidthHeightTransform, moduleWidthSpec, stackRowCount } from './transformHelpers';
 import { limitedSupportPreflight } from '../lib/barcodeScannability';
@@ -57,7 +57,7 @@ export const CODE49_PROP_SPECS: PropSpecs<Code49Props> = {
   rotation: ROTATION_SPEC,
 };
 
-const fieldData = (obj: { props: Code49Props }): FieldData => ({ content: obj.props.content });
+const fieldData = (obj: FieldSource<Code49Props>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
 
 export const code49: ObjectTypeCore<Code49Props> = {
   label: 'Code 49',

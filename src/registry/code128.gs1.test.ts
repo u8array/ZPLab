@@ -101,10 +101,9 @@ describe('GS1-128 (code128 gs1 mode)', () => {
     expect(propsOf(objects[0]).content).toBe('01«field_1»10«field_2»');
   });
 
-  it('fdTransform emits the element-string form (CSV / single-bind path)', () => {
-    const transform = code128.fdTransform?.(mk({ ...baseProps, gs1: true }) as never);
-    expect(transform).toBeTypeOf('function');
-    expect(transform!(GS1_SAMPLE_CONTENT)).toBe('(01)09501101530003');
+  it('fdForm writes the element-string form', () => {
+    const form = code128.fdForm?.(mk({ ...baseProps, gs1: true }) as never);
+    expect(form?.write(GS1_SAMPLE_CONTENT)).toBe('(01)09501101530003');
   });
 
   it('registers the GS1-128 palette preset', () => {
@@ -208,11 +207,11 @@ describe('GS1-128 mode-D ^FN value symmetry', () => {
     expect(generateZPL(LABEL, [gs1Tpl(), textConsumer()], vars)).toContain('^FN1^FDA>B^FS');
   });
 
-  it('escapes the per-row CSV value only for a mode-D-exclusive slot', () => {
+  it('escapes the per-row CSV value in the data the mode-D field sends, and sends it raw in the data of a text field', () => {
     const batch = (objs: Parameters<typeof generateBatchZpl>[1]) => generateBatchZpl(LABEL, objs, vars,
       { headers: ['batch'], rows: [['X>Y']] }, { bindings: { v: 'batch' } });
-    expect(batch([gs1Tpl()])).toContain('^FN1^FDX>0Y^FS');
-    expect(batch([gs1Tpl(), textConsumer()])).toContain('^FN1^FDX>Y^FS');
+    expect(batch([gs1Tpl()])).toContain('^FN8001^FD(01)04012345678901(10)X>0Y^FS');
+    expect(batch([gs1Tpl(), textConsumer()])).toContain('^FN8001^FDX>Y suffix^FS\n^FN8002^FD(01)04012345678901(10)X>0Y^FS');
   });
 
   it('normalizes a single-bind gs1 default to model form (stable re-export)', () => {

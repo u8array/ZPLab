@@ -32,13 +32,33 @@ describe("StoredFormatField", () => {
     expect(nameInput(r).value).toBe("JOB1X");
   });
 
-  it("caps the name at what ^DF stores, keeps a long imported name, and clears the field on an empty name", () => {
+  it("caps the name at what ^DF stores, keeps a long imported name, and clears the field when an empty name is left", () => {
     const log: (string | undefined)[] = [];
     const r = render(<Spy initial="R:ABCDEFGHIJKL.ZPL" log={log} />);
     expect(nameInput(r).value).toBe("ABCDEFGHIJKL");
     fireEvent.change(nameInput(r), { target: { value: "ABCDEFGHIJKLMNOPQ" } });
     fireEvent.change(nameInput(r), { target: { value: "" } });
+    expect(log).toEqual(["R:ABCDEFGHIJKLMNOP.ZPL"]);
+    fireEvent.blur(nameInput(r));
     expect(log).toEqual(["R:ABCDEFGHIJKLMNOP.ZPL", undefined]);
+  });
+
+  it("clears the field where Enter confirms the empty name", () => {
+    const log: (string | undefined)[] = [];
+    const r = render(<Spy initial="R:JOB.ZPL" log={log} />);
+    nameInput(r).focus();
+    fireEvent.change(nameInput(r), { target: { value: "" } });
+    fireEvent.keyDown(nameInput(r), { key: "Enter" });
+    expect(log).toEqual([undefined]);
+  });
+
+  it("keeps the path where the emptied name is typed again before the field is left", () => {
+    const log: (string | undefined)[] = [];
+    const r = render(<Spy initial="R:JOB.ZPL" log={log} />);
+    fireEvent.change(nameInput(r), { target: { value: "" } });
+    fireEvent.change(nameInput(r), { target: { value: "J" } });
+    fireEvent.blur(nameInput(r));
+    expect(log).toEqual(["R:J.ZPL"]);
   });
 
   it("shows the path it stores under and survives a cleared name", () => {

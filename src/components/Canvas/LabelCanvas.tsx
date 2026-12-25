@@ -790,7 +790,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
           preflightLeaves,
           exportableLeaves(everyLabel.objects),
           exportableLeaves(checked.objects),
-          { ...previewBinding, dataset, columnMapping },
+          { ...previewBinding, label, dataset, columnMapping },
           canvasEncoder(scale, effDpmm, preflightLeaves),
         ),
   );

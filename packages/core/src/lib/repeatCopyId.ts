@@ -1,10 +1,13 @@
-import { LABEL_MARK, markedForLabel, unmarked, unmarkedString } from "../types/LabelMark";
+import { LABEL_MARK, markedForLabel, markedLabel, unmarked, unmarkedString } from "../types/LabelMark";
 import { exportableLeaves, type LabelObject, type LeafObject } from "../types/Group";
 
 export const repeatCopyId = markedForLabel;
 
 /** The id of the leaf a copy repeats, null for an object of the design. */
 export const repeatCopySource = unmarked;
+
+/** The index of the label a copy was made for. */
+export const repeatCopyLabel = (obj: { id: string }): number | null => markedLabel(obj.id);
 
 export const isRepeatCopy = (obj: { id: string }): boolean => repeatCopySource(obj.id) !== null;
 

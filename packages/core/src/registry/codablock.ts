@@ -1,7 +1,7 @@
 import type { PropSpecs } from '../types/propSpec';
 import { YES_NO_VALUES } from '../types/typeHelpers';
 import type { ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { clamp, commitStacked2DTransform, moduleWidthSpec } from "./transformHelpers";
 import { moduleTooSmallPreflight } from "../lib/barcodeScannability";
@@ -47,7 +47,7 @@ export const CODABLOCK_PROP_SPECS: PropSpecs<CodablockProps> = {
   rotation: ROTATION_SPEC,
 };
 
-const fieldData = (obj: { props: CodablockProps }): FieldData => ({ content: obj.props.content });
+const fieldData = (obj: FieldSource<CodablockProps>): FieldData => ({ content: obj.props.content, embedChar: obj.embedChar });
 
 export const codablock: ObjectTypeCore<CodablockProps> = {
   label: "CODABLOCK",

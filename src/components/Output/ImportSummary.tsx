@@ -26,6 +26,8 @@ const TONE: Record<ImportFindingKind, string> = {
   fnDefaultDropped: 'text-red-400',
   // Informational: the field keeps its data on a free slot of the design.
   rowSlotRenumbered: 'text-muted',
+  // Round-trip caveat: the field keeps its data and no longer names the variables it was composed of.
+  composedSlot: 'text-amber-400',
   // Higher severity: a later label's own default or prompt was discarded.
   rowDefaultDropped: 'text-red-400',
   // Higher severity: later pages render at the wrong size (single-label model).

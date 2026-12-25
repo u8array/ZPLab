@@ -1,6 +1,6 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from "../types/ObjectType";
-import type { FieldData } from "../types/ZplEmit";
+import type { FieldData, FieldSource } from "../types/ZplEmit";
 import type { PreflightProducerResult } from "../types/preflight";
 import { fieldPosZ, fdFieldFor } from "./zplHelpers";
 import { moduleTooSmallPreflight } from "../lib/barcodeScannability";
@@ -50,7 +50,7 @@ export const AZTEC_PROP_SPECS: PropSpecs<AztecProps> = {
   rotation: ROTATION_SPEC,
 };
 
-const fieldData = (obj: { props: AztecProps }): FieldData => ({ content: obj.props.content, resolveCtrl: CONTROL_CHARS });
+const fieldData = (obj: FieldSource<AztecProps>): FieldData => ({ content: obj.props.content, resolveCtrl: CONTROL_CHARS, embedChar: obj.embedChar });
 
 export const aztec: ObjectTypeCore<AztecProps> = {
   label: "Aztec",

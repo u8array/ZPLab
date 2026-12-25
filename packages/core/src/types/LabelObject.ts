@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sourceEmbedChar } from './embedChar';
 
 /** Common fields shared by every label object, without the typed `props`. */
 export const labelObjectBaseSchema = z.object({
@@ -14,6 +15,8 @@ export const labelObjectBaseSchema = z.object({
    *  = left; 'C' is an editor-only centre for 1D barcodes (no ZPL form).
    *  Graphics emit L/R via graphicAnchor; barcodes carry it un-emitted. */
   fieldJustify: z.enum(['L', 'C', 'R']).optional(),
+  /** The ^FE character the source field armed its embeds with. */
+  embedChar: z.string().refine(sourceEmbedChar).optional().catch(undefined),
   /** Emitted as ^FX before this field in ZPL output. Carries no print output. */
   comment: z.string().optional(),
   /** When true, blocks position/size/prop edits, drag, resize and deletion.
