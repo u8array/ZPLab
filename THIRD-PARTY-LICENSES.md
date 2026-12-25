@@ -4428,7 +4428,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### hono 4.13.23, 4.13.27
+### hono 4.13.27, 5.0.5
 
 - License: MIT
 - Author: Yusuke Wada
