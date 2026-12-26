@@ -1132,6 +1132,32 @@ describe("a slot value on a row of separate labels, on a page no recall fills", 
     expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
   });
 
+  /** A format of a row of two in the layout of forms, with a block on its first label and a plain text on its second. */
+  const formatOfTwo = (prompt: string): string =>
+    ["^XA", "^DFE:F.ZPL^FS", "^PW640", "^LL1200", `^FO32000,32000^FN2${prompt}^FDa<<>b^FS`, "^FO32000,32000^FN102^FDa<b^FS", "^FO250,105^A0N,30,0^TBN,110,90^FE#^FDID #2#^FS", "^FO348,405^A0N,30,0^FE#^FDTXT #102#^FS", "^XZ", ""].join("\n");
+  const inForms = new Map([["E:F.ZPL", new Set<number>()]]);
+
+  it("reports the slot of a named format whose block comes to read a plain slot, where a row of three puts the fields of two labels on one label and a prompt keeps them on one slot", () => {
+    const imported = importZplText(formatOfTwo('"Note"'), 8, rowOfThree, inForms);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(written(imported, rowOfThree)).toContain('^FN102"Note"^FDa<b^FS');
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+  });
+
+  it("reports no slot of a named format where a row of three puts the fields of two labels on one label and each form takes a slot of its own", () => {
+    const imported = importZplText(formatOfTwo(""), 8, rowOfThree, inForms);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(held(written(imported, rowOfThree))).toEqual(["102 a<b", "2102 a<<>b"]);
+    expect(asWritten(imported)).toEqual([]);
+  });
+
+  it("reports the slot of a named format in the shared layout whose text comes to embed the slot of a block, where a row of three puts the fields of two labels on one label", () => {
+    const source = ["^XA", "^DFE:F.ZPL^FS", "^PW640", "^LL1200", "^FO32000,32000^FN102^FDa<b^FS", "^FO235,105^A0N,30,0^TBN,80,100^FN2^FDa<<>b^FS", "^FO335,305^A0N,30,0^FE#^FDT#102#^FS", "^XZ", ""].join("\n");
+    const imported = importZplText(source, 8, rowOfThree);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN102"]);
+  });
+
   it("reads one text where a QR code and a text block of two labels meet on one label, and writes each its data again", () => {
     const lone: LeafObject = { ...leaf("fb", "text", "«note»", { blockWidth: 200, blockLines: 3 }, 60), x: 348 };
     const code: LeafObject = { ...leaf("qr", "qrcode", "«note»", {}, 200), x: 250 };

@@ -23,7 +23,7 @@ import { homeLabelIndex, printedRow, type PrintedRow } from "./repeatCopies";
 import { clockCtxFromLabel, getObjectStringContent } from "./variableBinding";
 import { isRotatedQr, rotatedQrGraphic } from "./qrGraphic";
 import { layoutReads, NO_SLOT_WRITES, ownDataLayouts, ownDataWrites, slotLayout, slotLayouts, valueInForm, withFormSlots, type RowAsWritten, type SlotLayout } from "./slotForms";
-import { contestedFormatKeys, keepsNamedFormat, ownDataFollowsReaders } from "./storedFormat";
+import { contestedFormatKeys, formsTakeOwnSlots, keepsNamedFormat, ownDataFollowsReaders } from "./storedFormat";
 import { storageKey } from "./storagePath";
 import { renameLeafMarkers, substituteTemplateMarkersMap } from "./templateObjects";
 import type { DatasetInput } from "../types/DataSource";
@@ -191,7 +191,9 @@ function heldData(block: ParsedPage): HeldData {
   const source = rowOf(block);
   const held = new Map<number, { leaf: string; form: FdForm }[]>();
   for (const { leaf, variable, form } of dataForms(slotLayout(source, asParsed(source), NO_SLOT_WRITES))) {
-    held.set(variable.fnNumber, [...(held.get(variable.fnNumber) ?? []), { leaf: leaf.id, form }]);
+    const ofSlot = held.get(variable.fnNumber);
+    if (ofSlot) ofSlot.push({ leaf: leaf.id, form });
+    else held.set(variable.fnNumber, [{ leaf: leaf.id, form }]);
   }
   return held;
 }
@@ -360,19 +362,24 @@ interface PagePlan {
   shared: ReadonlySet<number>;
   /** The reader of the page's slot values in the layout the page writes, unset where that is the shared layout. */
   values?: ValuesInLayout;
-  /** Set where a row of separate labels prints the page without a recall, so each label writes a slot of its own. */
+  /** Set where a row of separate labels prints the page, so each label writes a slot of its own. */
   held?: HeldData;
   /** Unset for a bare page that exports nothing. */
   emitted?: Omit<Page, "objects">;
+}
+
+/** The slot layout the writer gives a row of the page in a block no recall fills. */
+function layoutAsWritten(label: PageLabel, row: PrintedRow): SlotLayout {
+  if (keepsNamedFormat(label)) return slotLayouts(row, asParsed)[formsTakeOwnSlots(label) ? "inForms" : "shared"];
+  const printedAs = asParsed(row);
+  return slotLayout(row, printedAs, ownDataWrites(row, printedAs.readers));
 }
 
 /** By each slot of the source: whether a row of separate labels writes a field that reads the slot other bytes for `kept` than the source held for `value`. Undefined for a page without the data its source held.
  *  `objects`, `label` and `variables` are the page as a design holds it. The writer of that design gives each label a slot of its own. */
 function rewritesOnRow({ page, nameRemap, held }: PagePlan, objects: LabelObject[], label: PageLabel, variables: readonly Variable[]): Map<number, (value: string, kept: string) => boolean> | undefined {
   if (!held) return undefined;
-  const row = printedRow(objects, { label, variables });
-  const printedAs = asParsed(row);
-  const layout = slotLayout(row, printedAs, ownDataWrites(row, printedAs.readers));
+  const layout = layoutAsWritten(label, printedRow(objects, { label, variables }));
   const writtenIn = new Map(dataForms(layout).map(({ leaf, variable, form }) => [`${leaf.id} ${baseVariableOf(variable).name}`, form]));
   return new Map(page.variables.map((source) => {
     const name = nameRemap.get(source.name) ?? source.name;
@@ -695,7 +702,7 @@ function assembleImport(r: ParsedZPL, zpl: string, dpmm: number, open: LabelConf
     // A document writes a format in that layout only under a name that ^XF recalls.
     const namedInForms = inForms && keepsNamedFormat(page);
     plan.values = namedInForms ? formsValues : ownValues;
-    if (ownDataFollowsReaders(page) && recordsOf(page) > 1) plan.held = heldData(page);
+    if (recordsOf(page) > 1) plan.held = heldData(page);
     if (!page.bare || pageHasContent(page)) {
       const wrapped = bareQuery && overlay !== undefined && needsOpenFormat(overlayText(overlay)) ? wrapBareOverlay(overlay) : overlay;
       const asked = questions === undefined ? {} : { hostCommands: renumberFieldHostCommands(questions, (slot) => movedSlots.get(slot)) };
@@ -756,7 +763,8 @@ function assembleImport(r: ParsedZPL, zpl: string, dpmm: number, open: LabelConf
   });
   /** The variables of a page for which the row writes some field other bytes than the source held, under one choice of defaults. */
   const rewrittenUnder = ({ plan, printed, read, fields, written }: (typeof onRows)[number], defaults: typeof underWritten): Variable[] => {
-    const rewrites = rewritesOnRow(plan, fields, pageLabelConfig(printed, {}), defaults.variables);
+    // A named format writes the value as written as other bytes for each slot a form reads, which would void every doubt, so its fields count in the report alone.
+    const rewrites = ownDataFollowsReaders(plan.page) ? rewritesOnRow(plan, fields, pageLabelConfig(printed, {}), defaults.variables) : undefined;
     if (!rewrites) return [];
     return read.flatMap(({ sourceFn, kept }) => {
       const value = written.get(sourceFn);
