@@ -81,6 +81,7 @@ export function decodeGraphicToImage(
     gfaCache: decoded.raw
       ? `^GFA,${decoded.data.length},${decoded.data.length},${bytesPerRow},${wrapGfB64(decoded.data)}`
       : `^GF${format},${totalBytes},${dataBytes},${bytesPerRow},${rawData}`,
+    raster: { bytes: decoded.data.subarray(0, heightDots * bytesPerRow), bytesPerRow, paddedWidth: widthDots, widthDots, heightDots },
     crcOk: decoded.crcOk,
     truncated,
   };

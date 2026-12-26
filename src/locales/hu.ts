@@ -1216,6 +1216,7 @@ const hu = {
     lossFnPrompt: 'Ez a mezőszám olyan kérdésszöveget hordoz, amelyet a parancs nem fogad el. A kérdésszöveg kettős idézőjelek között áll, és legfeljebb 255 karakter hosszú. Csak A-tól Z-ig terjedő betűket, 1-től 9-ig terjedő számjegyeket és szóközöket tartalmaz. A design nem őrzi meg a kérdésszöveget.',
     lossFnPromptDiffers: 'Ez a mezőszám egy címkén belül eltérő kérdésszövegeket hordoz. A változó csak az egyiket őrzi meg.',
     lossFnValueAsWritten: 'A terv megtartja ennek a mezőszámnak egy értékét úgy, ahogy le van írva. Ha a ZPL újragenerálódik a tervből, a mező másképp nyomtatódhat ki. Használat előtt ellenőrizze az értéket.',
+    lossFnQrRedrawn: 'A forgatott QR-kód ennek a mezőszámnak egy változóját olvassa. A kód grafikája eltér attól a grafikától, amelyet a terv most rajzol. Ha a ZPL újragenerálódik a tervből, a QR-kód más tartalmat kódolhat. Használat előtt ellenőrizze az értéket.',
     browserLimitPrinterOnlyTitle: 'Csak nyomtatóparancs: a nyomtatón fut le, és a terv nem jeleníti meg',
     browserLimitUndecodableTitle: 'Adatok nincsenek átvéve: a ZPLab nem fejti vissza a parancs tartalmát',
     browserLimitMalformedTitle: 'Hibás parancs: egy paraméter hiányzik vagy érvénytelen',

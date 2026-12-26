@@ -1216,6 +1216,7 @@ const es = {
     lossFnPrompt: 'Este número de campo lleva un texto de solicitud que el comando no admite. Un texto de solicitud va entre comillas dobles y tiene hasta 255 caracteres. Solo contiene letras de la A a la Z, los dígitos del 1 al 9 y espacios. El diseño no conserva el texto de solicitud.',
     lossFnPromptDiffers: 'Este número de campo lleva textos de solicitud distintos en una misma etiqueta. La variable solo conserva uno de ellos.',
     lossFnValueAsWritten: 'El diseño conserva un valor de este número de campo tal como está escrito. Cuando se regenera el ZPL a partir del diseño, el campo puede imprimirse de otra manera. Verifique el valor antes de usarlo.',
+    lossFnQrRedrawn: 'Un código QR rotado lee una variable de este número de campo. El gráfico del código difiere del gráfico que el diseño dibuja ahora. Cuando se regenera el ZPL a partir del diseño, el código QR puede codificar un contenido distinto. Verifique el valor antes de usarlo.',
     browserLimitPrinterOnlyTitle: 'Comando solo para la impresora: se ejecuta en la impresora y no se muestra en el diseño',
     browserLimitUndecodableTitle: 'Datos no importados: ZPLab no descodifica el contenido de este comando',
     browserLimitMalformedTitle: 'Comando mal formado: falta un parámetro o no es válido',

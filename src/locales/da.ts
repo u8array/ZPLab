@@ -1216,6 +1216,7 @@ const da = {
     lossFnPrompt: 'Dette feltnummer har en prompt, som kommandoen ikke accepterer. En prompt står i dobbelte anførselstegn og har op til 255 tegn. Den indeholder kun bogstaver fra A til Z, cifrene 1 til 9 og mellemrum. Designet beholder ikke prompten.',
     lossFnPromptDiffers: 'Dette feltnummer har forskellige prompter på én etiket. Variablen beholder kun én af dem.',
     lossFnValueAsWritten: 'Designet beholder en værdi for dette feltnummer som skrevet. Når ZPL genereres igen fra designet, kan feltet udskrives anderledes. Kontrollér værdien, før den bruges.',
+    lossFnQrRedrawn: 'En roteret QR-kode læser en variabel for dette feltnummer. Kodens grafik afviger fra den grafik, som designet tegner nu. Når ZPL genereres igen fra designet, kan QR-koden kode andet indhold. Kontrollér værdien, før den bruges.',
     browserLimitPrinterOnlyTitle: 'Ren printerkommando: køres på printeren og vises ikke i designet',
     browserLimitUndecodableTitle: 'Data ikke importeret: ZPLab afkoder ikke indholdet af denne kommando',
     browserLimitMalformedTitle: 'Fejlformet kommando: en parameter mangler eller er ugyldig',

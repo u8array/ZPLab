@@ -1216,6 +1216,7 @@ const tr = {
     lossFnPrompt: 'Bu alan numarası, komutun kabul etmediği bir istem taşıyor. Bir istem çift tırnak içinde yer alır ve en çok 255 karakterdir. Yalnızca A ile Z arasındaki İngilizce harfleri, 1 ile 9 arasındaki rakamları ve boşlukları içerir. Tasarım bu istemi saklamaz.',
     lossFnPromptDiffers: 'Bu alan numarası tek bir etikette farklı istemler taşıyor. Değişken bunlardan yalnızca birini saklar.',
     lossFnValueAsWritten: 'Tasarım bu alan numarasının bir değerini yazıldığı gibi korur. ZPL tasarımdan yeniden oluşturulduğunda alan farklı yazdırılabilir. Kullanmadan önce değeri kontrol edin.',
+    lossFnQrRedrawn: 'Döndürülmüş bir QR kodu, bu alan numarasının bir değişkenini okur. Kodun grafiği, tasarımın şimdi çizdiği grafikten farklıdır. ZPL tasarımdan yeniden oluşturulduğunda QR kodu farklı içerik kodlayabilir. Kullanmadan önce değeri kontrol edin.',
     browserLimitPrinterOnlyTitle: 'Yalnızca yazıcı komutu: yazıcıda çalışır ve tasarımda gösterilmez',
     browserLimitUndecodableTitle: 'Veri aktarılmadı: ZPLab bu komutun içeriğini çözmez',
     browserLimitMalformedTitle: 'Hatalı komut: Bir parametre eksik veya geçersiz',

@@ -391,16 +391,14 @@ function rewritesOnRow({ page, nameRemap, held }: PagePlan, objects: LabelObject
   }));
 }
 
-/** The ids of the variables a rotated QR code of the page reads, where the design under `variables` draws that code as another graphic than `zpl` holds for it. */
-function codesRedrawn(zpl: string, page: ParsedPage, fields: LeafObject[], printed: LabelConfig | undefined, variables: readonly Variable[]): Set<string> {
+/** The ids of the variables a rotated QR code of the page reads, where the design under `variables` draws that code as another graphic than `held` has for it. `held` is the graphic the parser read for each code. */
+function codesRedrawn(held: ReadonlyMap<string, string>, page: ParsedPage, fields: LeafObject[], printed: LabelConfig | undefined, variables: readonly Variable[]): Set<string> {
   const row = printed ? printedRow(fields, { label: pageLabelConfig(printed, {}), variables }) : { objects: fields, variables };
   const clock = clockCtxFromLabel(printed ?? page.labelConfig);
   const redrawn = new Set<string>();
   for (const leaf of getAllLeaves(row.objects)) {
-    const span = isRotatedQr(leaf) ? page.objectSpans?.get(leaf.id) : undefined;
-    if (!span) continue;
-    const graphic = rotatedQrGraphic(leaf, row.variables, clock)?.gfa;
-    if (graphic !== undefined && zpl.slice(span.start, span.end).includes(graphic)) continue;
+    const source = isRotatedQr(leaf) ? held.get(leaf.id) : undefined;
+    if (source === undefined || source === rotatedQrGraphic(leaf, row.variables, clock)?.gfa) continue;
     for (const name of namesRead(leaf)) {
       const read = row.variables.find((v) => v.name === name);
       if (read) redrawn.add(baseVariableOf(read).id);
@@ -427,13 +425,13 @@ export function importZplText(zpl: string, dpmm: number, open?: LabelConfig, sto
   const imageOwner = newId();
   stageImages(imageOwner, r.decodedImages);
   try {
-    return assembleImport(r, zpl, dpmm, open, storedForms);
+    return assembleImport(r, dpmm, open, storedForms);
   } finally {
     releaseStaged(imageOwner);
   }
 }
 
-function assembleImport(r: ParsedZPL, zpl: string, dpmm: number, open: LabelConfig | undefined, storedForms: StoredFormSlots | undefined): ZplImportResult {
+function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefined, storedForms: StoredFormSlots | undefined): ZplImportResult {
   const perPrint = open ? recordsPerPrint(open) : 1;
   const printedOf = (page: ParsedPage): LabelConfig | undefined => open && replaceImportLabel(open, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm });
   const recordsOf = (page: ParsedPage): number => {
@@ -794,23 +792,44 @@ function assembleImport(r: ParsedZPL, zpl: string, dpmm: number, open: LabelConf
         return source !== undefined && source.defaultValue !== "" && source.defaultValue !== variable.defaultValue && readersOf(page, source).length > 0;
       }));
   // A rotated QR code is drawn from the default and reads no slot, so a text is not taken where it would draw a code otherwise that the value as written draws as its source held it.
-  const drawnAsWritten = new Set<Variable>();
-  for (const plan of texts.size > 0 ? plans : []) {
+  const coded = (texts.size > 0 ? plans : []).flatMap((plan) => {
     const fields = fieldsOf(plan);
-    if (!fields.some(isRotatedQr)) continue;
+    if (!fields.some(isRotatedQr)) return [];
     const printed = printedOf(plan.page);
-    const redrawn = codesRedrawn(zpl, plan.page, fields, printed, underTexts.variables);
-    if (redrawn.size === 0) continue;
-    const asWritten = codesRedrawn(zpl, plan.page, fields, printed, variables);
-    for (const id of redrawn) {
+    const redrawnUnder = (defaults: readonly Variable[]): Set<string> => codesRedrawn(r.codeGraphics, plan.page, fields, printed, defaults);
+    const byTexts = redrawnUnder(underTexts.variables);
+    return [{ plan, redrawnUnder, byTexts, byWritten: byTexts.size > 0 ? redrawnUnder(variables) : undefined }];
+  });
+  const drawnAsWritten = new Set<Variable>();
+  for (const { byTexts, byWritten } of coded) {
+    if (!byWritten) continue;
+    for (const id of byTexts) {
       const kept = variables.find((v) => v.id === id);
-      if (kept && !asWritten.has(id)) drawnAsWritten.add(kept);
+      if (kept && !byWritten.has(id)) drawnAsWritten.add(kept);
     }
   }
   for (const [variable, text] of texts) {
     if (drawnAsWritten.has(variable)) continue;
     if (doubted.has(variable) && !rewrittenAsWritten.has(variable) && !sharedInOtherBytes(variable)) continue;
     variable.defaultValue = text;
+  }
+  // A code the design still draws otherwise names the slot of each variable it reads whose text is not the value as written.
+  // The measurement under the texts or under the values as written holds where every text was taken or none, and the import measures again only otherwise.
+  const taken = [...texts].filter(([variable, text]) => variable.defaultValue === text).length;
+  const named = new Set<string>();
+  for (const { plan, redrawnUnder, byTexts, byWritten } of coded) {
+    const ids = taken === texts.size ? byTexts : (taken === 0 ? byWritten : undefined) ?? redrawnUnder(variables);
+    for (const variable of texts.keys()) {
+      if (!ids.has(variable.id)) continue;
+      const holds = ({ kept }: ImportedSlot): boolean => kept === variable;
+      // A slot number belongs to its page. A page without a slot of the variable leaves the finding to the first page that holds one.
+      const holder = plan.slots.some(holds) ? plan : plans.find(({ slots }) => slots.some(holds));
+      const slot = holder?.slots.find(holds);
+      const key = `${holder?.index}|${variable.id}`;
+      if (!holder || !slot || named.has(key)) continue;
+      named.add(key);
+      findings.push({ kind: "partial", command: `^FN${slot.sourceFn}`, pageIndex: outIndex(holder.index), loss: "fnQrRedrawn" });
+    }
   }
 
   // Nothing changes the parse before this loop.

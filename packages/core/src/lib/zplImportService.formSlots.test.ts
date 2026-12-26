@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ObjectRegistry, type LeafObject, type LeafType } from "../registry";
 import { getAllLeaves, pageLabelConfig, type LabelObject } from "../types/Group";
 import type { LabelConfig } from "../types/LabelConfig";
@@ -36,9 +36,10 @@ const renumbered = (imported: ZplImportResult) => kinds(imported).filter((kind) 
 const written = (imported: ZplImportResult, on: LabelConfig = label): string =>
   generateMultiPageZPL({ ...on, ...imported.labelConfig }, imported.pages.map((page) => ({ ...page, overlay: undefined })), imported.variables);
 const asWritten = (imported: ZplImportResult) => imported.report.findings.filter((f) => f.loss === "fnValueAsWritten").map((f) => `${f.kind} ${f.pageIndex} ${f.command}`);
+const redrawn = (imported: ZplImportResult) => imported.report.findings.filter((f) => f.loss === "fnQrRedrawn").map((f) => `${f.kind} ${f.pageIndex} ${f.command}`);
 /** A rotated QR code that reads «field_2», as the writer drew it for `value` on the design `on`. */
-function codeDrawnFrom(value: string, x = 20, y = 200, on: LabelConfig = label): { field: string; graphic: string } {
-  const code: LeafObject = { ...leaf("qr", "qrcode", "«field_2»", { rotation: "R" }, y), x };
+function codeDrawnFrom(value: string, x = 20, y = 200, on: LabelConfig = label, content = "«field_2»"): { field: string; graphic: string } {
+  const code: LeafObject = { ...leaf("qr", "qrcode", content, { rotation: "R" }, y), x };
   const field = generateMultiPageZPL(on, [{ objects: [code] }], [{ id: "f", name: "field_2", fnNumber: 2, defaultValue: value }]).split("\n").find((line) => line.includes("^GFA"));
   const graphic = field?.match(/\^GFA[^^]*/)?.[0];
   if (!field || !graphic) throw new Error("fixture");
@@ -959,6 +960,7 @@ describe("a slot value on a page no recall fills", () => {
     expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
     expect(slots(imported)).toEqual([[2, "a<<>b"]]);
     expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(redrawn(imported)).toEqual([]);
     expect(written(imported)).toContain(code.graphic);
   });
 
@@ -967,13 +969,83 @@ describe("a slot value on a page no recall fills", () => {
     const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, code.field), 8);
     expect(slots(imported)).toEqual([[2, "a<b"]]);
     expect(asWritten(imported)).toEqual([]);
+    expect(redrawn(imported)).toEqual([]);
     expect(written(imported)).toContain(code.graphic);
   });
 
-  it("reads the default where a rotated QR code was drawn from a value other than the bytes of the slot and the text the block reads", () => {
+  it("reads the default and reports the slot where a rotated QR code was drawn from a value other than the bytes of the slot and the text the block reads", () => {
     const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, codeDrawnFrom("other").field), 8);
     expect(slots(imported)).toEqual([[2, "a<b"]]);
     expect(asWritten(imported)).toEqual([]);
+    expect(redrawn(imported)).toEqual(["partial 0 ^FN2"]);
+  });
+
+  it("reports the slot once on the first page, where two later pages only draw a rotated QR code from the text and the default stays as the first page drew it", () => {
+    const first = page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, codeDrawnFrom("a<<>b").field);
+    const later = page(codeDrawnFrom("a<b").field);
+    const imported = importZplText(first + later + later, 8);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(redrawn(imported)).toEqual(["partial 0 ^FN2"]);
+  });
+
+  /** The field of a rotated QR code whose graphic is written in another spelling. */
+  const respelled = (field: string, spell: (data: string, bytesPerRow: number) => string, head = inFormatA): string =>
+    field.replace(/\^GFA,(\d+,\d+,(\d+),)([0-9A-F]+)/, (_all, counts: string, perRow: string, data: string) => `^GF${head(counts)}${spell(data, Number(perRow))}`);
+  const inFormatA = (counts: string): string => `A,${counts}`;
+  const spaced = (counts: string): string => `A,${counts.replace(",", ", ")}`;
+  const unchanged = (data: string): string => data;
+  const lowercase = (data: string): string => data.toLowerCase();
+  const binary = (data: string): string => (data.match(/../g) ?? []).map((byte) => String.fromCharCode(parseInt(byte, 16))).join("");
+
+  it.each<[string, (data: string, bytesPerRow: number) => string, (counts: string) => string]>([
+    ["in lowercase", lowercase, inFormatA],
+    ["over several lines", (data) => (data.match(/.{1,80}/g) ?? []).join("\r\n"), inFormatA],
+    ["with a colon for a repeated row", (data, perRow) => (data.match(new RegExp(`.{${perRow * 2}}`, "g")) ?? []).map((row, k, rows) => (k > 0 && rows[k - 1] === row ? ":" : row)).join(""), inFormatA],
+    ["without the letter of its format", unchanged, (counts) => `,${counts}`],
+    ["as binary data", binary, (counts) => `B,${counts}`],
+    ["with a space before a byte count", unchanged, spaced],
+    ["with a row of data past its byte count", (data, perRow) => data + "FF".repeat(perRow), inFormatA],
+  ])("reads the default and reports no slot where a rotated QR code drawn from the text holds its graphic %s", (_spelling, spell, head) => {
+    const code = codeDrawnFrom("a<b");
+    const field = respelled(code.field, spell, head);
+    expect(field).not.toBe(code.field);
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, field), 8);
+    expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(asWritten(imported)).toEqual([]);
+    expect(redrawn(imported)).toEqual([]);
+  });
+
+  it.each<[string, (data: string) => string, (counts: string) => string]>([
+    ["in lowercase", lowercase, inFormatA],
+    ["with a space before a byte count", unchanged, spaced],
+  ])("leaves the default as the slot holds it where a rotated QR code was drawn from those bytes and holds its graphic %s", (_spelling, spell, head) => {
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, respelled(codeDrawnFrom("a<<>b").field, spell, head)), 8);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(redrawn(imported)).toEqual([]);
+  });
+
+  it("leaves the default as the slot holds it where a rotated QR code was drawn from those bytes and holds its graphic as binary data with a tilde in it", () => {
+    const code = leaf("qr", "qrcode", "«field_2»", { rotation: "R", magnification: 3 }, 200);
+    const drawn = generateMultiPageZPL(label, [{ objects: [code] }], [{ id: "f", name: "field_2", fnNumber: 2, defaultValue: "a<<>b" }]).split("\n").find((line) => line.includes("^GFA")) ?? "";
+    const field = respelled(drawn, binary, (counts) => `B,${counts}`);
+    expect(field.slice(field.indexOf("^GFB"))).toContain("~");
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, field), 8);
+    expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(redrawn(imported)).toEqual([]);
+  });
+
+  it("reports no slot for a rotated QR code drawn from the text, where a second code keeps the default of another variable as its slot holds it", () => {
+    const fromBytes = codeDrawnFrom("c<<>d", 20, 400).field.replace("«field_2»", "«field_3»");
+    const source = page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, "^FO32000,32000^FN3^FDc<<>d^FS", "^FO20,120^A0N,30,0^TBN,150,100^FE#^FDNo #3#^FS", codeDrawnFrom("a<b").field, fromBytes);
+    const imported = importZplText(source, 8);
+    expect(slots(imported)).toEqual([[2, "a<b"], [3, "c<<>d"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN3"]);
+    expect(redrawn(imported)).toEqual([]);
   });
 });
 
@@ -1052,6 +1124,7 @@ describe("a slot value on a row of separate labels, on a page no recall fills", 
     expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
     expect(slots(imported)).toEqual([[2, "a<b"]]);
     expect(asWritten(imported)).toEqual([]);
+    expect(redrawn(imported)).toEqual([]);
   });
 
   it.each([
@@ -1072,6 +1145,31 @@ describe("a slot value on a row of separate labels, on a page no recall fills", 
     expect(slots(imported)).toEqual([[2, "a<<>b"]]);
     expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
     expect(written(imported, rowOfTwo)).toContain(code.graphic);
+  });
+
+  it("reads the default and reports the slot where a rotated QR code holds a clock that another year drew", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2025, 5, 15));
+      const code = codeDrawnFrom("a<<>b", 20, 200, label, "«clock:Y» «field_2»");
+      vi.setSystemTime(new Date(2026, 5, 15));
+      const imported = importZplText(spread(code.field), 8, rowOfTwo);
+      expect(slots(imported)).toEqual([[2, "a<b"]]);
+      expect(asWritten(imported)).toEqual([]);
+      expect(redrawn(imported)).toEqual(["partial 0 ^FN2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports the slot whose recall value the form writes as other bytes, where a rotated QR code of the format is drawn otherwise too", () => {
+    const code = codeDrawnFrom("other", 20, 300, label, "ID «field_2»");
+    const format = ["^XA", "^DFE:LBL.ZPL^FS", "^PW640", "^LL960", "^FO32000,32000^FN2^FDa<<>b^FS", TB_ON_FIRST, "^FO32000,32000^FN102^FDa<<>b^FS", "^FO348,60^A0N,30,0^TBN,150,100^FE#^FDID #102#^FS", code.field, "^XZ"];
+    const recall = ["^XA", "^XFE:LBL.ZPL^FS", "^FN2^FDx<<>y^FS", "^FN102^FDp<q^FS", "^XZ", ""];
+    const imported = importZplText([...format, ...recall].join("\n"), 8, rowOfTwo, new Map([["E:LBL.ZPL", new Set<number>()]]));
+    expect(imported.batch?.dataset.rows).toEqual([["x<y"], ["p<q"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN102"]);
+    expect(redrawn(imported)).toEqual(["partial 0 ^FN2"]);
   });
 
   it("names a later label once where the row drops its default and writes its block other bytes", () => {
@@ -1207,6 +1305,15 @@ describe("a slot value on a row of separate labels, on a page no recall fills", 
     expect(slots(imported)).toEqual([[2, LONG]]);
     expect(asWritten(imported)).toEqual([]);
     expect(held(written(imported, narrow))).toEqual([`2 ${LONG}`]);
+  });
+
+  it("reports no slot for a rotated QR code drawn from the bytes of a default that stays as its slot holds it, where the row reads the text of another variable", () => {
+    const other = ["^FO32000,32000^FN3^FDc<<>d^FS", "^FO20,300^A0N,30,0^TBN,130,100^FE#^FDNo #3#^FS"];
+    const source = [...SHARING_THE_SLOT.slice(0, -1), ...other, codeDrawnFrom(LONG, 20, 340).field, "^XZ", ""].join("\n");
+    const imported = importZplText(source, 8, narrow);
+    expect(slots(imported)).toEqual([[2, LONG], [3, "c<d"]]);
+    expect(asWritten(imported)).toEqual([]);
+    expect(redrawn(imported)).toEqual([]);
   });
 
   it("reads the text where a field of a second page shares the variable by its text and holds other bytes for it, and reports the slot of the first page", () => {

@@ -1029,6 +1029,7 @@ export function parseZPL(
     labelConfig,
     printerProfile,
     decodedImages: s.result.decodedImages,
+    codeGraphics: s.result.codeGraphics,
     uploadedFonts: liveFonts,
     embeddedFontPaths,
     fontLosses: [...s.fonts.fontLosses],
