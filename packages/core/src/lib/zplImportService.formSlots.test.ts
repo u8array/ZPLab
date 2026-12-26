@@ -36,6 +36,14 @@ const renumbered = (imported: ZplImportResult) => kinds(imported).filter((kind) 
 const written = (imported: ZplImportResult, on: LabelConfig = label): string =>
   generateMultiPageZPL({ ...on, ...imported.labelConfig }, imported.pages.map((page) => ({ ...page, overlay: undefined })), imported.variables);
 const asWritten = (imported: ZplImportResult) => imported.report.findings.filter((f) => f.loss === "fnValueAsWritten").map((f) => `${f.kind} ${f.pageIndex} ${f.command}`);
+/** A rotated QR code that reads «field_2», as the writer drew it for `value` on the design `on`. */
+function codeDrawnFrom(value: string, x = 20, y = 200, on: LabelConfig = label): { field: string; graphic: string } {
+  const code: LeafObject = { ...leaf("qr", "qrcode", "«field_2»", { rotation: "R" }, y), x };
+  const field = generateMultiPageZPL(on, [{ objects: [code] }], [{ id: "f", name: "field_2", fnNumber: 2, defaultValue: value }]).split("\n").find((line) => line.includes("^GFA"));
+  const graphic = field?.match(/\^GFA[^^]*/)?.[0];
+  if (!field || !graphic) throw new Error("fixture");
+  return { field, graphic };
+}
 
 const TEXT_ON_1 = "^FO20,415^A0N,30,0^FN1^FDx^FS";
 const QR_ON_2001 = "^FO20,20^BQN,2,4^FN2001^FDQA,x^FS";
@@ -944,6 +952,29 @@ describe("a slot value on a page no recall fills", () => {
     expect(slots(imported)).toEqual([[2, long.defaultValue]]);
     expect(written(imported)).toBe(document);
   });
+
+  it("leaves the default as the slot holds it where a rotated QR code was drawn from those bytes, and reports the slot", () => {
+    const code = codeDrawnFrom("a<<>b");
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, code.field), 8);
+    expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(written(imported)).toContain(code.graphic);
+  });
+
+  it("reads the default where a rotated QR code was drawn from the text the block reads", () => {
+    const code = codeDrawnFrom("a<b");
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, code.field), 8);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(asWritten(imported)).toEqual([]);
+    expect(written(imported)).toContain(code.graphic);
+  });
+
+  it("reads the default where a rotated QR code was drawn from a value other than the bytes of the slot and the text the block reads", () => {
+    const imported = importZplText(page("^FO32000,32000^FN2^FDa<<>b^FS", TB_FIELD, codeDrawnFrom("other").field), 8);
+    expect(slots(imported)).toEqual([[2, "a<b"]]);
+    expect(asWritten(imported)).toEqual([]);
+  });
 });
 
 describe("a slot value on a row of separate labels, on a page no recall fills", () => {
@@ -1021,6 +1052,26 @@ describe("a slot value on a row of separate labels, on a page no recall fills", 
     expect(contents(imported)).toEqual(["ID «field_2»", "«field_2»"]);
     expect(slots(imported)).toEqual([[2, "a<b"]]);
     expect(asWritten(imported)).toEqual([]);
+  });
+
+  it.each([
+    ["the label of the block", 20],
+    ["the other label", 348],
+  ])("leaves the default as the slot holds it where a rotated QR code on %s was drawn from those bytes, and reports the slot", (_label, x) => {
+    const code = codeDrawnFrom("a<<>b", x);
+    const imported = importZplText(spread(code.field), 8, rowOfTwo);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(written(imported, rowOfTwo)).toContain(code.graphic);
+  });
+
+  it("leaves the default as the slot holds it where the row drew the rotated QR code of its second label from those bytes", () => {
+    const code = codeDrawnFrom("a<<>b", 348, 200, rowOfTwo);
+    expect(code.field).toContain("«field_2\\u007elabel1»");
+    const imported = importZplText(spread(code.field), 8, rowOfTwo);
+    expect(slots(imported)).toEqual([[2, "a<<>b"]]);
+    expect(asWritten(imported)).toEqual(["partial 0 ^FN2"]);
+    expect(written(imported, rowOfTwo)).toContain(code.graphic);
   });
 
   it("names a later label once where the row drops its default and writes its block other bytes", () => {

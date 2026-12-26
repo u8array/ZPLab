@@ -20,8 +20,8 @@ import { baseVariableOf, composedSlotOf, formSlot, formSlotOf, isLoneMarker, isU
 import type { FdForm } from "../types/ObjectType";
 import { recordsPerPrint } from "./labelsAcross";
 import { homeLabelIndex, printedRow, type PrintedRow } from "./repeatCopies";
-import { getObjectStringContent } from "./variableBinding";
-import { isRotatedQr } from "./qrGraphic";
+import { clockCtxFromLabel, getObjectStringContent } from "./variableBinding";
+import { isRotatedQr, rotatedQrGraphic } from "./qrGraphic";
 import { layoutReads, NO_SLOT_WRITES, ownDataLayouts, ownDataWrites, slotLayout, slotLayouts, valueInForm, withFormSlots, type RowAsWritten, type SlotLayout } from "./slotForms";
 import { contestedFormatKeys, keepsNamedFormat, ownDataFollowsReaders } from "./storedFormat";
 import { storageKey } from "./storagePath";
@@ -384,6 +384,24 @@ function rewritesOnRow({ page, nameRemap, held }: PagePlan, objects: LabelObject
   }));
 }
 
+/** The ids of the variables a rotated QR code of the page reads, where the design under `variables` draws that code as another graphic than `zpl` holds for it. */
+function codesRedrawn(zpl: string, page: ParsedPage, fields: LeafObject[], printed: LabelConfig | undefined, variables: readonly Variable[]): Set<string> {
+  const row = printed ? printedRow(fields, { label: pageLabelConfig(printed, {}), variables }) : { objects: fields, variables };
+  const clock = clockCtxFromLabel(printed ?? page.labelConfig);
+  const redrawn = new Set<string>();
+  for (const leaf of getAllLeaves(row.objects)) {
+    const span = isRotatedQr(leaf) ? page.objectSpans?.get(leaf.id) : undefined;
+    if (!span) continue;
+    const graphic = rotatedQrGraphic(leaf, row.variables, clock)?.gfa;
+    if (graphic !== undefined && zpl.slice(span.start, span.end).includes(graphic)) continue;
+    for (const name of namesRead(leaf)) {
+      const read = row.variables.find((v) => v.name === name);
+      if (read) redrawn.add(baseVariableOf(read).id);
+    }
+  }
+  return redrawn;
+}
+
 /** The form slots of each format the open design stores in the slot layout of forms, by storage key. */
 export type StoredFormSlots = ReadonlyMap<string, ReadonlySet<number>>;
 
@@ -402,13 +420,13 @@ export function importZplText(zpl: string, dpmm: number, open?: LabelConfig, sto
   const imageOwner = newId();
   stageImages(imageOwner, r.decodedImages);
   try {
-    return assembleImport(r, dpmm, open, storedForms);
+    return assembleImport(r, zpl, dpmm, open, storedForms);
   } finally {
     releaseStaged(imageOwner);
   }
 }
 
-function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefined, storedForms: StoredFormSlots | undefined): ZplImportResult {
+function assembleImport(r: ParsedZPL, zpl: string, dpmm: number, open: LabelConfig | undefined, storedForms: StoredFormSlots | undefined): ZplImportResult {
   const perPrint = open ? recordsPerPrint(open) : 1;
   const printedOf = (page: ParsedPage): LabelConfig | undefined => open && replaceImportLabel(open, { ...page.labelConfig, dpmm: r.labelConfig.dpmm ?? dpmm });
   const recordsOf = (page: ParsedPage): number => {
@@ -728,13 +746,13 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
   const textOf = (v: Variable): string => texts.get(v) ?? v.defaultValue;
   const underWritten = { variables: variables as readonly Variable[], defaultOf: (v: Variable): string => v.defaultValue };
   const underTexts = { variables: variables.map((v) => ({ ...v, defaultValue: textOf(v) })), defaultOf: textOf };
+  // The design measures a field under the name its variable keeps.
+  const fieldsOf = (plan: PagePlan): LeafObject[] => getAllLeaves(plan.page.objects).map((leaf) => renameLeafMarkers(leaf, plan.nameRemap));
   const onRows = (texts.size > 0 ? plans : []).flatMap((plan) => {
     const printed = printedOf(plan.page);
     const read = plan.slots.filter(({ kept }) => texts.has(kept));
     if (!printed || recordsPerPrint(printed) === 1 || read.length === 0) return [];
-    // The design measures a field under the name its variable keeps.
-    const fields = getAllLeaves(plan.page.objects).map((leaf) => renameLeafMarkers(leaf, plan.nameRemap));
-    return [{ plan, printed, read, fields, written: new Map(plan.page.variables.map((v) => [v.fnNumber, v.defaultValue])) }];
+    return [{ plan, printed, read, fields: fieldsOf(plan), written: new Map(plan.page.variables.map((v) => [v.fnNumber, v.defaultValue])) }];
   });
   /** The variables of a page for which the row writes some field other bytes than the source held, under one choice of defaults. */
   const rewrittenUnder = ({ plan, printed, read, fields, written }: (typeof onRows)[number], defaults: typeof underWritten): Variable[] => {
@@ -767,7 +785,22 @@ function assembleImport(r: ParsedZPL, dpmm: number, open: LabelConfig | undefine
         const source = kept === variable && shared.has(sourceFn) ? page.variables.find((v) => v.fnNumber === sourceFn) : undefined;
         return source !== undefined && source.defaultValue !== "" && source.defaultValue !== variable.defaultValue && readersOf(page, source).length > 0;
       }));
+  // A rotated QR code is drawn from the default and reads no slot, so a text is not taken where it would draw a code otherwise that the value as written draws as its source held it.
+  const drawnAsWritten = new Set<Variable>();
+  for (const plan of texts.size > 0 ? plans : []) {
+    const fields = fieldsOf(plan);
+    if (!fields.some(isRotatedQr)) continue;
+    const printed = printedOf(plan.page);
+    const redrawn = codesRedrawn(zpl, plan.page, fields, printed, underTexts.variables);
+    if (redrawn.size === 0) continue;
+    const asWritten = codesRedrawn(zpl, plan.page, fields, printed, variables);
+    for (const id of redrawn) {
+      const kept = variables.find((v) => v.id === id);
+      if (kept && !asWritten.has(id)) drawnAsWritten.add(kept);
+    }
+  }
   for (const [variable, text] of texts) {
+    if (drawnAsWritten.has(variable)) continue;
     if (doubted.has(variable) && !rewrittenAsWritten.has(variable) && !sharedInOtherBytes(variable)) continue;
     variable.defaultValue = text;
   }
