@@ -179,29 +179,34 @@ export const text: ObjectTypeCore<TextProps> = {
     rotation: "N",
   },
   defaultSize: { width: 200, height: 40 },
-  // Block modes (^FB/^TB) silently lose data two ways: a block narrower than one
-  // glyph cell prints nothing (error), and content that wraps past the line cap
-  // (^FB) or block height (^TB) is clipped (overset warning). Mirrors the wrap
-  // the panel/canvas already use (Font-0 metrics), so the badge matches them.
+  // A block narrower than one glyph cell prints nothing, whatever it holds.
   preflight: (obj, ctx) => {
+    const p = obj.props;
+    if (resolveTextMode(p) === "normal") return [];
+    const deviceFontId = resolveDeviceFontId(p.fontId, p.printerFontName, ctx.label);
+    return isBlockTooNarrow(p.blockWidth ?? 0, p.fontHeight, p.fontWidth ?? 0, deviceFontId) ? [{ kind: "blockTooNarrow" }] : [];
+  },
+  // A block clips what wraps past its line cap in ^FB or its height in ^TB.
+  valuePreflight: (obj, ctx) => {
     const p = obj.props;
     const mode = resolveTextMode(p);
     if (mode === "normal") return [];
     const deviceFontId = resolveDeviceFontId(p.fontId, p.printerFontName, ctx.label);
-    if (isBlockTooNarrow(p.blockWidth ?? 0, p.fontHeight, p.fontWidth ?? 0, deviceFontId)) {
-      return [{ kind: "blockTooNarrow" }];
+    if (isBlockTooNarrow(p.blockWidth ?? 0, p.fontHeight, p.fontWidth ?? 0, deviceFontId)) return [];
+    const height = p.blockHeight ?? 0;
+    if (mode === "tb" && height <= 0) return [];
+    const cut = (lines: number): boolean =>
+      mode === "fb" ? lines > (p.blockLines ?? 1) : tbStackHeightDots(lines, p.fontHeight, deviceFontId) > height;
+    let lines = 0;
+    let printed = 0;
+    for (const line of eachWrappedBlockLine(p, deviceFontId)) {
+      lines += 1;
+      // An empty line at the end of a ^TB text prints nothing, so the block clips nothing of it.
+      if (mode === "tb" && isPrintedBlank(line, deviceFontId)) continue;
+      printed = lines;
+      if (cut(printed)) break;
     }
-    const lines = wrappedBlockLines(p, deviceFontId);
-    // An empty line at the end of a ^TB text prints nothing, so the block clips nothing of it.
-    const printed = lines.findLastIndex((line) => !isPrintedBlank(line, deviceFontId)) + 1;
-    const tbHeight = (p.blockHeight ?? 0) > 0
-      ? tbStackHeightDots(printed, p.fontHeight, deviceFontId)
-      : 0;
-    const overset =
-      mode === "fb"
-        ? lines.length > (p.blockLines ?? 1)
-        : (p.blockHeight ?? 0) > 0 && tbHeight > (p.blockHeight ?? 0);
-    return overset ? [{ kind: "textOverset" }] : [];
+    return cut(printed) ? [{ kind: "textOverset" }] : [];
   },
   // Rectangle resize: corner drag updates fontHeight from sy and
   // fontWidth from sx independently. fontWidth=0 in storage is the

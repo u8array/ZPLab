@@ -145,8 +145,11 @@ export interface ObjectTypeCore<P extends object = object> {
     obj: LabelObjectBase & { props: P },
     ctx: PreflightCtx,
   ) => PreflightProducerResult[];
-  /** Only for barcodes; checks the resolved content, the value that prints. */
-  valuePreflight?: (content: string) => PreflightProducerResult[];
+  /** Checks the object as it prints, its content resolved to the value that prints. */
+  valuePreflight?: (
+    printed: LabelObjectBase & { props: P },
+    ctx: Pick<PreflightCtx, "label">,
+  ) => PreflightProducerResult[];
   /** Only for barcodes. The modules the symbology needs clear between its bars and the label edge. */
   quietZoneModules?: number;
   /** Only for graphics. The footprint the ^FO/^FT anchors. */

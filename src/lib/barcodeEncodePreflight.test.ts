@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { barcodeEncodeFindingsCore, resolveForEncode, type EncodeEnv } from "@zplab/core/lib/barcodeEncodePreflight";
+import { barcodeEncodeFindingsCore, resolveForPreview, type EncodeEnv } from "@zplab/core/lib/barcodeEncodePreflight";
 import type { LabelObject } from "@zplab/core/types/Group";
 import type { LeafObject } from "@zplab/core/registry";
 
@@ -135,30 +135,7 @@ describe("barcodeEncodeFindings", () => {
   });
 });
 
-describe("check digit of the value that prints", () => {
-  const ean = (content: string): LeafObject =>
-    ({ id: "e", type: "ean13", x: 0, y: 0, rotation: 0,
-       props: { content, height: 50, moduleWidth: 2, printInterpretation: true, rotation: "N" } } as LabelObject as LeafObject);
-  const row = (value: string): EncodeEnv => ({
-    variables: [{ id: "v", name: "code", fnNumber: 1, defaultValue: "5901234123457" }],
-    active: { headers: ["ean"], records: [[value]], mapping: { bindings: { v: "ean" } } },
-  });
-  const mismatch = [{ objectId: "e", kind: "checkDigitMismatch", severity: "warning", detail: "0 ≠ 7" }];
-
-  it("warns when the active row carries a wrong check digit", () => {
-    expect(barcodeEncodeFindings([ean("«code»")], row("5901234123450"), () => null)).toEqual(mismatch);
-  });
-
-  it("returns no findings when the active row is valid", () => {
-    expect(barcodeEncodeFindings([ean("«code»")], row("5901234123457"), () => null)).toEqual([]);
-  });
-
-  it("warns for typed content too", () => {
-    expect(barcodeEncodeFindings([ean("5901234123450")], noEnv, () => null)).toEqual(mismatch);
-  });
-});
-
-describe("resolveForEncode", () => {
+describe("resolveForPreview", () => {
   it("resolves markers like the canvas preview so the check encodes what prints", () => {
     // Raw GS1 content `1100«d»` is 4+7 chars and would flag AI 11 as too long;
     // resolved it is the valid 6-digit date payload.
@@ -166,19 +143,19 @@ describe("resolveForEncode", () => {
       variables: [{ id: "v", name: "d", fnNumber: 1, defaultValue: "0201" }],
       active: null,
     };
-    const resolved = resolveForEncode(bar("a", "1100«d»"), env);
+    const resolved = resolveForPreview(bar("a", "1100«d»"), env);
     expect((resolved.props as { content: string }).content).toBe("11000201");
   });
 
   it("is identity-preserving for marker-free content (keeps the encode cache hot)", () => {
     const leaf = bar("a", "12345678");
-    expect(resolveForEncode(leaf, noEnv)).toBe(leaf);
+    expect(resolveForPreview(leaf, noEnv)).toBe(leaf);
   });
 
   it("reflects the variable default in the resolved content, so the cache key (resolved string) re-encodes when a bound default changes", () => {
     const leaf = bar("a", "1100«d»");
-    const short = resolveForEncode(leaf, { variables: [{ id: "v", name: "d", fnNumber: 1, defaultValue: "0201" }], active: null });
-    const long = resolveForEncode(leaf, { variables: [{ id: "v", name: "d", fnNumber: 1, defaultValue: "020199" }], active: null });
+    const short = resolveForPreview(leaf, { variables: [{ id: "v", name: "d", fnNumber: 1, defaultValue: "0201" }], active: null });
+    const long = resolveForPreview(leaf, { variables: [{ id: "v", name: "d", fnNumber: 1, defaultValue: "020199" }], active: null });
     expect((short.props as { content: string }).content).toBe("11000201");
     expect((long.props as { content: string }).content).toBe("1100020199");
   });

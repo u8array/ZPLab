@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { asEmitted, ObjectRegistry, type LeafObject, type LeafType } from "@zplab/core/registry";
 import { generateZPL } from "@zplab/core/lib/zplGenerator";
 import { resolveForMeasure } from "@zplab/core/lib/barcodeDims";
-import { barcodeEncodeFindingsCore, resolveForEncode } from "@zplab/core/lib/barcodeEncodePreflight";
+import { barcodeEncodeFindingsCore, resolveForPreview } from "@zplab/core/lib/barcodeEncodePreflight";
 import { getObjectStringContent } from "@zplab/core/lib/variableBinding";
 import type { LabelConfig, PageLabel } from "@zplab/core/types/LabelConfig";
 import { buildPreviewZpl } from "./printPreview";
@@ -55,7 +55,7 @@ describe("a serial seed of spaces", () => {
 
   it("measures and encodes a blank seed as empty", () => {
     expect(getObjectStringContent(resolveForMeasure(blankSeed, []))).toBe("");
-    expect(getObjectStringContent(resolveForEncode(blankSeed, { variables: [], active: null }))).toBe("");
+    expect(getObjectStringContent(resolveForPreview(blankSeed, { variables: [], active: null }))).toBe("");
   });
 
   it("reports no finding and calls no encoder", () => {

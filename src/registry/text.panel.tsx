@@ -217,7 +217,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
           </div>
         </SectionCard>
 
-        {!isSerial && <TextModeSection props={p} onChange={onChange} />}
+        {!isSerial && <TextModeSection id={obj.id} props={p} onChange={onChange} />}
       </>
     );
   },

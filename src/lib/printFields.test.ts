@@ -74,6 +74,18 @@ describe("printFields on a page with a field that holds every embed character", 
   });
 });
 
+describe("printFields on a text block", () => {
+  const name: Variable = { id: "v4", name: "NAME", fnNumber: 4, defaultValue: "Ab", prompt: "Name" };
+  const block = { id: "b", type: "text", x: 10, y: 10, rotation: 0, props: { content: "«NAME»", fontHeight: 30, fontWidth: 0, rotation: "N", blockWidth: 200, blockLines: 1 } } as unknown as LabelObject;
+  const kinds = (printed: Variable[]) =>
+    printFields({ ...doc([name]), pages: [{ objects: [block] }] }, printed, png, "labelary", true, () => null).map((field) => field.findings.map((f) => f.kind));
+
+  it("shows the cut under the field once the typed value wraps past the line cap", () => {
+    expect(kinds([name])).toEqual([[]]);
+    expect(kinds([{ ...name, defaultValue: "Rosa gallica officinalis" }])).toEqual([["textOverset"]]);
+  });
+});
+
 describe("printFields on a row of separate labels the records do not fill", () => {
   const three = { widthMm: 94, heightMm: 30, dpmm: 8, labelsAcross: { count: 3, gapMm: 2, separate: true } };
   const lot: Variable = { id: "v2", name: "LOT", fnNumber: 2, defaultValue: "L1" };
@@ -117,6 +129,31 @@ describe("printFields on a row of separate labels the records do not fill", () =
       () => null,
     );
     expect(unbound).toHaveLength(1);
+  });
+});
+
+describe("printFields on a job whose active print stops short of a label", () => {
+  const two = { widthMm: 62, heightMm: 30, dpmm: 8, labelsAcross: { count: 2, gapMm: 2, separate: true } };
+  const cell: Variable = { id: "v2", name: "p", fnNumber: 2, defaultValue: "" };
+  const note: Variable = { id: "v5", name: "NOTE", fnNumber: 5, defaultValue: "ccccc", prompt: "Note" };
+  const block = { id: "b", type: "text", x: 266, y: 10, rotation: 0, positionType: "FO", props: { ...ObjectRegistry.text.defaultProps, content: "aaaaaa bbb«p»bbbbb «NOTE»", fontWidth: 10, blockWidth: 130, blockLines: 2 } } as LabelObject;
+  const source = { kind: "csv" as const, filename: "t.csv", importedAt: "", encoding: "utf-8", delimiter: ",", rowCount: 3 };
+  const underNote = (rows: string[][], activeRowIndex: number, route: OutputRoute) =>
+    printFields(
+      { label: two, pages: [{ objects: [block] }], currentPageIndex: 0, variables: [cell, note], dataset: { headers: ["name"], rows, activeRowIndex, source }, columnMapping: { bindings: { v2: "name" }, headerSnapshot: ["name"] } },
+      [cell, note],
+      route,
+      "labelary",
+      true,
+      () => null,
+    ).map((field) => [field.variable.name, field.findings.filter((f) => f.kind === "textOverset").length]);
+  const everyRecord: OutputRoute[] = [{ kind: "print", way: "network" }, { kind: "file", format: "pdf", scope: "batch" }];
+
+  it.each(everyRecord)("judges the block of the second label with the record that reaches it, %j", (route) => {
+    const rows = [["Ab"], ["X Y"], ["Zz"]];
+    expect(underNote(rows, 0, route)).toEqual([["NOTE", 0]]);
+    expect(underNote([["Ab"], [""], ["Zz"]], 0, route)).toEqual([["NOTE", 1]]);
+    expect(underNote(rows, 2, route)).toEqual([["NOTE", 0]]);
   });
 });
 

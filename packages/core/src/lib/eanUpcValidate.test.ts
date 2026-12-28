@@ -53,7 +53,7 @@ describe("validateEanUpc", () => {
 });
 
 describe("checkDigitPreflight", () => {
-  const findings = checkDigitPreflight("ean13");
+  const findings = (content: string) => checkDigitPreflight("ean13")({ props: { content } });
 
   it("warns when the typed check digit is not the one the printer computes", () => {
     expect(findings("5901234123450")).toEqual([{ kind: "checkDigitMismatch", detail: "0 ≠ 7" }]);

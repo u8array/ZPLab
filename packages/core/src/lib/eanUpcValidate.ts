@@ -59,8 +59,8 @@ export function validateEanUpc(type: EanUpcType, raw: string): EanUpcValidation 
 const ALL_DIGITS = /^[0-9]+$/;
 
 /** Registry `valuePreflight` for a check digit the printer computes. Non-digit content yields no findings. */
-export function checkDigitPreflight(type: EanUpcType): (content: string) => PreflightProducerResult[] {
-  return (content) => {
+export function checkDigitPreflight(type: EanUpcType): (printed: { props: { content: string } }) => PreflightProducerResult[] {
+  return ({ props: { content } }) => {
     if (!ALL_DIGITS.test(content)) return [];
     const v = validateEanUpc(type, content);
     return v.status === "badCheck" ? [{ kind: "checkDigitMismatch", detail: `${v.got} ≠ ${v.expected}` }] : [];
