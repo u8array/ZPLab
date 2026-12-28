@@ -387,35 +387,35 @@ describe("per-type producers (registry preflight capability)", () => {
 
   it("text: ^FB content wrapping past the line cap flags textOverset", () => {
     const fb = textLeaf({ content: "AAA BBB CCC", fontHeight: 30, fontWidth: 0, blockWidth: 40, blockLines: 1 });
-    expect(getEntry("text")!.preflight!(fb, pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(fb, pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
   it("text: ^TB content taller than the block height flags textOverset", () => {
     const tb = textLeaf({ content: "AAA", fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 10, textMode: "tb" });
-    expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
   it("text: a line break that stacks ^TB content past the block height flags textOverset", () => {
     const tb = textLeaf({ content: "AAA\nBBB", fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 40, textMode: "tb" });
-    expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(tb, pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
   it("text: an empty last line of ^TB content flags nothing, an empty first line flags textOverset", () => {
     const tb = (content: string) => textLeaf({ content, fontHeight: 30, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb" });
-    expect(getEntry("text")!.preflight!(tb("AAA\n"), pctx)).toEqual([]);
-    expect(getEntry("text")!.preflight!(tb("\nAAA"), pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(tb("AAA\n"), pctx)).toEqual([]);
+    expect(getEntry("text")!.valuePreflight!(tb("\nAAA"), pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
   it("text: a last line of ^TB content that prints nothing flags nothing", () => {
     const tb = (content: string) => textLeaf({ content, fontHeight: 21, fontWidth: 0, blockWidth: 200, blockHeight: 30, textMode: "tb", fontId: "H" });
-    expect(getEntry("text")!.preflight!(tb("A\nabc"), pctx)).toEqual([]);
-    expect(getEntry("text")!.preflight!(tb("abc\nA"), pctx)).toEqual([{ kind: "textOverset" }]);
-    expect(getEntry("text")!.preflight!(tb("A\nB"), pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(tb("A\nabc"), pctx)).toEqual([]);
+    expect(getEntry("text")!.valuePreflight!(tb("abc\nA"), pctx)).toEqual([{ kind: "textOverset" }]);
+    expect(getEntry("text")!.valuePreflight!(tb("A\nB"), pctx)).toEqual([{ kind: "textOverset" }]);
   });
 
   describe("text: the ^FP gap in the wrap of a block", () => {
     const flags = (props: object) =>
-      getEntry("text")!.preflight!(textLeaf({ content: "AA AA", fontHeight: 30, fontWidth: 0, blockWidth: 100, blockHeight: 30, textMode: "tb", ...props }), pctx);
+      getEntry("text")!.valuePreflight!(textLeaf({ content: "AA AA", fontHeight: 30, fontWidth: 0, blockWidth: 100, blockHeight: 30, textMode: "tb", ...props }), pctx);
 
     it("wraps a ^TB block by the gap between its characters, under every field direction", () => {
       expect(flags({})).toEqual([]);
@@ -447,7 +447,7 @@ describe("per-type producers (registry preflight capability)", () => {
     // overset; the raw pitch (2*105+84 = 294) would falsely warn.
     const tb = textLeaf({ content: "MMM MMM MMM", fontHeight: 84, fontWidth: 0,
       blockWidth: 250, blockHeight: 200, textMode: "tb", fontId: "G" });
-    expect(getEntry("text")!.preflight!(tb, pctx)).toEqual([]);
+    expect(getEntry("text")!.valuePreflight!(tb, pctx)).toEqual([]);
   });
 
   it("text: ^FB wrap judges device fonts by cell advances, not Font-0 widths", () => {
@@ -455,12 +455,12 @@ describe("per-type producers (registry preflight capability)", () => {
     // line; the Font-0 table (~90.6 dots) would falsely wrap and warn.
     const fb = textLeaf({ content: "MMMMMM", fontHeight: 20, fontWidth: 0,
       blockWidth: 80, blockLines: 1, fontId: "A" });
-    expect(getEntry("text")!.preflight!(fb, pctx)).toEqual([]);
+    expect(getEntry("text")!.valuePreflight!(fb, pctx)).toEqual([]);
   });
 
   it("text: a block with room to spare flags nothing", () => {
     const ok = textLeaf({ content: "AAA", fontHeight: 30, fontWidth: 0, blockWidth: 400, blockLines: 5 });
-    expect(getEntry("text")!.preflight!(ok, pctx)).toEqual([]);
+    expect(getEntry("text")!.valuePreflight!(ok, pctx)).toEqual([]);
   });
 
   it("image: no resolvable bytes flags imageMissing; rawGf resolves", () => {

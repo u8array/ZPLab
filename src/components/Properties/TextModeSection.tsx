@@ -26,9 +26,11 @@ function ModeIcon({ icon: Icon }: { icon: IconType }) {
  *  and converts between the ^FB max-lines and the ^TB clip height so the block
  *  keeps its size. */
 export function TextModeSection({
+  id,
   props: p,
   onChange,
 }: {
+  id: string;
   props: TextProps;
   onChange: (patch: Partial<TextProps>) => void;
 }) {
@@ -114,7 +116,7 @@ export function TextModeSection({
         ))}
       </div>
 
-      {mode === "fb" && <BlockTextSettings props={p} onChange={onChange} />}
+      {mode === "fb" && <BlockTextSettings id={id} props={p} onChange={onChange} />}
 
       {mode === "tb" && (
         <div className="flex flex-col gap-3">

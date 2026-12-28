@@ -9,7 +9,7 @@ import type { LeafObject } from "@zplab/core/registry";
 import { exportableLeaves, pageLabelConfig } from "@zplab/core/types/Group";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
 import { baseVariableOf, type Variable } from "@zplab/core/types/Variable";
-import { printedRow } from "@zplab/core/lib/repeatCopies";
+import { printedRow, reachedRow } from "@zplab/core/lib/repeatCopies";
 import { labelsReached } from "@zplab/core/lib/labelsAcross";
 import { selectBatchInputs, type LabelState } from "../store/labelStore";
 import type { PreviewProvider } from "../store/slices/uiSlice";
@@ -52,11 +52,14 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
     const print = writesEveryRecord(route) ? batch && { records: batch.dataset.rows } : active;
     const row = printedRow(page.objects, { label: pageLabel, variables: printed }, labelsReached(pageLabel, print));
     const leaves = exportableLeaves(row.objects).filter((leaf) => reached?.has(leaf.id) ?? true);
+    const activeReach = labelsReached(pageLabel, active);
+    const inActivePrint = activeReach === undefined ? null : new Set(exportableLeaves(reachedRow(row, pageLabel, activeReach).objects).map((leaf) => leaf.id));
+    const previewed = inActivePrint ? leaves.filter((leaf) => inActivePrint.has(leaf.id)) : leaves;
     // Only a field of an asked variable shows a finding, so the encoder runs on that field alone.
     const shown = new Set(leaves.filter((leaf) => fieldVariableRefs(leaf, row.variables).some((v) => askedIds.has(baseVariableOf(v).id))).map((leaf) => leaf.id));
     for (const leaf of leaves) for (const v of fieldVariableRefs(leaf, row.variables)) read.add(baseVariableOf(v).id);
     const job = writesEveryRecord(route) && batch ? "batch" : "inline";
-    const findings = valueFindings(leaves, leaves, leaves, { label: pageLabel, job, variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping, image: imageOf(route, renderer) }, (leaf, resolved) => ({
+    const findings = valueFindings(leaves, leaves, previewed, { label: pageLabel, job, variables: row.variables, active, clock: clockCtxFromLabel(pageLabel), dataset, columnMapping, image: imageOf(route, renderer) }, (leaf, resolved) => ({
       error: shown.has(leaf.id) ? encode(resolved, dpmm) : null,
       approximated: false,
     }));

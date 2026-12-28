@@ -1,6 +1,6 @@
 // Single decision tree for encode findings, shared by editor and MCP sidecar so the two reports cannot drift.
 
-import { asEmitted, ctrlParityFor, getEntry, gs1StaticUnparsed, type LeafObject } from "../registry";
+import { asEmitted, ctrlParityFor, gs1StaticUnparsed, type LeafObject } from "../registry";
 import { maxicodeScmOwnedByPreflight, type MaxicodeProps } from "../registry/maxicode";
 import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { isBarcode } from "./objectBounds";
@@ -26,8 +26,8 @@ export interface EncodeVerdict {
   approximated: boolean;
 }
 
-/** Preview-resolved leaf for the encoder (identity-preserving when unbound). */
-export function resolveForEncode(leaf: LeafObject, env: EncodeEnv): LeafObject {
+/** The leaf as the previewed print holds it. Identity-preserving when unbound. */
+export function resolveForPreview(leaf: LeafObject, env: EncodeEnv): LeafObject {
   return applyBindingToObject(
     asEmitted(leaf),
     env.variables,
@@ -54,9 +54,8 @@ export function barcodeEncodeFindingsCore(
     // field resolving empty stays quiet (configured field, and the canvas
     // shows an honest empty box there, unlike the barcode's sample bars).
     if (!isBarcode(leaf)) continue;
-    const resolved = resolveForEncode(leaf, env);
-    const printed = getObjectStringContent(resolved) ?? "";
-    if (isBlankBarcodeContent(printed)) {
+    const resolved = resolveForPreview(leaf, env);
+    if (isBlankBarcodeContent(getObjectStringContent(resolved) ?? "")) {
       // A literal-blank field is already owned by computePreflight's
       // emptyContent (see asEmitted); a BARCODE whose marker resolves empty
       // is raw-nonempty there, yet renders as sample bars, so surface it here.
@@ -64,9 +63,6 @@ export function barcodeEncodeFindingsCore(
         findings.push({ objectId: leaf.id, kind: "emptyContent", severity: PREFLIGHT_SEVERITY.emptyContent });
       }
       continue;
-    }
-    for (const r of getEntry(leaf.type)?.valuePreflight?.(printed) ?? []) {
-      findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
     }
     // A literal mode 2/3 MaxiCode without a carrier message is owned by
     // maxicodeModeMissingScm (computePreflight); skip renderFailed to avoid a

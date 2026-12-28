@@ -772,7 +772,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // A capture draws a print, which stops at the last label with a record. The editor draws the whole row.
   const drawnReach = labelsReached(label, scene?.active ?? null);
   const drawn = inPrintOrder(objects, frameCtx, drawnReach);
-  // The encode checks run on the print the canvas previews, so a label past the last record reports nothing.
+  // The value checks run on the previewed print.
   const checkedReach = labelsReached(label, scene ? scene.active : previewBinding.active);
   const checked = checkedReach === drawnReach ? drawn : inPrintOrder(objects, frameCtx, checkedReach);
   // A marker is checked against every print, so a field on a label this print does not reach still counts.

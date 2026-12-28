@@ -1252,6 +1252,28 @@ describe("placement judged on the value, not the marker", () => {
   });
 });
 
+describe("the cut of a text block judged on the value, not the marker", () => {
+  const kinds = (content: string, name: string, defaultValue: string) =>
+    ok(
+      createDraft({
+        widthMm: 100,
+        heightMm: 60,
+        dpmm: 8,
+        objects: [{ type: "text", id: "b", x: 10, y: 10, props: { content, fontHeight: 30, blockWidth: 200, blockLines: 1 } }],
+        variables: [{ name, defaultValue }],
+      }),
+    ).warnings.map((w) => w.kind);
+
+  it("warns when the value wraps past the line cap, though the marker fits", () => {
+    expect(kinds("«p»", "p", "Rosa gallica officinalis")).toContain("textOverset");
+    expect(kinds("Lot: «p»", "p", "Rosa gallica")).toContain("textOverset");
+  });
+
+  it("reports no textOverset when the value fits, though the marker wraps", () => {
+    expect(kinds("«a_very_long_variable_name»", "a_very_long_variable_name", "Ab")).not.toContain("textOverset");
+  });
+});
+
 describe("variable ops keep the design's other bindings intact", () => {
   const bound = () =>
     JSON.parse(
