@@ -12,16 +12,16 @@ import { serialFieldData, serialSeed, type SerialMode } from "./serialField";
 import { deriveBlockTextPatch } from "../lib/textBlock";
 import {
   blockLineWidthDots,
+  eachBlockLine,
   isBlockTooNarrow,
   isPrintedBlank,
-  wrapBlockLines,
   tbStackHeightDots,
   type ZplRotation,
 } from "../lib/zebraTextLayout";
 
 import { resolveTextMode, type TextMode } from "./textMode";
 import { resolveDeviceFontId } from "../lib/customFonts";
-import { applyDeviceFontCase } from "../lib/labelGeometry/deviceFonts";
+import { applyDeviceFontCase, deviceFontCapitalizes } from "../lib/labelGeometry/deviceFonts";
 
 export { resolveTextMode, type TextMode };
 
@@ -61,9 +61,18 @@ export function lineGapDots(p: GapProps, line: string, deviceFontId?: string): n
   return gap === 0 ? 0 : gap * Array.from(applyDeviceFontCase(deviceFontId, line)).length;
 }
 
+/** The lines of {@link wrappedBlockLines} one at a time. */
+function eachWrappedBlockLine(p: TextProps, deviceFontId?: string): Generator<string> {
+  const content = p.content ?? "";
+  // The printer estimate can shrink where a font that capitalizes closes a «…» span.
+  // A font height below zero shrinks it too, and the wrap keeps the promise there because a line can hold a whole paragraph and the wrap would otherwise measure the whole growing line for every word.
+  const neverShrinks = !(deviceFontCapitalizes(deviceFontId) && content.includes("«"));
+  return eachBlockLine(content, p.blockWidth ?? 0, (line) =>
+    blockLineWidthDots(line, p.fontHeight, p.fontWidth ?? 0, deviceFontId) + lineGapDots(p, line, deviceFontId), { neverShrinks });
+}
+
 export function wrappedBlockLines(p: TextProps, deviceFontId?: string): string[] {
-  return wrapBlockLines(p.content ?? "", p.blockWidth ?? 0, (line) =>
-    blockLineWidthDots(line, p.fontHeight, p.fontWidth ?? 0, deviceFontId) + lineGapDots(p, line, deviceFontId));
+  return [...eachWrappedBlockLine(p, deviceFontId)];
 }
 
 export interface TextProps {

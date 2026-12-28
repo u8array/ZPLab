@@ -155,6 +155,10 @@ export function applyDeviceFontCase(
   );
 }
 
+/** Whether the font maps a lowercase letter to its capital. */
+export const deviceFontCapitalizes = (fontId: string | undefined): boolean =>
+  fontId !== undefined && DEVICE_FONT_CASE[fontId] === "upper";
+
 export interface DeviceFontMetrics {
   /** CSS font size in dots so the substitute renders the snapped cap-ink. */
   fontSizeDots: number;
