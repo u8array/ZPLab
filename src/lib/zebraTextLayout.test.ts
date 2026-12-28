@@ -16,6 +16,7 @@ import {
   blockWordAdvanceDots,
   blockReflowGeometry,
   blockGlyphAnchorPoint,
+  eachBlockLine,
   wrapBlockLines,
   tbBoundsDots,
   tbLineStepDots,
@@ -101,6 +102,53 @@ describe("wrapBlockLines", () => {
   it("breaks a word between characters, never inside one of two code units", () => {
     expect(wrapBlockLines("A😀A", 15, (line) => Array.from(line).length * 10)).toEqual(["A", "😀", "A"]);
     expect(wrapBlockLines("😀", 5, (line) => Array.from(line).length * 10)).toEqual(["😀"]);
+  });
+
+  it("breaks a word where its next beginning no longer fits, under a measure that shrinks", () => {
+    // Chromium shapes a syllable of three code units narrower than its first one or two.
+    const joined = (line: string) => Math.floor(line.length / 3) * 32.5 + (line.length % 3 === 0 ? 0 : 36.23);
+    expect(wrapBlockLines("क्ष".repeat(4), 66, joined)).toEqual(["क्ष", "क्ष", "क्षक्ष"]);
+  });
+
+  it("ends a line at the first word that does not fit", () => {
+    const shrunk = (line: string) => line.length * 10 - (line.includes("d") ? 40 : 0);
+    expect(wrapBlockLines("a b c d", 30, shrunk)).toEqual(["a b", "c d"]);
+  });
+
+  describe("under a measure that never shrinks", () => {
+    const wrapped = (content: string, width: number) => {
+      let measured = 0;
+      const lines = [...eachBlockLine(content, width, (line) => {
+        measured += line.length;
+        return line.length * 10;
+      }, { neverShrinks: true })];
+      return { lines: lines.length, measured };
+    };
+
+    it("measures a word wider than the block line by line", () => {
+      const { lines, measured } = wrapped("a".repeat(20000), 50);
+      expect(lines).toBe(4000);
+      expect(measured).toBeLessThan(20 * 20000);
+    });
+
+    it("finds what fits a line of 1800 characters in few tries, by words and by characters", () => {
+      const words = wrapped("ab ".repeat(3000), 18000);
+      const characters = wrapped("a".repeat(9000), 18000);
+      expect(words.lines).toBe(5);
+      expect(words.measured / 9000).toBeLessThan(40);
+      expect(characters.lines).toBe(5);
+      expect(characters.measured / 9000).toBeLessThan(40);
+    });
+  });
+
+  it("yields the first line before it wraps the rest", () => {
+    let measured = 0;
+    const lines = eachBlockLine("ab ".repeat(20000), 50, (line) => {
+      measured += line.length;
+      return line.length * 10;
+    });
+    expect(lines.next().value).toBe("ab ab");
+    expect(measured).toBeLessThan(100);
   });
 
   it("collapses runs of spaces to one", () => {

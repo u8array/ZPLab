@@ -265,37 +265,96 @@ export function wrapBlockLines(
   blockWidthDots: number,
   lineWidthDots: (line: string) => number,
 ): string[] {
-  if (blockWidthDots <= 0) return content.replace(/\u00AD/g, "").split("\n");
-  const fits = (s: string) => lineWidthDots(s) <= blockWidthDots;
-  const out: string[] = [];
+  return [...eachBlockLine(content, blockWidthDots, lineWidthDots)];
+}
+
+/** The lines of {@link wrapBlockLines} one at a time, so a reader that needs only the first wraps no further.
+ *  `neverShrinks` says the measure does not shrink when text is added to a line, and the wrap then finds each line by halving. */
+export function* eachBlockLine(
+  content: string,
+  blockWidthDots: number,
+  lineWidthDots: (line: string) => number,
+  { neverShrinks = false }: { neverShrinks?: boolean } = {},
+): Generator<string> {
+  if (blockWidthDots <= 0) {
+    yield* content.replace(/\u00AD/g, "").split("\n");
+    return;
+  }
+  const fitting = neverShrinks ? fittingCount : countBeforeFirstMiss;
   for (const segment of content.split("\n")) {
     const words = segment.replace(/\u00AD/g, "").split(" ").filter((w) => w !== "");
-    if (words.length === 0) {
-      out.push("");
-      continue;
-    }
-    let line = "";
+    const text = words.join(" ");
+    const fits = (from: number, to: number) => lineWidthDots(text.slice(from, to)) <= blockWidthDots;
+    const wordEnds: number[] = [];
+    let offset = -1;
     for (const word of words) {
-      const candidate = line === "" ? word : `${line} ${word}`;
-      if (line !== "" && !fits(candidate)) {
-        out.push(line);
-        line = word;
-      } else {
-        line = candidate;
+      offset += 1 + word.length;
+      wordEnds.push(offset);
+    }
+    let start = 0;
+    let end = 0;
+    for (let next = 0; next < words.length; ) {
+      if (end > start) {
+        const lineStart = start;
+        const first = next;
+        next += fitting(words.length - first, (count) => fits(lineStart, wordEnds[first + count - 1] ?? end));
+        end = wordEnds[next - 1] ?? end;
+        if (next < words.length) {
+          yield text.slice(start, end);
+          start = end + 1;
+          end = start;
+        }
+        continue;
       }
+      end = wordEnds[next] ?? end;
+      next += 1;
+      if (fits(start, end)) continue;
       // A lone word wider than the block breaks at the character, with no
       // hyphen: the Zebra spec describes an auto-hyphen but Labelary breaks
       // clean, and Labelary is the fidelity target. Do not "fix" this.
-      while (!fits(line) && characterEnd(line, 0) < line.length) {
-        let n = characterEnd(line, 0);
-        while (n < line.length && fits(line.slice(0, characterEnd(line, n)))) n = characterEnd(line, n);
-        out.push(line.slice(0, n));
-        line = line.slice(n);
+      const ends: number[] = [];
+      for (let at = start; at < end; ) {
+        at = characterEnd(text, at);
+        ends.push(at);
+      }
+      for (let taken = 0; ; ) {
+        const pieceStart = start;
+        const first = taken;
+        // Under a measure that can shrink, the rest of the word stays whole where it fits.
+        if (!neverShrinks && first > 0 && fits(pieceStart, end)) break;
+        const count = 1 + fitting(ends.length - first - 1, (more) => fits(pieceStart, ends[first + more] ?? end));
+        if (first + count >= ends.length) break;
+        taken += count;
+        start = ends[taken - 1] ?? end;
+        yield text.slice(pieceStart, start);
       }
     }
-    out.push(line);
+    yield text.slice(start, end);
   }
-  return out;
+}
+
+/** How many of `limit` items fit, where a count that fits makes every smaller count fit. */
+function fittingCount(limit: number, fits: (count: number) => boolean): number {
+  let held = 0;
+  let step = 1;
+  while (held + step <= limit && fits(held + step)) {
+    held += step;
+    step *= 2;
+  }
+  let over = Math.min(held + step, limit + 1);
+  while (over - held > 1) {
+    const middle = (held + over) >> 1;
+    if (fits(middle)) held = middle;
+    else over = middle;
+  }
+  return held;
+}
+
+/** How many of `limit` items fit before the first count that does not. */
+function countBeforeFirstMiss(limit: number, fits: (count: number) => boolean): number {
+  let count = 0;
+  while (count < limit && fits(count + 1)) count += 1;
+  return count;
 }
 
 /** The printer centers as if the line carried a trailing space, until that space no longer fits. */
