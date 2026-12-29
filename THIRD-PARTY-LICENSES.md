@@ -243,7 +243,7 @@ the same license). Source: https://github.com/gs1/gs1-syntax-dictionary
 159 production packages ship in the bundle, each listed with its
 SPDX license and the verbatim license text from its package.
 
-### @asteasolutions/zod-to-openapi 9.1.0
+### @asteasolutions/zod-to-openapi 9.3.0
 
 - License: MIT
 - Author: Astea Solutions
@@ -418,7 +418,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/view 6.44.3
+### @codemirror/view 6.44.5
 
 - License: MIT
 - Author: Marijn Haverbeke
@@ -974,7 +974,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @hono/node-server 2.1.13
+### @hono/node-server 2.1.13, 2.2.0
 
 - License: MIT
 - Author: Yusuke Wada
@@ -1004,7 +1004,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @hono/zod-openapi 1.6.4
+### @hono/zod-openapi 1.7.0
 
 - License: MIT
 - Homepage: https://github.com/honojs/middleware
@@ -1033,13 +1033,33 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @hono/zod-validator 0.9.1
+### @hono/zod-validator 0.9.2
 
 - License: MIT
 - Homepage: https://github.com/honojs/middleware
 
 ```
-(no license file found in package)
+MIT License
+
+Copyright (c) 2022 - present, Yusuke Wada and Hono contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### @internationalized/date 3.12.4
@@ -4428,7 +4448,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### hono 4.13.27, 5.0.5
+### hono 4.13.27, 5.0.6
 
 - License: MIT
 - Author: Yusuke Wada
@@ -5155,7 +5175,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### openapi3-ts 4.6.2
+### openapi3-ts 4.6.3
 
 - License: MIT
 - Author: Pedro J. Molina / Metadev
@@ -6796,7 +6816,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### zustand 5.1.0
+### zustand 5.1.1
 
 - License: MIT
 - Author: Paul Henschel
