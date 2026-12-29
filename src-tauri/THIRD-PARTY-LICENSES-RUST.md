@@ -6659,7 +6659,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.40.0](https://github.com/tafia/calamine)
+- [calamine 0.41.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)
