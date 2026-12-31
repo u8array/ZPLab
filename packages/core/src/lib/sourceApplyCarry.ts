@@ -14,6 +14,8 @@ import { pickEditorState } from "./editorStateDiff";
 import { indexAtOrBefore } from "./lineDiff";
 import { diffBlocks, type BlockDiff } from "./blockDiff";
 import { canonicalPrefixes } from "./zplCanonicalPrefixes";
+import { repeatCopySource } from "./repeatCopyId";
+import { NON_EMITTING_PROP_KEYS } from "../types/LabelObject";
 
 export interface CarryInput {
   /** A subset, not SourceDocumentState: naming that type here would cycle through zplSourceEdit. */
@@ -73,6 +75,25 @@ const fieldStart = (text: string, span: EmitSpan): number =>
 
 const patched = <T extends LabelObject>(o: T, patch: Partial<LabelObject>): T => ({ ...o, ...patch }) as T;
 
+// `preSerialContent` names variables, and a reparse can rename those.
+const CARRIED_PROPS = [...NON_EMITTING_PROP_KEYS].filter((key) => key !== "preSerialContent");
+
+/** `parsed` with the `CARRIED_PROPS` of `prev` that hold without the rest of the design. */
+function withEditorProps<T extends LabelObject>(parsed: T, prev: LabelObject): T {
+  if (isGroup(prev) || isGroup(parsed) || prev.type !== parsed.type) return parsed;
+  const from = prev.props as object as Record<string, unknown>;
+  const held = parsed.props as object as Record<string, unknown>;
+  const own = CARRIED_PROPS.filter((key) => from[key] !== held[key]);
+  if (own.length === 0) return parsed;
+  // A parse sets none of these, so one that `prev` lacks came with the line of another field.
+  const kept = Object.entries(held).filter(([key]) => !own.includes(key));
+  const carried = own.flatMap((key): [string, unknown][] => (from[key] === undefined ? [] : [[key, from[key]]]));
+  return { ...parsed, props: Object.fromEntries([...kept, ...carried]) };
+}
+
+/** `parsed` with the editor state of `prev` and its `CARRIED_PROPS`. */
+const withEditorState = <T extends LabelObject>(parsed: T, prev: LabelObject): T => withEditorProps(patched(parsed, pickEditorState(prev)), prev);
+
 const indexOf = (p: Located): number => p.page.objects.findIndex((o) => o.id === p.id);
 
 const pairedPage = (ctx: Ctx, pageIndex: number): Page | undefined => {
@@ -114,21 +135,37 @@ export function storedFormSlots(current: CarryInput["current"]): StoredFormSlots
 /** A printing object whose field line survived keeps its editor state; the parse
  *  stays authoritative for everything the buffer expresses. */
 function carryIdentity(ctx: Ctx): void {
+  const copiesOf = new Map<string, string[]>();
+  for (const id of ctx.baseSpan.keys()) {
+    const source = repeatCopySource(id);
+    if (source !== null) copiesOf.set(source, [...(copiesOf.get(source) ?? []), id]);
+  }
   ctx.current.pages.forEach((prev, pageIndex) => {
     const page = pairedPage(ctx, pageIndex);
     if (!page) return;
-    for (const leaf of exportableLeaves(prev.objects)) {
-      const span = ctx.baseSpan.get(leaf.id);
-      if (!span) continue;
+    /** Where the parsed object of the emitted field `id` sits, if its line survived and no model object claims it yet. */
+    const survivor = (id: string): { at: number; parsed: LabelObject } | undefined => {
+      const span = ctx.baseSpan.get(id);
+      if (!span) return undefined;
       const start = fieldStart(ctx.baseText, span);
-      if (!ctx.diff.rangeMatched(start, span.end)) continue;
+      if (!ctx.diff.rangeMatched(start, span.end)) return undefined;
       const target = neighbours(ctx, page, ctx.diff.mapOffset(start).offset).inside;
-      if (!target || ctx.claimed.has(target.id)) continue;
-      const i = indexOf(target);
-      const parsed = page.objects[i];
-      if (!parsed) continue;
-      ctx.claimed.add(target.id);
-      page.objects[i] = patched(parsed, pickEditorState(leaf));
+      if (!target || ctx.claimed.has(target.id)) return undefined;
+      const at = indexOf(target);
+      const parsed = page.objects[at];
+      return parsed && { at, parsed };
+    };
+    for (const leaf of exportableLeaves(prev.objects)) {
+      const own = survivor(leaf.id);
+      if (own) {
+        ctx.claimed.add(own.parsed.id);
+        page.objects[own.at] = withEditorState(own.parsed, leaf);
+      }
+      // A copy comes back as an object of its own.
+      for (const id of copiesOf.get(leaf.id) ?? []) {
+        const copy = survivor(id);
+        if (copy) page.objects[copy.at] = withEditorProps(copy.parsed, leaf);
+      }
     }
   });
 }
@@ -207,7 +244,7 @@ function placeExcluded(ctx: Ctx, roots: readonly LabelObject[], slot: Slot, rena
     const own = state.get(node.id) ?? {};
     if (isGroup(node)) return { ...patched(structuredClone({ ...node, children: [] }), own), children: node.children.map(rebuild) };
     const twin = twins.get(node.id);
-    if (twin) return patched(twin, own);
+    if (twin) return withEditorState(twin, node);
     const clone = structuredClone(patched(node, own));
     const [renamed = clone] = rewriteTemplateMarkersMap([clone], renames);
     carried.push(renamed);

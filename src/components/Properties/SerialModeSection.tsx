@@ -27,13 +27,16 @@ interface Props {
 /** Settings-section serial toggle, the gs1-mode analogue: on derives the seed
  *  from the field's resolved content (emitter parity), off restores the
  *  snapshotted template. */
-export function SerialModeCheckbox({ obj, onChange }: Props) {
+export function SerialModeCheckbox({ obj, onChange, excluded }: Props & {
+  /** A mode of the field that rules out a counter, as GS1 does. */
+  excluded?: boolean;
+}) {
   const t = useT();
   const { resolveDefaults } = usePreviewBinding();
   const entry = getEntry(obj.type);
   // gs1 hides the toggle only while serial is OFF; legacy designs may still
   // carry both flags, so serial-on must keep its way out.
-  if (!entry?.serialisable || (isGs1Active(entry, obj.props) && !obj.props.serial)) return null;
+  if (!entry?.serialisable || ((excluded || isGs1Active(entry, obj.props)) && !obj.props.serial)) return null;
   const spec = specForObject(obj);
   return (
     <CheckboxRow

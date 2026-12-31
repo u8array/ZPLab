@@ -52,8 +52,8 @@ export type LabelObjectBase = z.infer<typeof labelObjectBaseSchema>;
 // `repeat` is left out: a patch reaches nested objects, which drop it on entry.
 export type ObjectChanges = Partial<Omit<LabelObjectBase, 'id' | 'type' | 'repeat'>> & { props?: object };
 
-/** Prop keys that are design-time only and never emitted; drives dirty-tracking and the boundary's control-char check. */
-export const NON_EMITTING_PROP_KEYS: ReadonlySet<string> = new Set(['preSerialContent']);
+/** Prop keys ZPL has no form for. No emitted byte depends on one. Neither does a footprint, which a justified field emits in its anchor. */
+export const NON_EMITTING_PROP_KEYS: ReadonlySet<string> = new Set(['preSerialContent', 'itf14']);
 
 /** Palette DISPLAY grouping only, not a barcode's dimension: `legacy` collects
  *  deprecated/rarely-supported symbologies (obsolete linear + deprecated postal

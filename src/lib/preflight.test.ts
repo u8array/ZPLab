@@ -1200,7 +1200,14 @@ describe("barcode quiet zone", () => {
     expect(unmeasured.find((f) => f.kind === "barcodeQuietZone")).toBeUndefined();
   });
 
-  it("only checks Code 128", () => {
+  it("leaves a symbology without the rule alone", () => {
     expect(find(code128At(0, 100, "N", "code39"), "barcodeQuietZone")).toBeUndefined();
+    expect(find(code128At(0, 100, "N", "interleaved2of5"), "barcodeQuietZone")).toBeUndefined();
+  });
+
+  it("checks an Interleaved 2 of 5 in ITF-14 mode", () => {
+    const plain = code128At(0, 100, "N", "interleaved2of5", "15400141288763");
+    const itf14 = { ...plain, props: { ...plain.props, itf14: true } } as LeafObject;
+    expect(find(itf14, "barcodeQuietZone")?.detail).toBe("left 0 modules (min 10)");
   });
 });

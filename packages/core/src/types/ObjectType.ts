@@ -150,8 +150,9 @@ export interface ObjectTypeCore<P extends object = object> {
     printed: LabelObjectBase & { props: P },
     ctx: Pick<PreflightCtx, "label">,
   ) => PreflightProducerResult[];
-  /** Only for barcodes. The modules the symbology needs clear between its bars and the label edge. */
-  quietZoneModules?: number;
+  /** Only for barcodes. The modules the symbology needs clear between its bars and the label edge.
+   *  A function when only a mode of the type has the rule. */
+  quietZoneModules?: number | ((props: P) => number | undefined);
   /** Only for graphics. The footprint the ^FO/^FT anchors. */
   anchorBox?: (obj: LabelObjectBase & { props: P }) => { x: number; y: number; width: number; height: number };
 }

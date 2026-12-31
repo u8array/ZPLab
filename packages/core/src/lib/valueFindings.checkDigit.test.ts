@@ -26,4 +26,18 @@ describe("check digit of the value that prints", () => {
   it("warns for typed content too", () => {
     expect(found(ean("5901234123450"))).toEqual(mismatch);
   });
+
+  const itf = (props: object): LeafObject =>
+    ({ id: "i", type: "interleaved2of5", x: 0, y: 0, rotation: 0, props: { content: "«gtin»", height: 50, moduleWidth: 2, printInterpretation: true, checkDigit: false, rotation: "N", ...props } }) as LeafObject;
+  const gtin = (defaultValue: string): Partial<ValueEnv> => ({ variables: [{ id: "v", name: "gtin", fnNumber: 1, defaultValue }] });
+
+  it("verifies the typed check digit of an ITF-14", () => {
+    expect(found(itf({ itf14: true }), gtin("15400141288760"))).toEqual([{ objectId: "i", kind: "checkDigitMismatch", severity: "warning", detail: "0 ≠ 3" }]);
+    expect(found(itf({ itf14: true }), gtin("15400141288763"))).toEqual([]);
+    expect(found(itf({ itf14: true, checkDigit: true }), gtin("15400141288760"))).toEqual([]);
+  });
+
+  it("leaves an Interleaved 2 of 5 outside the mode alone", () => {
+    expect(found(itf({}), gtin("15400141288760"))).toEqual([]);
+  });
 });

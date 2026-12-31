@@ -1,7 +1,7 @@
 import { labelCls } from './styles';
 import { ZplCmd } from './ZplCmd';
 
-/** Checkbox row with the owning ZPL command tag on the right. */
+/** Checkbox row with the owning ZPL command tag on the right where the row sets a command. */
 export function CheckboxRow({
   checked,
   onChange,
@@ -12,7 +12,7 @@ export function CheckboxRow({
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
-  cmd: string;
+  cmd?: string;
   disabled?: boolean;
 }) {
   return (

@@ -545,13 +545,14 @@ export function computePreflight(
       );
       const kind =
         placement === "outside" ? "offLabelOutside" : placement === "clipped" ? "offLabelClipped" : null;
+      const quietZone = typeof entry.quietZoneModules === "function" ? entry.quietZoneModules(leaf.props) : entry.quietZoneModules;
       if (kind) {
         findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
-      } else if (entry.quietZoneModules !== undefined && !boundsAreApprox(leaf, ctx.measured)) {
+      } else if (quietZone !== undefined && !boundsAreApprox(leaf, ctx.measured)) {
         const moduleDots = (leaf.props as object as Record<string, unknown>)[moduleWidthPropOf(leaf.type)];
         const bars = barBoxDots(placed, ctx);
         const rect = ownLabelRectDots(ctx.label, bars);
-        const qz = quietZoneFindings(bars, rect, objectRotation(leaf.props), entry.quietZoneModules, Number(moduleDots));
+        const qz = quietZoneFindings(bars, rect, objectRotation(leaf.props), quietZone, Number(moduleDots));
         for (const r of qz) findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
       }
     }

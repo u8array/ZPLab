@@ -81,6 +81,12 @@ describe("headless tools", () => {
     expect(schema.types.some((t) => t.type === "code128")).toBe(true);
   });
 
+  it("get_schema lists the ITF-14 mode that no default shows", () => {
+    const itf = getSchema().types.find((t) => t.type === "interleaved2of5");
+    expect(itf?.defaultProps).not.toHaveProperty("itf14");
+    expect(itf?.props?.itf14).toBeDefined();
+  });
+
   it("every prop summary key is a real prop of its type (drift guard)", () => {
     for (const t of getSchema().types) {
       if (!t.props) continue;
@@ -749,6 +755,14 @@ describe("encode preflight", () => {
   it("warns about a check digit mismatch in a variable default", () => {
     const r = ok(createDraft({ widthMm: 60, heightMm: 40, dpmm: 8, objects: [{ type: "ean13", x: 10, y: 10, props: { content: "«code»", height: 60 } }], variables: [{ name: "code", defaultValue: "5901234123450" }] }));
     expect(r.warnings.filter((w) => w.kind === "checkDigitMismatch")).toHaveLength(1);
+  });
+
+  it("warns about the check digit of an ITF-14", () => {
+    const itf = (props: object) =>
+      ok(createDraft({ widthMm: 100, heightMm: 40, dpmm: 8, objects: [{ type: "interleaved2of5", x: 60, y: 10, props: { content: "15400141288760", height: 60, ...props } }] }))
+        .warnings.filter((w) => w.kind === "checkDigitMismatch");
+    expect(itf({ itf14: true })).toHaveLength(1);
+    expect(itf({})).toHaveLength(0);
   });
 
   it("flags a payload the encoder rejects", () => {

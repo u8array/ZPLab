@@ -348,6 +348,60 @@ describe("unchanged printing objects across a source apply", () => {
     expect(plan.loss.namesLost).toBe(1);
   });
 
+  it("keep a prop ZPL has no form for when their lines survived the edit", () => {
+    const itf14 = (over: Over = {}) =>
+      leaf("i", { type: "interleaved2of5", props: { ...ObjectRegistry.interleaved2of5.defaultProps, content: "15400141288763", itf14: true }, ...over });
+    const kept = { type: "interleaved2of5", props: { itf14: true, content: "15400141288763" } };
+    const edited = apply([{ objects: [itf14(), leaf("b")] }], (b) => b.replace(line("b"), line("B")));
+    expect(edited.next.pages[0]?.objects[0]).toMatchObject(kept);
+    // An older buffer prints a hidden field again, and the parsed field stands for it.
+    const reprinted = apply([{ objects: [leaf("a"), itf14({ includeInExport: false })] }], () =>
+      generateMultiPageZPL(label, [{ objects: [leaf("a"), itf14()] }]));
+    expect(reprinted.next.pages[0]?.objects.find((o) => o.includeInExport === false)).toMatchObject(kept);
+  });
+
+  it("drop the content a counter set aside, which names a variable the apply renames", () => {
+    const lot: Variable = { id: "v", name: "lot", fnNumber: 1, defaultValue: "A100" };
+    const counter = leaf("s", { props: { ...textProps("001"), serial: { increment: 1, zplMode: "SN" }, preSerialContent: "«lot»" } });
+    const edited = apply([{ objects: [counter, leaf("b", { props: textProps("«lot»") })] }], (b) => b.replace(/\^LL\d+/, "^LL300"), [lot]);
+    expect(edited.next.variables.map((v) => v.name)).toEqual(["field_1"]);
+    expect(edited.next.pages[0]?.objects[0]).toMatchObject({ props: { content: "001", serial: { zplMode: "SN" } } });
+    expect(edited.next.pages[0]?.objects[0]).not.toHaveProperty("props.preSerialContent");
+  });
+
+  it.each([
+    { count: 2, gapMm: 2 },
+    { count: 3, gapMm: 2 },
+    { count: 2, gapMm: 2, separate: true },
+  ])("keep such a prop on every label a repeating field prints on, %j", (labelsAcross) => {
+    const row: LabelConfig = { widthMm: 150, heightMm: 40, dpmm: 8, labelsAcross };
+    const itf14 = leaf("i", { type: "interleaved2of5", repeat: true, name: "Carton", props: { ...ObjectRegistry.interleaved2of5.defaultProps, content: "15400141288763", itf14: true } });
+    const pages = [{ objects: [itf14] }];
+    const baseline = generateMultiPageZPL(row, pages, []);
+    const plan = prepareSourceApply({ text: baseline.replace(/\^LL\d+/, "^LL300"), baseline, current: { label: row, pages, variables: [], printerProfile: {}, columnMapping: null } });
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(baseline).toMatch(/\^LL\d+/);
+    const fields = plan.next.pages[0]?.objects ?? [];
+    expect(fields.map((o) => (o as { props?: { itf14?: boolean } }).props?.itf14)).toEqual(Array.from({ length: labelsAcross.count }, () => true));
+    // The name stays with the field of the design.
+    expect(fields.map((o) => o.name)).toEqual(["Carton", ...Array.from({ length: labelsAcross.count - 1 }, () => undefined)]);
+  });
+
+  it("give a hidden field no editor-only prop of the copy whose line it takes", () => {
+    const row: LabelConfig = { widthMm: 200, heightMm: 100, dpmm: 8, labelsAcross: { count: 2, gapMm: 2 } };
+    const props = { ...ObjectRegistry.interleaved2of5.defaultProps, content: "15400141288763" };
+    const repeating = leaf("l", { type: "interleaved2of5", x: 16, y: 16, repeat: true, props: { ...props, itf14: true } });
+    // The second label starts at 808 dots, so this field is the copy byte for byte.
+    const plain = leaf("e", { type: "interleaved2of5", x: 824, y: 16, includeInExport: false, props });
+    const pages = [{ objects: [repeating, plain, leaf("t")] }];
+    const baseline = generateMultiPageZPL(row, pages, []);
+    const plan = prepareSourceApply({ text: baseline.replace(/\^LL\d+/, "^LL700"), baseline, current: { label: row, pages, variables: [], printerProfile: {}, columnMapping: null } });
+    if (!plan.ok) throw new Error(plan.reason);
+    const excluded = plan.next.pages[0]?.objects.find((o) => o.includeInExport === false);
+    expect(excluded).toMatchObject({ type: "interleaved2of5", x: 824 });
+    expect((excluded as { props?: { itf14?: boolean } }).props?.itf14).toBeUndefined();
+  });
+
   it("keep a rotated QR a QR through its sidecar, with its name, commented or not", () => {
     for (const comment of [undefined, "scan me"]) {
       const qr = { id: "q", type: "qrcode", x: 10, y: 10, rotation: 90, name: "Code", locked: true, comment,
