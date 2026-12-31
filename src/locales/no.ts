@@ -1216,6 +1216,7 @@ const no = {
     lossFnPrompt: 'Dette feltnummeret har en ledetekst som kommandoen ikke godtar. En ledetekst står i doble anførselstegn og har opptil 255 tegn. Den inneholder bare bokstaver fra A til Z, sifrene 1 til 9 og mellomrom. Designet beholder ikke ledeteksten.',
     lossFnPromptDiffers: 'Dette feltnummeret har ulike ledetekster på én etikett. Variabelen beholder bare én av dem.',
     lossFnValueAsWritten: 'Designet beholder en verdi for dette feltnummeret som skrevet. Når ZPL genereres på nytt fra designet, kan feltet skrives ut annerledes. Kontroller verdien før bruk.',
+    lossFnQrRedrawn: 'En rotert QR-kode leser en variabel for dette feltnummeret. Grafikken til koden avviker fra grafikken som designet tegner nå. Når ZPL genereres på nytt fra designet, kan QR-koden kode annet innhold. Kontroller verdien før bruk.',
     browserLimitPrinterOnlyTitle: 'Ren skriverkommando: kjøres på skriveren og vises ikke i designet',
     browserLimitUndecodableTitle: 'Data ikke importert: ZPLab dekoder ikke innholdet i denne kommandoen',
     browserLimitMalformedTitle: 'Feilformet kommando: en parameter mangler eller er ugyldig',

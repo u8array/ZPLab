@@ -5,6 +5,7 @@ import type { PrinterProfile, SetupFont, SetupGraphic } from "../../types/Printe
 import type { BlockOverlay, OverlayFrame } from "../zplOverlay/overlay";
 import type { ImportLossCause } from "../../catalog/schema";
 import type { CachedImage } from "../imageCache";
+import type { MonoRaster } from "../imageToZpl";
 
 export type ImportFindingKind =
   | "partial"
@@ -171,6 +172,8 @@ export interface ParsedZPL {
   printerProfile: Partial<PrinterProfile>;
   /** Rows the decode produced. The caller commits them, so a parse stays a query. */
   decodedImages: readonly CachedImage[];
+  /** The graphic the source held for each QR code rebuilt from it, in the spelling the writer gives its dots, by the id of the object. */
+  codeGraphics: ReadonlyMap<string, string>;
   /** Every upload the setup script can carry. */
   uploadedFonts: (SetupFont & { via: string })[];
   /** The subset a design font embeds; the rest is provisioning. */
@@ -204,10 +207,12 @@ export interface DecodedGraphic {
    *  the image so round-trip emit can splice the same byte stream back
    *  into either `^GF` (inline) or `~DY` (preamble) without re-encoding. */
   gfaCache: string;
+  /** The rows the decoder painted, fewer where the graphic is short. */
+  raster: MonoRaster;
   crcOk: boolean;
   /** Fewer bytes than the header declared. */
   truncated: boolean;
 }
 
 /** Entry in the upload → recall lookup map. The partials map and `decodedImages` own the omitted verdicts and row. */
-export type UploadedGraphic = Omit<DecodedGraphic, "crcOk" | "truncated" | "image"> & { via: "~DG" | "~DY" };
+export type UploadedGraphic = Omit<DecodedGraphic, "crcOk" | "truncated" | "image" | "raster"> & { via: "~DG" | "~DY" };

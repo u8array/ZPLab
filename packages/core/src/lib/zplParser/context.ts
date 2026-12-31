@@ -116,6 +116,7 @@ export interface ParserResult {
   hexControl: SpannedToken[];
   browserLimit: BrowserLimitToken[];
   decodedImages: CachedImage[];
+  codeGraphics: Map<string, string>;
   unknown: SpannedToken[];
   replayRisk: SpannedToken[];
   deviceAction: SpannedToken[];
@@ -675,6 +676,7 @@ export function createParserState(): ParserState {
       hexControl: [],
       browserLimit: [],
       decodedImages: [],
+      codeGraphics: new Map<string, string>(),
       unknown: [],
       replayRisk: [],
       deviceAction: [],

@@ -1216,6 +1216,7 @@ const lv = {
     lossFnPrompt: 'Šim lauka numuram ir uzvedne, kuru komanda nepieņem. Uzvedne atrodas dubultpēdiņās, un tajā ir līdz 255 rakstzīmēm. Tā satur tikai burtus no A līdz Z, ciparus no 1 līdz 9 un atstarpes. Dizains uzvedni nesaglabā.',
     lossFnPromptDiffers: 'Šim lauka numuram vienā etiķetē ir atšķirīgas uzvednes. Mainīgais saglabā tikai vienu no tām.',
     lossFnValueAsWritten: 'Dizains saglabā šī lauka numura vērtību tā, kā tā ir uzrakstīta. Kad ZPL no dizaina tiek izveidots no jauna, lauks var tikt izdrukāts citādi. Pirms lietošanas pārbaudiet vērtību.',
+    lossFnQrRedrawn: 'Pagriezts QR kods lasa šī lauka numura mainīgo. Koda grafika atšķiras no grafikas, ko dizains tagad zīmē. Kad ZPL no dizaina tiek izveidots no jauna, QR kods var kodēt citu saturu. Pirms lietošanas pārbaudiet vērtību.',
     browserLimitPrinterOnlyTitle: 'Tikai printerim paredzēta komanda: tiek izpildīta printerī un dizainā netiek rādīta',
     browserLimitUndecodableTitle: 'Dati nav importēti: ZPLab neatšifrē šīs komandas saturu',
     browserLimitMalformedTitle: 'Nepareiza komanda: trūkst parametra vai tas ir nederīgs',

@@ -1216,6 +1216,7 @@ const pl = {
     lossFnPrompt: 'Ten numer pola zawiera monit, którego polecenie nie przyjmuje. Monit znajduje się w cudzysłowie i ma do 255 znaków. Zawiera tylko litery od A do Z, cyfry od 1 do 9 i spacje. Projekt nie zachowuje monitu.',
     lossFnPromptDiffers: 'Ten numer pola zawiera na jednej etykiecie różne monity. Zmienna zachowuje tylko jeden z nich.',
     lossFnValueAsWritten: 'Projekt zachowuje wartość tego numeru pola tak, jak została zapisana. Gdy ZPL jest generowany ponownie z projektu, pole może zostać wydrukowane inaczej. Sprawdź wartość przed użyciem.',
+    lossFnQrRedrawn: 'Obrócony kod QR odczytuje zmienną tego numeru pola. Grafika kodu różni się od grafiki, którą projekt rysuje teraz. Gdy ZPL jest generowany ponownie z projektu, kod QR może zakodować inną treść. Sprawdź wartość przed użyciem.',
     browserLimitPrinterOnlyTitle: 'Polecenie tylko dla drukarki: działa na drukarce i nie jest pokazywane w projekcie',
     browserLimitUndecodableTitle: 'Dane nie zostały zaimportowane: ZPLab nie dekoduje zawartości tego polecenia',
     browserLimitMalformedTitle: 'Błędne polecenie: brakuje parametru lub jest on nieprawidłowy',

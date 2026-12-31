@@ -1216,6 +1216,7 @@ const nl = {
     lossFnPrompt: 'Dit veldnummer bevat een vraagtekst die de opdracht niet accepteert. Een vraagtekst staat tussen dubbele aanhalingstekens en heeft maximaal 255 tekens. Hij bevat alleen letters van A tot Z, de cijfers 1 tot en met 9 en spaties. Het ontwerp bewaart de vraagtekst niet.',
     lossFnPromptDiffers: 'Dit veldnummer bevat op één etiket verschillende vraagteksten. De variabele bewaart er maar één van.',
     lossFnValueAsWritten: 'Het ontwerp behoudt een waarde van dit veldnummer zoals geschreven. Wanneer ZPL opnieuw uit het ontwerp wordt gegenereerd, kan het veld anders worden afgedrukt. Controleer de waarde voor gebruik.',
+    lossFnQrRedrawn: 'Een gedraaide QR-code leest een variabele van dit veldnummer. De afbeelding van de code wijkt af van de afbeelding die het ontwerp nu tekent. Wanneer ZPL opnieuw uit het ontwerp wordt gegenereerd, kan de QR-code andere inhoud coderen. Controleer de waarde voor gebruik.',
     browserLimitPrinterOnlyTitle: 'Opdracht alleen voor de printer: wordt op de printer uitgevoerd en niet in het ontwerp weergegeven',
     browserLimitUndecodableTitle: 'Gegevens niet overgenomen: ZPLab decodeert de inhoud van deze opdracht niet',
     browserLimitMalformedTitle: 'Foutieve opdracht: een parameter ontbreekt of is ongeldig',

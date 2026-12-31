@@ -13,6 +13,7 @@ import type { LabelObject } from "../../../types/Group";
 import { decodeGraphicToImage } from "../decoders/graphic";
 import { preserveGfField } from "../decoders/gfa";
 import { extractQrSidecar } from "../../qrGraphic";
+import { gfaFromRaster } from "../../imageToZpl";
 import type { QrCodeProps } from "../../../registry/qrcode";
 import { dotsFor, ftTopLeft, int, makeObj, readColor, readRotation } from "../helpers";
 import type { Handler } from "../types";
@@ -50,6 +51,18 @@ function decodeGraphicOnce(s: ParserState, decode: () => DecodedGraphic | null):
   s.graphicMemo.set(key, decoded);
   if (decoded) s.result.decodedImages.push(decoded.image);
   return decoded;
+}
+
+const writtenDots = new WeakMap<DecodedGraphic, string>();
+
+/** The dots of a decoded graphic as the writer writes them, written once per graphic. */
+function dotsOnce(graphic: DecodedGraphic): string {
+  let dots = writtenDots.get(graphic);
+  if (dots === undefined) {
+    dots = gfaFromRaster(graphic.raster);
+    writtenDots.set(graphic, dots);
+  }
+  return dots;
 }
 
 /** The format letters ~DY accepts, spec p.181. */
@@ -456,6 +469,7 @@ export function createGraphicsHandlers(s: ParserState, helpers: GraphicsHelpers)
         );
         if (s.field.justify === "R") obj.fieldJustify = "R";
         s.result.objects.push(obj);
+        s.result.codeGraphics.set(obj.id, dotsOnce(gfImage));
         return;
       }
       pushGraphic(

@@ -1216,6 +1216,7 @@ const sl = {
     lossFnPrompt: 'Ta številka polja nosi poziv, ki ga ukaz ne sprejme. Poziv stoji v dvojnih narekovajih in ima do 255 znakov. Vsebuje samo črke od A do Z, števke od 1 do 9 in presledke. Zasnova poziva ne ohrani.',
     lossFnPromptDiffers: 'Ta številka polja nosi na eni nalepki različne pozive. Spremenljivka ohrani le enega od njih.',
     lossFnValueAsWritten: 'Dizajn ohrani vrednost te številke polja, kot je zapisana. Ko se ZPL iz dizajna znova ustvari, se polje lahko natisne drugače. Pred uporabo preverite vrednost.',
+    lossFnQrRedrawn: 'Zasukana QR koda bere spremenljivko te številke polja. Grafika kode se razlikuje od grafike, ki jo dizajn zdaj nariše. Ko se ZPL iz dizajna znova ustvari, lahko QR koda kodira drugačno vsebino. Pred uporabo preverite vrednost.',
     browserLimitPrinterOnlyTitle: 'Ukaz samo za tiskalnik: izvede se na tiskalniku in se v načrtu ne prikaže',
     browserLimitUndecodableTitle: 'Podatki niso uvoženi: ZPLab ne dekodira vsebine tega ukaza',
     browserLimitMalformedTitle: 'Napačen ukaz: parameter manjka ali je neveljaven',
