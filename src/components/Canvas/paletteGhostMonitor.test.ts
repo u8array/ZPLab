@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { DragEndEvent, DragMoveEvent } from "@dnd-kit/core";
 import { paletteGhostHandlers, PALETTE_GHOST_ID, type PaletteGhostDeps } from "./paletteGhostMonitor";
-import { CANVAS_DROPPABLE_ID } from "../../dnd/types";
+import { CANVAS_DROPPABLE_ID, type PaletteDragData } from "../../dnd/types";
 import type { LeafObject } from "@zplab/core/registry";
 import { centeredSpawnAnchor } from "../../lib/spawn";
 import type { PageLabel } from "@zplab/core/types/LabelConfig";
@@ -21,7 +21,7 @@ interface Added {
 
 function dragEvent(
   overId: string | null,
-  data: { type?: string; propsOverride?: object } = { type: "text" },
+  data: Partial<PaletteDragData> = { type: "text" },
 ): DragMoveEvent & DragEndEvent {
   return {
     active: { data: { current: data } },
@@ -68,6 +68,24 @@ describe("paletteGhostHandlers", () => {
     const g = calls.ghost.at(-1)!;
     expect(g.x).toBe(POINTER.x - 200);
     expect(g.y).toBe(POINTER.y - 20);
+  });
+
+  it("centers an unmeasured barcode preset on the drop size of its entry", () => {
+    const wide: PaletteDragData = { type: "interleaved2of5", propsOverride: { moduleWidth: 4, height: 254 }, dropSize: { width: 540, height: 289 } };
+    const { calls, handlers } = harness({ pointerPos: () => ({ x: 360, y: 200 }), label: () => ({ widthMm: 90, heightMm: 50, dpmm: 8 }) as PageLabel });
+    handlers().onDragStart();
+    handlers().onDragMove(dragEvent(CANVAS, wide));
+    expect(calls.ghost.at(-1)).toMatchObject({ x: 90, y: 56 });
+    handlers().onDragEnd(dragEvent(CANVAS, wide));
+    expect(calls.added.at(-1)?.position).toEqual({ x: 90, y: 56 });
+  });
+
+  it("uses the measured footprint of the ghost over the drop size", () => {
+    const measured = new Map([[PALETTE_GHOST_ID, { width: 400, height: 40 }]]);
+    const { calls, handlers } = harness({ measured: () => measured });
+    handlers().onDragStart();
+    handlers().onDragMove(dragEvent(CANVAS, { type: "code128", dropSize: { width: 540, height: 289 } }));
+    expect(calls.ghost.at(-1)).toMatchObject({ x: POINTER.x - 200, y: POINTER.y - 20 });
   });
 
   it("previews the rotated view's spawn rotation on the ghost", () => {

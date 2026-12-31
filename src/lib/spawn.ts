@@ -29,6 +29,7 @@ export function spawnRotationOverride(
  *  store will apply. Barcode/text size isn't computable upfront, so pass the
  *  live drag ghost's measured footprint (keyed by `measured.id`) to center on
  *  the real rendered size; without it the upright registry fallback is used.
+ *  A barcode preset outgrows that fallback, so `dropSize` takes its place.
  *  Null for unknown types. */
 export function centeredSpawnAnchor(
   type: string,
@@ -37,6 +38,7 @@ export function centeredSpawnAnchor(
   label: PageLabel,
   view: ViewRotation,
   measured?: { footprints: ObjectBoundsCtx['measured']; id: string },
+  dropSize?: { width: number; height: number },
 ): { x: number; y: number } | null {
   const def = getEntry(type);
   if (!def) return null;
@@ -45,9 +47,10 @@ export function centeredSpawnAnchor(
     ...propsOverride,
     ...spawnRotationOverride(type, propsOverride, view),
   };
+  const id = measured?.id ?? '__spawn__';
   const b = objectBoundsDots(
-    { id: measured?.id ?? '__spawn__', type, x: 0, y: 0, rotation: 0, props } as LabelObject,
-    { label, measured: measured?.footprints },
+    { id, type, x: 0, y: 0, rotation: 0, props } as LabelObject,
+    { label, measured: measured?.footprints, dropSizes: dropSize && new Map([[id, dropSize]]) },
   );
   return {
     x: Math.round(at.x - b.x - b.width / 2),

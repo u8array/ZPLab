@@ -75,6 +75,22 @@ describe('centeredSpawnAnchor', () => {
     ).toEqual({ x: 300, y: 280 });
   });
 
+  it('centers an unmeasured barcode preset on the drop size of its entry', () => {
+    const wide = { moduleWidth: 4, height: 254 };
+    const at = { x: 400, y: 240 };
+    expect(centeredSpawnAnchor('interleaved2of5', wide, at, LABEL, 0, undefined, { width: 540, height: 290 })).toEqual({ x: 130, y: 95 });
+    // The drop size turns with the view.
+    expect(centeredSpawnAnchor('interleaved2of5', wide, at, LABEL, 90, undefined, { width: 540, height: 290 })).toEqual({ x: 255, y: -30 });
+  });
+
+  it('ignores the drop size of a text entry', () => {
+    const at = { x: 320, y: 240 };
+    for (const props of [undefined, { blockWidth: 400, blockLines: 3 }]) {
+      expect(centeredSpawnAnchor('text', props, at, LABEL, 0, undefined, { width: 10, height: 10 }))
+        .toEqual(centeredSpawnAnchor('text', props, at, LABEL, 0));
+    }
+  });
+
   it('returns null for unknown types', () => {
     expect(centeredSpawnAnchor('nonexistent_type_xyz', undefined, { x: 0, y: 0 }, LABEL, 0)).toBeNull();
   });

@@ -46,7 +46,7 @@ function resolvePaletteDrag(
   const pos = centeredSpawnAnchor(dragData.type, dragData.propsOverride, at, label(), viewRotation(), {
     footprints: measured(),
     id: PALETTE_GHOST_ID,
-  });
+  }, dragData.dropSize);
   if (!pos) return null;
   return { pos, type: dragData.type, propsOverride: dragData.propsOverride };
 }
