@@ -3,10 +3,10 @@ import { checkDigitPreflight, validateEanUpc } from "./eanUpcValidate";
 
 describe("validateEanUpc", () => {
   it("reports empty with the required data length", () => {
-    expect(validateEanUpc("ean13", "")).toMatchObject({ status: "empty", dataLen: 12, remaining: 12 });
-    expect(validateEanUpc("ean8", "")).toMatchObject({ status: "empty", dataLen: 7 });
-    expect(validateEanUpc("upca", "")).toMatchObject({ status: "empty", dataLen: 11 });
-    expect(validateEanUpc("upce", "")).toMatchObject({ status: "empty", dataLen: 6 });
+    expect(validateEanUpc("ean13", "")).toMatchObject({ status: "empty", fieldLen: 12, remaining: 12 });
+    expect(validateEanUpc("ean8", "")).toMatchObject({ status: "empty", fieldLen: 7 });
+    expect(validateEanUpc("upca", "")).toMatchObject({ status: "empty", fieldLen: 11 });
+    expect(validateEanUpc("upce", "")).toMatchObject({ status: "empty", fieldLen: 6 });
   });
 
   it("counts down remaining digits while short", () => {

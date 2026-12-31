@@ -13,11 +13,10 @@ export type EanUpcStatus = "empty" | "short" | "complete" | "badCheck" | "tooLon
 
 export interface EanUpcValidation {
   status: EanUpcStatus;
-  /** Required data-digit count, without the check digit. */
-  dataLen: number;
-  /** Data digits entered so far (capped at dataLen). */
+  /** Digits the field takes, the check digit included where the field holds it. */
+  fieldLen: number;
+  /** Digits entered so far, capped at fieldLen. */
   digits: string;
-  /** Digits still needed before the check digit; 0 unless status is "short". */
   remaining: number;
   /** Valid check digit, present when status is "complete". */
   checkDigit?: string;
@@ -35,34 +34,47 @@ const SPECS: Record<EanUpcType, { dataLen: number; check: (digits: string) => st
   upce: { dataLen: 6, check: (d) => upceCheckDigit(d) },
 };
 
-export function validateEanUpc(type: EanUpcType, raw: string): EanUpcValidation {
-  const { dataLen, check } = SPECS[type];
-  const all = raw.replace(/\D/g, "");
+/** Who supplies the check digit: the printer appends it, the field holds it, or either as with EAN and UPC. */
+export type CheckDigitFrom = "printer" | "field" | "either";
+
+/** `all` is the digits of the field, `dataLen` their count without the check digit. */
+export function validateCheckedDigits(
+  all: string,
+  dataLen: number,
+  check: (data: string) => string,
+  from: CheckDigitFrom,
+): EanUpcValidation {
+  const fieldLen = from === "field" ? dataLen + 1 : dataLen;
+  const longest = from === "printer" ? dataLen : dataLen + 1;
+  const entered = { fieldLen, digits: all.slice(0, fieldLen) };
+  if (all.length === 0) return { status: "empty", ...entered, remaining: fieldLen };
+  if (all.length < fieldLen) return { status: "short", ...entered, remaining: fieldLen - all.length };
+  if (all.length > longest) return { status: "tooLong", ...entered, remaining: 0 };
   const data = all.slice(0, dataLen);
-  if (all.length === 0) return { status: "empty", dataLen, digits: data, remaining: dataLen };
-  if (all.length < dataLen) {
-    return { status: "short", dataLen, digits: data, remaining: dataLen - all.length };
-  }
   const checkDigit = check(data);
-  if (all.length === dataLen) {
-    return { status: "complete", dataLen, digits: data, remaining: 0, checkDigit, fullCode: data + checkDigit };
-  }
-  if (all.length === dataLen + 1) {
-    const got = all[dataLen];
-    return got === checkDigit
-      ? { status: "complete", dataLen, digits: data, remaining: 0, checkDigit, fullCode: data + checkDigit }
-      : { status: "badCheck", dataLen, digits: data, remaining: 0, expected: checkDigit, got };
-  }
-  return { status: "tooLong", dataLen, digits: data, remaining: 0 };
+  const got = all.slice(dataLen);
+  return got === "" || got === checkDigit
+    ? { status: "complete", ...entered, remaining: 0, checkDigit, fullCode: data + checkDigit }
+    : { status: "badCheck", ...entered, remaining: 0, expected: checkDigit, got };
 }
 
-const ALL_DIGITS = /^[0-9]+$/;
+export function validateEanUpc(type: EanUpcType, raw: string): EanUpcValidation {
+  const { dataLen, check } = SPECS[type];
+  return validateCheckedDigits(raw.replace(/\D/g, ""), dataLen, check, "either");
+}
+
+export const ALL_DIGITS = /^[0-9]+$/;
+
+export const checkDigitMismatch = (got?: string, expected?: string): PreflightProducerResult => ({
+  kind: "checkDigitMismatch",
+  detail: `${got} ≠ ${expected}`,
+});
 
 /** Registry `valuePreflight` for a check digit the printer computes. Non-digit content yields no findings. */
 export function checkDigitPreflight(type: EanUpcType): (printed: { props: { content: string } }) => PreflightProducerResult[] {
   return ({ props: { content } }) => {
     if (!ALL_DIGITS.test(content)) return [];
     const v = validateEanUpc(type, content);
-    return v.status === "badCheck" ? [{ kind: "checkDigitMismatch", detail: `${v.got} ≠ ${v.expected}` }] : [];
+    return v.status === "badCheck" ? [checkDigitMismatch(v.got, v.expected)] : [];
   };
 }

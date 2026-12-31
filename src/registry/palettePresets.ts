@@ -3,6 +3,8 @@ import type { ObjectGroup } from '@zplab/core/types/LabelObject';
 import type { Translations } from '../locales';
 import type { PaletteDragData } from '../dnd/types';
 
+export const ITF14_LABEL = 'ITF-14';
+
 /** A palette / context-menu entry that spawns an object. `id` is the stable
  *  identity (registry type, or a preset id like `line-diagonal`); `type` is the
  *  registry type to instantiate, `propsOverride` the preset's prop seed. Single
@@ -50,6 +52,10 @@ const PALETTE_PRESETS: PalettePreset[] = [
     label: (t) => t.types.datamatrixGs1, propsOverride: { gs1: true } },
   { id: 'code128-gs1', type: 'code128', icon: '|||', zplCmd: '^BC',
     label: (t) => t.types.code128Gs1, propsOverride: { gs1: true } },
+  // At 8 dpmm these are the GS1 minimums for general distribution.
+  { id: 'interleaved2of5-itf14', type: 'interleaved2of5', icon: 'ITF', zplCmd: '^B2',
+    label: () => ITF14_LABEL, propsOverride: { itf14: true, moduleWidth: 4, height: 254 },
+    dropSize: { width: 324, height: 289 } },
 ];
 
 const PRESET_BY_ID = new Map(PALETTE_PRESETS.map((p) => [p.id, p]));

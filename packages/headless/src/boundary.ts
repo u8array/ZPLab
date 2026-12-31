@@ -302,6 +302,15 @@ export const PROP_SUMMARIES: Record<string, Record<string, string>> = {
     gs1: "boolean, GS1-128 mode",
     mode: "A, the printer's automatic subsets. Omit for the default, and gs1 wins over it.",
   },
+  interleaved2of5: {
+    content: "digits",
+    height: "bar height in dots",
+    moduleWidth: "narrow-bar width in dots",
+    printInterpretation: "boolean, show human-readable text",
+    checkDigit: "boolean, the printer appends a Mod 10 check digit",
+    rotation: "N | R | I | B",
+    itf14: "boolean, ITF-14 mode: content is a GTIN-14, or its 13 data digits with checkDigit",
+  },
   image: {
     imageId: "string, id of an image the app holds; empty for a pure ZPL graphic",
     widthDots: "printed width in dots",

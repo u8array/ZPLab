@@ -15,9 +15,7 @@ import { HriAboveRow } from '../components/Properties/HriAboveRow';
 import { extractClockTokens } from '@zplab/core/lib/fcTemplate';
 import { SectionCard, StaticSectionCard } from '../components/Properties/SectionCard';
 import { FieldLabel } from '../components/Properties/ZplCmd';
-import { EanInlineStatus } from '../components/Properties/EanInlineStatus';
 import { SerialModeCheckbox, SerialParts } from '../components/Properties/SerialModeSection';
-import type { EanUpcType } from '@zplab/core/lib/eanUpcValidate';
 import { BARCODE_1D_PROP_SPECS, type Barcode1DProps } from '@zplab/core/registry/barcode1d';
 import type { LabelObjectBase } from '@zplab/core/types/LabelObject';
 
@@ -51,9 +49,10 @@ export interface Barcode1DPanelConfig<P extends Barcode1DProps = Barcode1DProps>
    *  showZplCommands is on. Height / HRI / check-digit / rotation are params
    *  of this command; module width is `^BY`, content is `^FD`. */
   zplCommand: string;
-  /** Opt-in: show the inline EAN/UPC length + check-digit helper under the
-   *  content field (fixed-digit symbologies only). */
-  eanValidation?: EanUpcType;
+  /** Under the content editor, for the value that prints. */
+  valueStatus?: (props: P, value: string) => ReactNode;
+  /** A mode of the field that rules out a counter. */
+  counterless?: (props: P) => boolean;
   /** Under the content editor. */
   contentRows?: (rows: SymbologyRowsContext<P>) => ReactNode;
   /** First in the settings section. */
@@ -89,6 +88,7 @@ export function createBarcode1DPanel<P extends Barcode1DProps = Barcode1DProps>(
       // Single-bind prints the variable's current default, not p.content (a
       // mirror that goes stale when the default is edited in the Variables panel).
       const validationContent = boundDefaultOrContent(lo, variables);
+      const valueStatus = validate && config.valueStatus?.(p, validationContent);
       return (
         <>
           <StaticSectionCard title={t.properties.contentSection}>
@@ -99,18 +99,16 @@ export function createBarcode1DPanel<P extends Barcode1DProps = Barcode1DProps>(
                 <FieldLabel cmd="^FD">{loc.content}</FieldLabel>
                 <ContentEditorButton obj={obj} />
                 {config.contentRows?.({ obj, onChange, t, bound })}
-                {validate && !config.eanValidation && !hasValidLength(validationContent, specForObject(obj)) && loc.placeholder && (
+                {validate && !valueStatus && !hasValidLength(validationContent, specForObject(obj)) && loc.placeholder && (
                   <p className="font-mono text-[10px] text-warning">{loc.placeholder}</p>
                 )}
-                {validate && config.eanValidation && (
-                  <EanInlineStatus type={config.eanValidation} content={validationContent} />
-                )}
+                {valueStatus}
               </div>
             )}
           </StaticSectionCard>
 
           <SectionCard id={`${obj.type}-settings`} title={t.properties.settingsSection}>
-            <SerialModeCheckbox obj={obj} onChange={set} />
+            <SerialModeCheckbox obj={obj} onChange={set} excluded={config.counterless?.(p)} />
             {config.settingsRows?.({ obj, onChange, t, bound })}
 
             <UnitNumberInput

@@ -61,7 +61,7 @@ export interface Barcode1DCoreConfig<P extends Barcode1DProps = Barcode1DProps> 
   /** See {@link ObjectTypeCore.valuePreflight}. */
   valuePreflight?: ObjectTypeCore<P>['valuePreflight'];
   /** See {@link ObjectTypeCore.quietZoneModules}. */
-  quietZoneModules?: number;
+  quietZoneModules?: ObjectTypeCore<P>['quietZoneModules'];
   /** Transform stored content into the ^FD payload (e.g. UPC-E prepends
    *  the number-system digit the spec requires). Default: identity. */
   fdContent?: (content: string) => string;
