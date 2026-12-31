@@ -19,13 +19,6 @@ export function isLockBypass(changes: ObjectChanges): boolean {
   return keys.length > 0 && keys.every((k) => LOCK_BYPASS_KEYS.has(k));
 }
 
-/** Object keys whose change alters emitted ZPL bytes, invalidating the
- *  overlay's verbatim replay for that object. `comment` is included because it
- *  emits as a leading `^FX`. Pure metadata (lock/visible/name/includeInExport)
- *  keeps the replay valid. The `dirtyTracking` middleware reads this to stamp
- *  `dirty` centrally; mutators no longer set it themselves. */
-export const EMIT_AFFECTING_KEYS = new Set(['x', 'y', 'rotation', 'positionType', 'fieldJustify', 'embedChar', 'props', 'comment', 'type']);
-
 /** Label-config keys that never reach emitted ZPL (design-time editor aids
  *  only). Everything else maps to a config command, so changing it would make
  *  a page overlay's raw config bytes stale. Derived from the `emits` axis of
@@ -33,9 +26,6 @@ export const EMIT_AFFECTING_KEYS = new Set(['x', 'y', 'rotation', 'positionType'
 export const NON_EMITTING_CONFIG_KEYS: ReadonlySet<string> = new Set<string>(
   NON_EMITTING_CONFIG_FIELDS,
 );
-
-// Shared with the MCP boundary, so it lives in core.
-export { NON_EMITTING_PROP_KEYS } from '@zplab/core/types/LabelObject';
 
 /** The keys a config patch changes, lists compared by content. */
 export function changedConfigKeys(prev: Record<string, unknown>, patch: Record<string, unknown>): string[] {

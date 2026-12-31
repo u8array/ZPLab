@@ -57,6 +57,17 @@ describe("applyDesignOps", () => {
     expect(seen.every((s) => s.dpmm === 8 && s.variables.includes("qty"))).toBe(true);
   });
 
+  it("leaves an update that changes no emitted byte out of the dirty state", () => {
+    const sameContent = { op: "update", id: "a", props: { content: "Lot «lot»" } } as const;
+    const neverEmitted = { op: "update", id: "b", props: { preSerialContent: "before" } } as const;
+    const result = applyDesignOps(doc(), [sameContent, neverEmitted], noProbe);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.pages[1]?.objects[0]).toMatchObject({ props: { preSerialContent: "before" } });
+    expect(result.doc.pages.flatMap((p) => p.objects).some((o) => o.dirty)).toBe(false);
+    expect([...result.edited]).toEqual([]);
+  });
+
   it("measures under a variable the same batch adds, and that addition costs every capture", () => {
     const seen: string[][] = [];
     const input = doc();

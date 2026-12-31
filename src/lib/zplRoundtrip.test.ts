@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { cloneShifted, EMIT_AFFECTING_KEYS } from "../store/labelStore.internals";
+import { cloneShifted } from "../store/labelStore.internals";
+import { EMIT_AFFECTING_KEYS } from "@zplab/core/lib/emitAffecting";
 import { stampDirtyLeaves } from "../store/dirtyTracking";
 import type { LabelObject, Page } from "@zplab/core/types/Group";
 import { labelObjectBaseSchema } from "@zplab/core/types/LabelObject";

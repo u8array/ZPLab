@@ -1,6 +1,7 @@
 // The MCP patch tool and the app's agent edits are two callers of this reducer, never two interpreters.
 
 import { applyChanges, type BarcodeFootprint } from "./anchorRepin";
+import { emitAffectingChanged } from "./emitAffecting";
 import { rewriteTemplateMarkers } from "./templateObjects";
 import { removeVariables } from "./variableRemoval";
 import {
@@ -161,14 +162,13 @@ export function applyDesignOps(doc: DesignDoc, ops: readonly DesignOp[], probe: 
       invalidate(index);
       continue;
     }
-    // Marked dirty; the emitter regenerates this field and replays the rest, same as the editor.
-    edited.add(index);
     const pageLabel = pageLabelConfig(label, page);
     const bound = variables;
-    page.objects = mapObjectById(page.objects, op.id, (o) => ({
-      ...applyUpdate(o, op, pageLabel, (candidate) => probe(candidate, { label: pageLabel, variables: bound })),
-      dirty: true,
-    }));
+    const updated = applyUpdate(target, op, pageLabel, (candidate) => probe(candidate, { label: pageLabel, variables: bound }));
+    // Dirty where an emitted byte changed, so the emitter regenerates that field and replays the rest, same as the editor.
+    const dirtied = emitAffectingChanged(target, updated, label.emit1dZJustify === true);
+    if (dirtied) edited.add(index);
+    page.objects = mapObjectById(page.objects, op.id, () => (dirtied ? { ...updated, dirty: true } : updated));
     invalidate(index);
   }
 

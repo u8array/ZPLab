@@ -1,7 +1,6 @@
 import type { StateCreator, StoreMutatorIdentifier } from 'zustand';
 import { isGroup, type LabelObject, type Page } from '@zplab/core/types/Group';
-import { emitsFieldJustify } from '@zplab/core/registry';
-import { EMIT_AFFECTING_KEYS, NON_EMITTING_PROP_KEYS } from './labelStore.internals';
+import { emitAffectingChanged } from '@zplab/core/lib/emitAffecting';
 
 // Centralizes round-trip dirty-tracking that was otherwise scattered across every
 // object mutator (the chokepoint plus each wholesale-rewrite bypass). A single
@@ -10,29 +9,6 @@ import { EMIT_AFFECTING_KEYS, NON_EMITTING_PROP_KEYS } from './labelStore.intern
 // temporal(dirtyTracking(persist(...))): it wraps persist and is wrapped by
 // temporal, so zundo's restore path (which replays via the original setState,
 // outside this wrapper) does not re-stamp on undo/redo.
-
-/** True when any emit-affecting field differs. Scalars compare by value;
- *  props diffs shallowly (editor-aid keys skipped) and relies on mutators
- *  replacing, never mutating, nested prop values. */
-function emitAffectingChanged(a: LabelObject, b: LabelObject, emit1dZ: boolean): boolean {
-  for (const k of EMIT_AFFECTING_KEYS) {
-    const av = (a as Record<string, unknown>)[k];
-    const bv = (b as Record<string, unknown>)[k];
-    if (av === bv) continue;
-    if (k === 'fieldJustify' && !emitsFieldJustify(b.type, emit1dZ)) continue;
-    if (k === 'props' && !propsEmitChanged(av as object, bv as object)) continue;
-    return true;
-  }
-  return false;
-}
-
-function propsEmitChanged(a: object = {}, b: object = {}): boolean {
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (NON_EMITTING_PROP_KEYS.has(k)) continue;
-    if ((a as Record<string, unknown>)[k] !== (b as Record<string, unknown>)[k]) return true;
-  }
-  return false;
-}
 
 function indexLeaves(objects: LabelObject[], out: Map<string, LabelObject>): void {
   for (const o of objects) {
