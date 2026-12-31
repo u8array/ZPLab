@@ -1,8 +1,10 @@
 export interface PaletteDragData {
   type: string;
   propsOverride?: object;
+  /** The drop size of the entry, for a drop the ghost has not measured yet. */
+  dropSize?: { width: number; height: number };
   /** Addable-entry id of the dragged item, for the drag-overlay chip to resolve
-   *  its icon/label. Ignored by the canvas drop monitor (it reads type only). */
+   *  its icon/label. Ignored by the canvas drop monitor. */
   entryId?: string;
 }
 

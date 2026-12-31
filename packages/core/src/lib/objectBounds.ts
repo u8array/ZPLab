@@ -45,6 +45,8 @@ export interface ObjectBoundsCtx {
    *  size isn't purely computable (barcodes, single-line text). Keyed by obj.id.
    *  The FT anchor uses uprightBar*Dots; barHeightDots is the legacy fallback. */
   measured?: ReadonlyMap<string, MeasuredFootprint>;
+  /** Upright drop sizes (dots) of palette entries that outgrow the size of their type, keyed by obj.id. */
+  dropSizes?: ReadonlyMap<string, { width: number; height: number }>;
 }
 
 /** One measured footprint, in dots, already rotated. Single shape for every
@@ -355,7 +357,7 @@ function objectBoxDots(obj: LabelObject, ctx: ObjectBoundsCtx): BoundingBoxDots 
         // barcode's bbox swaps axes like the measured (already-rotated) path and
         // like singleLineEstimate. barcodeTopLeft keeps the upright dims (its FT
         // anchor math is upright-relative), only the returned bbox is rotated.
-        const up = m ?? fallbackSizeDots(obj, ctx.label);
+        const up = m ?? ctx.dropSizes?.get(obj.id) ?? fallbackSizeDots(obj, ctx.label);
         const fp = m ?? rotatedFootprint(up.width, up.height, objectRotation(obj.props));
         const { x, y } = barcodeTopLeft(obj, up.height, up.width, m);
         return { x, y, width: fp.width, height: fp.height };

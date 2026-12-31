@@ -7,7 +7,7 @@ import { StarGlyph } from './StarGlyph';
 import { buildFavoritesAddMenu, buildPaletteRowMenu } from './paletteActions';
 import { ContextMenu, type MenuSection } from '../ui/ContextMenu';
 import { useContextMenu } from '../../hooks/useContextMenu';
-import { resolveAddable, typeLabelFor, type AddableEntry } from '../../registry/palettePresets';
+import { paletteDragData, resolveAddable, typeLabelFor, type AddableEntry } from '../../registry/palettePresets';
 import { getEntry } from '@zplab/core/registry';
 import { useT } from '../../hooks/useT';
 import { useLabelStore, currentPageLabel, selectEditorFrozen } from '../../store/labelStore';
@@ -50,7 +50,7 @@ function spawnCentered(entry: AddableEntry) {
   const label = currentPageLabel(state);
   const [r = printableRectDots(label)] = labelRectsDots(label);
   const at = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  const pos = centeredSpawnAnchor(entry.type, entry.propsOverride, at, label, state.canvasSettings.viewRotation);
+  const pos = centeredSpawnAnchor(entry.type, entry.propsOverride, at, label, state.canvasSettings.viewRotation, undefined, entry.dropSize);
   if (pos) state.addObject(entry.type, pos, entry.propsOverride);
 }
 
@@ -110,7 +110,7 @@ function BrowseRow({ entry, dragId, cat, pinnable, onOpenMenu }: {
   // in a button (invalid) and promise keyboard drag we don't wire (PointerSensor).
   const { listeners, setNodeRef, isDragging } = useDraggable({
     id: `pal-${dragId}`,
-    data: { type: entry.type, propsOverride: entry.propsOverride, entryId: entry.id } satisfies PaletteDragData,
+    data: paletteDragData(entry),
   });
   return (
     <div
@@ -144,7 +144,7 @@ function FavoriteRow({ row, index, editing, onOpenMenu }: {
   const entry = resolveAddable(row.entryId, t);
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: rowDragId(row.id),
-    data: { type: entry?.type ?? row.entryId, propsOverride: entry?.propsOverride, entryId: row.entryId } satisfies PaletteDragData,
+    data: entry ? paletteDragData(entry) : ({ type: row.entryId, entryId: row.entryId } satisfies PaletteDragData),
   });
   if (!entry) return null;
   // Keep the active row in place (only neighbours shift); a pointer-following
