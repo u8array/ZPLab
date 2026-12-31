@@ -30,6 +30,7 @@ const loaders = {
   fi: () => import("./catalog/fi.json"),
   el: () => import("./catalog/el.json"),
   bg: () => import("./catalog/bg.json"),
+  ru: () => import("./catalog/ru.json"),
   hr: () => import("./catalog/hr.json"),
   sr: () => import("./catalog/sr.json"),
   sl: () => import("./catalog/sl.json"),

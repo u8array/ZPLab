@@ -8,5 +8,5 @@ Impressió per lots des de CSV, Excel, SQLite, PostgreSQL i MySQL
 Impressió per xarxa i a través de la cua d’impressió
 Exportació a PDF o imatge
 Configuració de la impressora per etiqueta o com a script de configuració
-33 idiomes d’interfície, tema clar i fosc
+34 idiomes d’interfície, tema clar i fosc
 Servidor MCP per a assistents d’IA
