@@ -5,6 +5,7 @@
 [![Deploy](https://github.com/u8array/ZPLab/actions/workflows/deploy.yml/badge.svg?branch=prod)](https://github.com/u8array/ZPLab/actions/workflows/deploy.yml?query=branch%3Aprod)
 [![CI](https://github.com/u8array/ZPLab/actions/workflows/pr.yml/badge.svg)](https://github.com/u8array/ZPLab/actions/workflows/pr.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Ouroboros Sentinel Verified](https://api.ouroboros-sentinel.dev/badge/u8array/ZPLab.svg)](https://ouroboros-sentinel.dev/trust/u8array/ZPLab)
 
 ZPLab is a visual label designer and ZPL editor for ZPL-compatible printers, available in the browser or as a desktop app.
 
